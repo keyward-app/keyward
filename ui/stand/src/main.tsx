@@ -102,6 +102,7 @@ const appleId = (o: Partial<Item>): Item => ({
   reused: 0,
   reuseGroup: null,
   hasTotp: false,
+  fillFields: [],
   passkeys: 0,
   ...o,
 });

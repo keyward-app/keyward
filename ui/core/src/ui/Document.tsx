@@ -5,7 +5,7 @@ import { PreviewKind } from "../verbs/spec";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t, text, type Text } from "../i18n";
 import { type Act, type Action, type Block, type DocSpec, type Hero, type Lead, type MarkSpec, type Section, LeadTile, LiveBlock } from "../doc/spec";
-import { type Member, MemberStatus, Level } from "../model/types";
+import { type Member, MemberStatus, Level, SecretField as SecretKind } from "../model/types";
 import { fieldLabel } from "../doc/build";
 import { Icon } from "./Icons";
 import { BtnIcon, Glyph, IconButton, Mark, Spinner, Tile, nodeLead, useCore } from "./marks";
@@ -14,6 +14,7 @@ import { useFeedback, Phase } from "./feedback";
 import { useRowMotion, withGone } from "./row-motion";
 import { dotsFor, useReportUnlessLocked, useReveal } from "./secret";
 import { BlockSkeleton } from "./Loading";
+import { FingerprintRow } from "./Fingerprint";
 import { SettingRowView } from "./settings-context";
 import { BrowsersRow, ExtensionsList } from "./Extensions";
 import { ProfileView } from "./Profile";
@@ -260,6 +261,82 @@ function SecretField({ b }: { b: Extract<Block, { secret: unknown }> }) {
   );
 }
 
+/// The item's one-time code: dots until the eye is pressed, then the code,
+/// renewed each period while it is open and let go the way a password is — on
+/// hide, when the window loses focus, when the field leaves the page, and
+/// after thirty seconds. An item that asks for the master password again
+/// asks it before the code.
+function TotpField({ b }: { b: Extract<Block, { totp: unknown }> }) {
+  const { backend, reprompt } = useCore();
+  const fail = useReportUnlessLocked();
+  const { itemId } = b.totp;
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState<{ code: string; remaining: number } | null>(null);
+  // A code lives thirty seconds: it is shown from the start (after the
+  // master password, for an item that asks for it) and stays while the page does.
+  useEffect(() => {
+    setOpen(false);
+    let live = true;
+    reprompt.confirm(itemId).then((ok) => live && ok && setOpen(true), fail);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemId]);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pull = () => {
+      backend.totp(itemId).then(
+        (x) => {
+          if (!live) return;
+          setCode({ code: x.code, remaining: x.remaining });
+          timer = setTimeout(pull, Math.max(1, x.remaining) * 1000);
+        },
+        (e) => {
+          if (!live) return;
+          setOpen(false);
+          fail(e);
+        },
+      );
+    };
+    pull();
+    // the seconds left count down between two asks
+    const tick = setInterval(() => setCode((c) => (c && c.remaining > 1 ? { ...c, remaining: c.remaining - 1 } : c)), 1000);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      clearInterval(tick);
+      setCode(null);
+    };
+  }, [open, itemId, backend, fail]);
+  const toggle = () => {
+    if (open) setOpen(false);
+    else reprompt.confirm(itemId).then((ok) => ok && setOpen(true), fail);
+  };
+  const shown = open && code !== null;
+  return (
+    <div className="f">
+      <span className="k">{t("field.totp")}</span>
+      <span className="v">
+        {shown ? (
+          <>
+            <span className="shown">{code.code.length > 3 ? `${code.code.slice(0, 3)} ${code.code.slice(3)}` : code.code}</span>
+            <span className="dim tnum">{code.remaining}</span>
+          </>
+        ) : (
+          <span className="dots">{dotsFor("totp")}</span>
+        )}
+      </span>
+      <span className={`fa${shown ? " held" : ""}`}>
+        <IconButton icon="eye" tip={open ? t("ui.hide") : t("ui.reveal")} onClick={toggle} phase={open && !code ? Phase.Busy : Phase.Idle} />
+        <ActIconButton icon="copy" tip={copyTip()} act={{ copy: { itemId, field: SecretKind.Totp } }} />
+      </span>
+    </div>
+  );
+}
+
 function RefView({ b }: { b: Extract<Block, { ref: string | null }> }) {
   const { store } = useCore();
   const run = useAct();
@@ -367,6 +444,7 @@ function BlockView({ b }: { b: Block }) {
   if ("setting" in b) return <SettingRowView setting={b.setting} report={report} />;
   if ("live" in b) return b.live === LiveBlock.Extensions ? <ExtensionsList /> : b.live === LiveBlock.TwoFactor ? <TwoFactorPanel /> : b.live === LiveBlock.Email ? <EmailChange /> : b.live === LiveBlock.Browsers ? <BrowsersRow /> : <ProfileView version={profileTick} />;
   if ("secret" in b) return <SecretField b={b} />;
+  if ("totp" in b) return <TotpField b={b} />;
   if ("danger" in b)
     return (
       <div className="sdanger-row">
@@ -381,9 +459,10 @@ function BlockView({ b }: { b: Block }) {
         </span>
       </div>
     );
+  if ("fingerprint" in b) return <FingerprintRow sha256={b.fingerprint.sha256} publicKey={b.fingerprint.publicKey} copy={(text) => <ActIconButton icon="copy" tip={copyTip()} act={{ copyText: { text, what: { key: "field.fingerprint" } } }} />} />;
   if ("field" in b)
     return (
-      <div className="f">
+      <div className={`f${say(b.value).length > 48 ? " long" : ""}`}>
         <span className="k">{say(b.field)}</span>
         <span className="v">
           {say(b.value) !== "" && <span className={b.mono ? "mono" : b.dim ? "dim" : undefined}>{say(b.value)}</span>}

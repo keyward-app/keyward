@@ -1,0 +1,5 @@
+{
+  "routes": [
+    { "path": "/", "title": "Keyward — Your vault keys, one host at a time" }
+  ]
+}

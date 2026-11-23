@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111613" />
+    <meta name="description" content="Keyward is an experimental native macOS vault client, per-host SSH agent and short-lived Vault access broker." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Keyward" />
+    <meta property="og:title" content="Keyward — Your vault keys, one host at a time" />
+    <meta property="og:description" content="A native macOS vault client, per-host SSH agent, browser passkeys and focused infrastructure plugins." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Keyward — Your vault keys, one host at a time" />
+    <meta name="twitter:description" content="A native macOS vault client, per-host SSH agent, browser passkeys and focused infrastructure plugins." />
+    <title>Keyward — Your vault keys, one host at a time</title>
+    <link rel="icon" href="/images/keyward-mark.png" type="image/png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner page-width">
+        <a class="brand" href="#top" aria-label="Keyward home">
+          <img src="/images/keyward-mark.png" alt="" width="40" height="40" />
+          <span class="brand-name">keyward</span>
+          <span class="brand-context">for macOS</span>
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation">
+          <span class="menu-toggle-text" aria-hidden="true">Menu</span>
+          <span class="menu-toggle-icon" aria-hidden="true"><i></i><i></i></span>
+        </button>
+        <nav class="primary-nav" id="primary-nav" aria-label="Primary navigation">
+          <a href="#playground">Try the demo</a>
+          <a href="#model">The model</a>
+          <a href="#passkeys">Passkeys</a>
+          <a href="#plugins">Plugins</a>
+          <a href="#screenshots">Inside the app</a>
+          <a href="#install">Install</a>
+          <a class="nav-source" href="https://github.com/keyward-app/keyward" target="_blank" rel="noreferrer">View source <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero dark-panel" id="top" aria-labelledby="hero-title">
+        <div class="hero-grid page-width">
+          <div class="hero-copy">
+            <p class="eyebrow hero-eyebrow"><span class="status-dot" aria-hidden="true"></span>Native macOS app <span class="eyebrow-separator">/</span> Experimental</p>
+            <h1 id="hero-title">Your vault keys,<br /><em>one host at a time.</em></h1>
+            <p class="hero-lede">A Bitwarden-compatible vault client with a per-host SSH agent, browser passkeys and focused access to the tools around your infrastructure.</p>
+            <div class="hero-actions">
+              <a class="button button-accent" href="#playground">Try the interactive demo <span aria-hidden="true">↓</span></a>
+              <a class="text-link text-link-light" href="https://github.com/keyward-app/keyward" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="hero-facts" aria-label="Project facts">
+              <span>macOS 14+</span><span>Apple silicon</span><span>Build from source</span>
+            </div>
+          </div>
+
+          <figure class="hero-visual">
+            <div class="visual-index"><span>01</span><span>Inside Keyward</span><span class="visual-index-line"></span></div>
+            <button class="hero-shot shot-trigger" type="button" data-image="/images/vault-home.png" data-title="Keyward vault home" data-description="Owners, connected tools and items that need attention in one view. The screenshot uses deliberately fake preview data." aria-label="Open screenshot: Keyward vault home">
+              <span class="window-chrome" aria-hidden="true"><i></i><i></i><i></i><span>keyward / vault</span><b>⌘ K</b></span>
+              <img src="/images/vault-home.png" alt="Keyward's vault home showing personal and organization owners, SSH and Kubernetes connections, and items needing attention" width="2880" height="1800" fetchpriority="high" />
+            </button>
+            <figcaption class="hero-caption"><span>Vault home</span><span>Preview data is fictional</span></figcaption>
+            <div class="hero-stamp" aria-hidden="true"><span>ACCESS</span><strong>with intent</strong><i>⌁</i></div>
+          </figure>
+        </div>
+        <div class="hero-bottom page-width" aria-hidden="true">
+          <span>One vault</span><span class="hero-bottom-rule"></span><span>Deliberate access</span><span class="hero-bottom-rule"></span><span>Local control</span>
+        </div>
+      </section>
+
+      <section class="playground-section section-pad" id="playground" aria-labelledby="playground-title">
+        <div class="page-width">
+          <div class="playground-intro">
+            <div class="section-marker"><span>00</span><span class="marker-rule"></span><span>A safe, clickable tour</span></div>
+            <div class="playground-heading">
+              <div><p class="eyebrow">Try the interface</p><h2 id="playground-title">Take a look<br /><em>around.</em></h2></div>
+              <p class="body-large">This is Keyward’s real shared app interface, not a website lookalike. It runs on the project’s stand with a synthetic in-memory vault, so you can explore real screens and safe demo flows without connecting an account, host or cluster.</p>
+            </div>
+          </div>
+
+          <div class="app-demo" aria-label="Interactive preview of the actual Keyward app interface using a synthetic demo backend">
+            <header class="app-demo-header">
+              <div class="app-demo-heading">
+                <img class="app-demo-mark" src="/images/keyward-mark.png" alt="" width="36" height="36" />
+                <div class="app-demo-heading-copy"><p class="app-demo-kicker">KEYWARD · INTERACTIVE TOUR</p><h3>Explore the app</h3></div>
+              </div>
+              <div class="app-demo-status"><span class="app-demo-status-dot" aria-hidden="true"></span><span>DEMO DATA ONLY</span></div>
+            </header>
+            <div class="app-demo-controls">
+              <span class="app-demo-controls-label">Choose a screen</span>
+              <div class="app-demo-preset-list" role="group" aria-label="Choose a Keyward demo screen">
+                <button type="button" class="app-demo-preset is-active" data-demo-preset="home" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg><span>Vault</span></button>
+                <button type="button" class="app-demo-preset" data-demo-preset="ssh" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m8 9 3 3-3 3m5 0h3"/></svg><span>SSH host</span></button>
+                <button type="button" class="app-demo-preset" data-demo-preset="kube" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21"/></svg><span>Kubernetes</span></button>
+                <button type="button" class="app-demo-preset" data-demo-preset="plugins" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4.5A2.5 2.5 0 1 0 4.5 7H3v6h6v-1.5a2.5 2.5 0 1 1 5 0V13h6V7h-1.5a2.5 2.5 0 1 1-5 0V4.5H9Z"/><path d="M14 13v1.5a2.5 2.5 0 1 0 5 0H21v5h-6"/></svg><span>Plugins</span></button>
+                <button type="button" class="app-demo-preset" data-demo-preset="rotate" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v10H5zM8 19h8m-4-4v4"/><path d="m9 10 2 2 4-4"/></svg><span>Action preview</span></button>
+              </div>
+            </div>
+            <div class="app-demo-window">
+              <iframe id="keyward-demo-frame" class="app-demo-iframe" src="/prototype/index.html?p=home&amp;lang=en" title="Keyward app interface demo — fictional vault data" loading="eager" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
+            </div>
+            <p id="app-demo-announcement" class="visually-hidden" role="status" aria-live="polite">Vault screen loaded. All data is fictional.</p>
+            <p class="app-demo-caption"><span>THE APP’S SHARED UI · SYNTHETIC DATA · NO LIVE VAULT CONNECTION</span><a href="https://github.com/keyward-app/keyward/tree/master/ui/stand" target="_blank" rel="noreferrer">How the app demo works ↗</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="intro-section section-pad" id="vault" aria-labelledby="intro-title">
+        <div class="page-width intro-layout">
+          <div class="section-marker"><span>01</span><span class="marker-rule"></span><span>Start with the vault</span></div>
+          <div class="intro-copy">
+            <p class="eyebrow">One familiar source of truth</p>
+            <h2 id="intro-title">Credentials belong<br />with the work they unlock.</h2>
+            <p class="body-large">Keyward is a native macOS client for Bitwarden, Vaultwarden and compatible servers. Keep logins, secure notes, identities, cards, SSH keys, TOTP and passkeys together—then use focused integrations when the work calls for them.</p>
+            <p class="body-muted">The app decrypts vault records locally. Sensitive values stay masked until you choose to reveal or copy them. Keyward is experimental software; it is not an independently audited password manager.</p>
+            <a class="text-link" href="https://github.com/keyward-app/keyward/blob/master/docs/core/README.md" target="_blank" rel="noreferrer">Read the core guide <span aria-hidden="true">↗</span></a>
+          </div>
+          <aside class="intro-aside" aria-label="Keyward capabilities">
+            <div class="capability-row"><span class="capability-icon" aria-hidden="true">⌕</span><div><strong>Find, review, act</strong><small>Search and action previews in the native app</small></div><span class="capability-index">A</span></div>
+            <div class="capability-row"><span class="capability-icon" aria-hidden="true">⌘</span><div><strong>Touch ID, when configured</strong><small>Local unlocking and user-presence checks</small></div><span class="capability-index">B</span></div>
+            <div class="capability-row"><span class="capability-icon" aria-hidden="true">◉</span><div><strong>Compatible vaults</strong><small>Bitwarden, Vaultwarden and compatible servers</small></div><span class="capability-index">C</span></div>
+            <p class="aside-footnote"><span class="status-dot" aria-hidden="true"></span>Try it with a test vault first.</p>
+          </aside>
+          <div class="vault-evidence" id="screenshots">
+            <div class="evidence-heading">
+              <div><p class="eyebrow">Inside the vault</p><h3>Inspect the record.<br /><em>Then decide.</em></h3></div>
+              <p class="body-muted">Real app screens, placed beside the workflows they show. Every value here is fictional preview data; nothing is connected to a live vault.</p>
+            </div>
+            <div class="evidence-grid">
+              <figure class="evidence-card">
+                <button class="product-shot shot-trigger" type="button" data-image="/images/login-item.png" data-title="Vault login record" data-description="A fictional login item with masked password, one-time code and security context." aria-label="Open screenshot: vault login record">
+                  <span class="product-shot-label"><span>VAULT / LOGIN ITEM</span><span>OPEN ↗</span></span>
+                  <img src="/images/login-item.png" alt="A Keyward login record with a masked password, one-time code, security checks and relations" width="2880" height="1800" loading="lazy" decoding="async" />
+                  <span class="shot-open" aria-hidden="true">↗</span>
+                </button>
+                <figcaption><strong>Context stays visible</strong><small>Masked values, security signals and relationships around a record.</small></figcaption>
+              </figure>
+              <figure class="evidence-card">
+                <button class="product-shot shot-trigger" type="button" data-image="/images/verb-rotate.png" data-title="Credential change preview" data-description="A fictional action preview shows what changes and what stays before confirmation." aria-label="Open screenshot: credential change preview">
+                  <span class="product-shot-label"><span>ACTION / PREVIEW</span><span>OPEN ↗</span></span>
+                  <img src="/images/verb-rotate.png" alt="Preview of a credential-change action showing steps, what changes and what stays before confirmation" width="2880" height="1800" loading="lazy" decoding="async" />
+                  <span class="shot-open" aria-hidden="true">↗</span>
+                </button>
+                <figcaption><strong>Review before a change</strong><small>See the proposed action before you choose to confirm it.</small></figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="model-section dark-panel section-pad" id="model" aria-labelledby="model-title">
+        <div class="page-width">
+          <div class="section-marker section-marker-light"><span>02</span><span class="marker-rule"></span><span>SSH, without key sprawl</span></div>
+          <div class="model-heading">
+            <div>
+              <p class="eyebrow">A route, not a key pile</p>
+              <h2 id="model-title">The destination gets<br /><em>one identity.</em></h2>
+            </div>
+            <p class="model-explainer">A conventional agent may offer every loaded key. Keyward matches the SSH destination to a vault key and exposes that identity through a dedicated per-host socket—so OpenSSH has one key to ask for, not a queue to try.</p>
+          </div>
+
+          <div class="route-diagram" role="img" aria-label="A vault SSH key with a host rule is resolved by the Keyward daemon into one dedicated per-host socket, then used by OpenSSH for that destination">
+            <div class="route-node route-node-vault"><span class="route-node-label">01 / ITEM</span><span class="route-icon" aria-hidden="true">⌑</span><strong>Vault key</strong><small>Key + host rule</small></div>
+            <span class="route-connector" aria-hidden="true"><i></i></span>
+            <div class="route-node route-node-daemon"><span class="route-node-label">02 / MATCH</span><span class="route-icon" aria-hidden="true">⌘</span><strong>Keyward daemon</strong><small>Host → one identity</small></div>
+            <span class="route-connector" aria-hidden="true"><i></i></span>
+            <div class="route-node route-node-socket"><span class="route-node-label">03 / SOCKET</span><span class="route-icon" aria-hidden="true">⌁</span><strong>Per-host agent</strong><small>One signing identity</small></div>
+            <span class="route-connector" aria-hidden="true"><i></i></span>
+            <div class="route-node route-node-host"><span class="route-node-label">04 / DESTINATION</span><span class="route-icon" aria-hidden="true">↗</span><strong>SSH host</strong><small>Only the matched key</small></div>
+          </div>
+          <div class="model-footnote"><span>Private key material stays with the daemon.</span><span>OpenSSH configuration is printed for you; Keyward does not edit <code>~/.ssh/config</code>.</span><span>Unmapped hosts may still fall back to ordinary key files; the shared all-keys socket is off by default.</span></div>
+          <div class="model-link-row"><a class="text-link text-link-light" href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/ssh/README.md" target="_blank" rel="noreferrer">SSH routes, sockets &amp; setup <span aria-hidden="true">↗</span></a><span class="model-coordinates">HOST-BLIND BY DEFAULT&nbsp; / &nbsp;KEYWARD BY DESIGN</span></div>
+          <div class="ssh-evidence">
+            <figure class="evidence-card evidence-card-dark">
+              <button class="product-shot shot-trigger" type="button" data-image="/images/ssh-host.png" data-title="SSH host detail" data-description="Fictional host data showing the selected route, host-key status and last health result." aria-label="Open screenshot: SSH host detail">
+                <span class="product-shot-label"><span>SSH / HOST DETAILS</span><span>OPEN ↗</span></span>
+                <img src="/images/ssh-host.png" alt="SSH host detail in Keyward showing a matched route, host-key status and a server-refused result" width="2880" height="1800" loading="lazy" decoding="async" />
+                <span class="shot-open" aria-hidden="true">↗</span>
+              </button>
+              <figcaption><strong>Host detail, not a success claim</strong><small>The example server refused the key even though its host key matched.</small></figcaption>
+            </figure>
+            <div class="ssh-evidence-copy">
+              <p class="eyebrow">One destination, four signals</p>
+              <h3>Route, host key,<br /><em>last check.</em></h3>
+              <p>The selected host, routing rule, known-host match and health result live together. A matching host key does not guarantee that the server will accept authentication.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="passkey-section section-pad" id="passkeys" aria-labelledby="passkey-title">
+        <div class="page-width passkey-layout">
+          <div class="passkey-copy">
+            <div class="section-marker"><span>03</span><span class="marker-rule"></span><span>Browser companion</span></div>
+            <p class="eyebrow">Passkeys, with a person in the loop</p>
+            <h2 id="passkey-title">A browser request.<br /><em>Your approval.</em></h2>
+            <p class="body-large">The Chromium extension connects supported WebAuthn passkey sign-in and registration requests to the Keyward app. Pairing is explicit; compare the five words in both places. Passkey use is confirmed in the app with Touch ID.</p>
+            <p class="body-muted">This is not password autofill. The extension handles WebAuthn public-key requests; the private key remains in the app. Some browser-owned WebAuthn flows still use the browser's provider.</p>
+            <div class="passkey-links"><a class="text-link" href="https://chromewebstore.google.com/detail/keyward/codlckblccbcnadacdnoieimkmdieajg" target="_blank" rel="noreferrer">Chrome Web Store <span aria-hidden="true">↗</span></a><a class="text-link" href="https://github.com/keyward-app/keyward/blob/master/extension/README.md" target="_blank" rel="noreferrer">Pairing &amp; privacy guide <span aria-hidden="true">↗</span></a></div>
+          </div>
+          <div class="pairing-card" aria-label="Illustration of the five-word pairing check; the real words are generated for each pairing request">
+            <div class="pairing-topline"><span>PAIRING CEREMONY</span><span class="pairing-lock" aria-hidden="true">⌑</span></div>
+            <div class="pairing-title"><span class="pairing-status" aria-hidden="true"></span><div><strong>Confirm this browser</strong><small>Compare every word in the app</small></div></div>
+            <div class="word-checks" aria-hidden="true"><span><b>01</b><i></i></span><span><b>02</b><i></i></span><span><b>03</b><i></i></span><span><b>04</b><i></i></span><span><b>05</b><i></i></span></div>
+            <div class="pairing-footer"><span>Only approve a request you initiated.</span><span>TOUCH ID</span></div>
+            <div class="pairing-rail"><span></span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="plugin-section section-pad" id="plugins" aria-labelledby="plugins-title">
+        <div class="page-width">
+          <div class="section-marker"><span>04</span><span class="marker-rule"></span><span>Separate tools, explicit permissions</span></div>
+          <div class="plugin-heading">
+            <div><p class="eyebrow">Focused by design</p><h2 id="plugins-title">Add the tool.<br /><em>Review its reach.</em></h2></div>
+            <p class="body-large">Keyward integrations are separate executables. They start disabled; review the permissions in Settings → Plugins before enabling one. Each has a narrower job than “access everything.”</p>
+          </div>
+          <div class="plugin-list">
+            <article class="plugin-row">
+              <span class="plugin-number">01</span><span class="plugin-symbol vault-symbol" aria-hidden="true">V</span>
+              <div class="plugin-name"><h3>HashiCorp Vault</h3><span>Secrets &amp; access broker</span></div>
+              <p>Issue and revoke Vault tokens with visible policies and time-to-live. The plugin also works with KV secrets and versions; use least privilege and a test Vault first.</p>
+              <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/hashicorp/README.md" target="_blank" rel="noreferrer" aria-label="Read the HashiCorp Vault plugin manual">↗</a>
+            </article>
+            <article class="plugin-row">
+              <span class="plugin-number">02</span><span class="plugin-symbol kube-symbol" aria-hidden="true">◇</span>
+              <div class="plugin-name"><h3>Kubernetes</h3><span>Curated cluster console</span></div>
+              <p>Import a kubeconfig or discover SSH-reachable clusters. Browse selected resource summaries; Kubernetes Secret values are intentionally never listed or opened.</p>
+              <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/kube/README.md" target="_blank" rel="noreferrer" aria-label="Read the Kubernetes plugin manual">↗</a>
+            </article>
+            <article class="plugin-row">
+              <span class="plugin-number">03</span><span class="plugin-symbol admin-symbol" aria-hidden="true">/a</span>
+              <div class="plugin-name"><h3>Vaultwarden Admin</h3><span>For server administrators</span></div>
+              <p>Manage users, organizations and server settings through the privileged admin panel. It is not a vault-account manager and requires the server's admin token.</p>
+              <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/vaultwarden/README.md" target="_blank" rel="noreferrer" aria-label="Read the Vaultwarden admin plugin manual">↗</a>
+            </article>
+          </div>
+          <p class="plugin-note"><span class="status-dot" aria-hidden="true"></span>Permissions are consent disclosures, not an operating-system network sandbox. Read the plugin manual before granting access.</p>
+          <div class="plugin-evidence">
+            <figure class="evidence-card">
+              <button class="product-shot shot-trigger" type="button" data-image="/images/settings-plugins.png" data-title="Plugin settings" data-description="Fictional settings state showing installed packages, catalogue entries and publisher indicators." aria-label="Open screenshot: plugin settings">
+                <span class="product-shot-label"><span>SETTINGS / PLUGINS</span><span>OPEN ↗</span></span>
+                <img src="/images/settings-plugins.png" alt="Keyward plugin settings listing installed integrations, catalogue packages and publisher indicators" width="2880" height="1800" loading="lazy" decoding="async" />
+                <span class="shot-open" aria-hidden="true">↗</span>
+              </button>
+              <figcaption><strong>Review the package surface</strong><small>Illustrative settings state—not a recommendation to enable every plugin.</small></figcaption>
+            </figure>
+            <figure class="evidence-card">
+              <button class="product-shot shot-trigger" type="button" data-image="/images/kubernetes-pods.png" data-title="Kubernetes workload view" data-description="Fictional cluster and pod data; Kubernetes Secret payloads are not shown." aria-label="Open screenshot: Kubernetes workload view">
+                <span class="product-shot-label"><span>KUBERNETES / WORKLOADS</span><span>OPEN ↗</span></span>
+                <img src="/images/kubernetes-pods.png" alt="Kubernetes pod list in Keyward with namespace, readiness, status, restart count and age" width="2880" height="1800" loading="lazy" decoding="async" />
+                <span class="shot-open" aria-hidden="true">↗</span>
+              </button>
+              <figcaption><strong>A curated cluster view</strong><small>Workload status at a glance; Secret payloads are not exposed.</small></figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="trust-section dark-panel section-pad" id="security" aria-labelledby="trust-title">
+        <div class="page-width trust-layout">
+          <div class="section-marker section-marker-light"><span>05</span><span class="marker-rule"></span><span>Trust, with the limits stated</span></div>
+          <div class="trust-copy">
+            <p class="eyebrow">No certification claims</p>
+            <h2 id="trust-title">Experimental means<br /><em>test it first.</em></h2>
+            <p class="body-large">Keyward handles passwords and private keys. It has not had an independent security audit. Start with a test vault and non-production infrastructure; do not treat a short-lived token, a local build or this website as a guarantee of safety.</p>
+            <p class="website-only-note"><strong>This page is informational only.</strong> It does not connect to your vault. Never enter a vault password, recovery phrase, API key or other secret here.</p>
+            <a class="text-link text-link-light" href="https://github.com/keyward-app/keyward/blob/master/SECURITY.md" target="_blank" rel="noreferrer">Security policy &amp; reporting <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="trust-facts">
+            <article><span>01</span><div><strong>Local cryptography</strong><p>Vault records are decrypted on the Mac for use in the app.</p></div></article>
+            <article><span>02</span><div><strong>Lock means teardown</strong><p>Locking drops unlocked key material and closes dependent agent sockets.</p></div></article>
+            <article><span>03</span><div><strong>Plugins need review</strong><p>Separate processes still require trust; declared network permission is not an OS sandbox.</p></div></article>
+          </div>
+        </div>
+        <div class="security-ribbon page-width"><span class="status-dot" aria-hidden="true"></span><strong>Experimental software</strong><span>Test vault first</span><span>Not independently audited</span></div>
+      </section>
+
+      <section class="install-section section-pad" id="install" aria-labelledby="install-title">
+        <div class="page-width install-layout">
+          <div class="section-marker"><span>06</span><span class="marker-rule"></span><span>Build from source</span></div>
+          <div class="install-copy"><p class="eyebrow">For the Mac you administer</p><h2 id="install-title">A local build,<br /><em>not a download button.</em></h2><p class="body-large">The project targets macOS 14+ on Apple silicon. You will need Xcode Command Line Tools, stable Rust with Cargo and Node.js 24.7 or later.</p><p class="body-muted">The install script builds the app, CLI, browser bridge and plugin packages. Local builds are signed with a development identity; they are not a notarized distribution. Installation deliberately does not edit your SSH configuration.</p><a class="text-link" href="https://github.com/keyward-app/keyward#install" target="_blank" rel="noreferrer">Full installation notes in README <span aria-hidden="true">↗</span></a></div>
+          <div class="install-terminal" aria-label="Source installation commands">
+            <div class="terminal-top"><span><i></i><i></i><i></i></span><small>TERMINAL / SOURCE</small><span class="terminal-state">READY</span></div>
+            <pre><code><span class="terminal-comment"># clone the project</span>
+git clone https://github.com/keyward-app/keyward.git
+cd keyward
+
+<span class="terminal-comment"># install the app, CLI and bridge</span>
+npm ci
+make install</code></pre>
+            <div class="terminal-bottom"><span>First connect a Bitwarden-compatible account</span><a href="https://github.com/keyward-app/keyward#first-connection" target="_blank" rel="noreferrer">See setup ↗</a></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="docs-section" aria-labelledby="docs-title">
+        <div class="page-width docs-layout">
+          <div><p class="eyebrow">Go deeper</p><h2 id="docs-title">The details live<br />with the code.</h2></div>
+          <div class="docs-links">
+            <a href="https://github.com/keyward-app/keyward/blob/master/docs/README.md" target="_blank" rel="noreferrer"><span>Documentation map</span><small>Start here</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/docs/core/README.md" target="_blank" rel="noreferrer"><span>Core architecture</span><small>Vault, daemon, trust boundaries</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/ssh/README.md" target="_blank" rel="noreferrer"><span>SSH plugin</span><small>Host routes &amp; agent sockets</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/hashicorp/README.md" target="_blank" rel="noreferrer"><span>HashiCorp Vault</span><small>Short-lived access broker</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/kube/README.md" target="_blank" rel="noreferrer"><span>Kubernetes</span><small>Discovery &amp; resource console</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/crates/plugins/vaultwarden/README.md" target="_blank" rel="noreferrer"><span>Vaultwarden Admin</span><small>Privileged server operations</small><b aria-hidden="true">↗</b></a>
+            <a href="https://github.com/keyward-app/keyward/blob/master/extension/README.md" target="_blank" rel="noreferrer"><span>Browser extension</span><small>Passkeys &amp; pairing</small><b aria-hidden="true">↗</b></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="page-width footer-main">
+        <a class="brand footer-brand" href="#top" aria-label="Keyward, back to top"><img src="/images/keyward-mark.png" alt="" width="36" height="36" /><span class="brand-name">keyward</span></a>
+        <p>Your vault keys, one host at a time.<br /><span>Native macOS app · Experimental · MIT License</span></p>
+        <div class="footer-links"><a href="https://github.com/keyward-app/keyward" target="_blank" rel="noreferrer">GitHub ↗</a><a href="https://github.com/keyward-app/keyward/blob/master/SECURITY.md" target="_blank" rel="noreferrer">Security ↗</a><a href="#install">Install ↑</a></div>
+      </div>
+      <div class="page-width footer-bottom"><span>© <span id="year">2026</span> Keyward contributors</span><span>Built for macOS 14+ · Apple silicon</span><span class="footer-coordinate">/ 01 — END</span></div>
+    </footer>
+
+    <dialog class="lightbox" aria-labelledby="lightbox-title">
+      <div class="lightbox-toolbar"><span id="lightbox-title">Screenshot</span><button class="lightbox-close" type="button" aria-label="Close screenshot">Close <kbd>Esc</kbd></button></div>
+      <img id="lightbox-image" src="" alt="" />
+      <p id="lightbox-caption"></p>
+    </dialog>
+  </body>
+</html>

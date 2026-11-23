@@ -22,7 +22,7 @@ describe("the graph", () => {
     const withTrash: Catalog = { ...DEMO, items: DEMO.items.map((i) => (i.id === "wifi" ? { ...i, deleted: true } : i)) };
     const d = dir(withTrash);
     expect(d.node("item:aws").home).toEqual(["personal", "folder:work", "item:aws"]);
-    expect(d.node("item:travel").home).toEqual(["org:acme", "org:acme/collections", "collection:finance", "item:travel"]);
+    expect(d.node("item:travel").home).toEqual(["org:acme", "item:travel"]);
     expect(d.node("item:wifi").home).toEqual(["trash", "item:wifi"]);
   });
   it("finds no trashed item by a search", () => {
@@ -79,7 +79,7 @@ describe("the line", () => {
   });
   it("re-roots a step that is not next at its home", () => {
     const st = q().compile("travel-company-card");
-    expect(ids(st.segs)).toEqual(["org:acme", "org:acme/collections", "collection:finance", "item:travel"]);
+    expect(ids(st.segs)).toEqual(["org:acme", "item:travel"]);
   });
   it("reaches a section by its name in either language", () => {
     const query = q();
@@ -129,10 +129,6 @@ describe("the line", () => {
     // GitLab is on AWS's relations map: the map stays when the path steps there.
     const st = query.compile("personal › work › gitlab-platform map:aws-production");
     expect(st.map).toEqual({ kind: "relations", anchor: "item:aws" });
-    // Finance holds AWS's twin of service: on the map, so the path stands there.
-    const fin = query.compile("acme › acme-collections › finance map:aws-production");
-    expect(fin.map).toEqual({ kind: "relations", anchor: "item:aws" });
-    expect(fin.segs.at(-1)).toEqual({ id: "collection:finance" });
     // Stripe is not: the map goes.
     expect(query.compile("personal › work › stripe-finance").map).toBeNull();
   });

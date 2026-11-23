@@ -30,17 +30,20 @@ import {
   problems,
   switchKind,
   typedSlots,
+  customId,
+  type CustomField,
   type FieldSpec,
   type Form,
   type SecretSlot,
 } from "../edit/draft";
 import { FieldRefill } from "../edit/refill";
-import { type ItemDetail, ItemKind } from "../model/types";
+import { type ItemDetail, type SecretRef, ItemKind, SecretField } from "../model/types";
+import { useAct } from "./act";
 import { type GeneratorOptions, GeneratorKind } from "../writes";
 import { Place } from "./Document";
 import { Icon } from "./Icons";
 import { BtnIcon, IconButton, Kbd, Mark, Tile, hueOf, nodeLead, useCore } from "./marks";
-import { REVEAL_MS, dotsFor } from "./secret";
+import { REVEAL_MS, dotsFor, useReportUnlessLocked } from "./secret";
 import { useWrites, type GenPrefs, type WritesApi } from "./writes-context";
 import "./edit.css";
 import { SecretInput, type SecretInputHandle } from "./secret-input";
@@ -63,6 +66,13 @@ const SECTION: Record<ItemKind, Key> = {
   [ItemKind.SshKey]: "doc.key",
 };
 /// The dots a stored secret shows, by the key the page uses for it.
+/// The form's secret slots that name a stored secret of the item, to copy.
+const COPY_FIELD: Record<string, Exclude<SecretField, SecretField.Custom>> = {
+  password: SecretField.Password,
+  totp: SecretField.Totp,
+  number: SecretField.CardNumber,
+  code: SecretField.CardCode,
+};
 const DOTS_KEY: Record<string, string> = {
   number: "cardNumber",
   code: "cardCode",
@@ -215,6 +225,8 @@ function FormSheet({
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLInputElement>(null);
   const [gen, setGen] = useState<string | null>(null);
+  // The header's end the ssh key block puts its icons in.
+  const [keyAside, setKeyAside] = useState<HTMLElement | null>(null);
   const busy = w.saving === formKey;
   const wrong = problems(form);
   const set = useCallback(
@@ -276,6 +288,24 @@ function FormSheet({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [save, cancel, gen]);
+  // The form as the focused field found it: what Esc in that field puts back,
+  // so earlier edits elsewhere and in it survive. A secret is never put back.
+  const initial = useRef(form);
+  const reset = (id: string) => {
+    const o = initial.current;
+    if (id === "name") set({ name: o.name });
+    else if (id.startsWith("v:")) {
+      const k = id.slice(2);
+      set({ values: { ...form.values, [k]: o.values[k] ?? "" } });
+    } else if (id.startsWith("uri:")) {
+      const i = Number(id.slice(4));
+      set({ uris: form.uris.map((x, j) => (j === i ? (o.uris[j] ?? "") : x)) });
+    } else if (id.startsWith("c:")) {
+      const [, cid, what] = id.split(":") as [string, string, "name" | "value"];
+      const was = o.custom.find((c) => c.id === cid);
+      if (was) set({ custom: form.custom.map((c) => (c.id === cid ? { ...c, [what]: was[what] } : c)) });
+    }
+  };
   // Inside the form the keys are the form's: the columns do not walk, the
   // line does not open. ⌘K and the history keys still reach the window.
   const onKeyDown = (e: KeyboardEvent) => {
@@ -289,8 +319,15 @@ function FormSheet({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      // In a field, Esc leaves the field; the form is left by Esc outside one.
+      const at = e.target as HTMLElement;
       if (gen) setGen(null);
-      else cancel();
+      else if (at.matches("input, textarea, select")) {
+        // The field goes back to what it was when it took the focus.
+        const id = at.getAttribute("data-reset");
+        if (id) reset(id);
+        at.blur();
+      } else cancel();
       return;
     }
     if (!meta) e.stopPropagation();
@@ -300,7 +337,7 @@ function FormSheet({
   const fields = KIND_FIELDS[form.kind];
   return (
     <SlotsContext.Provider value={slots}>
-      <div className="form" ref={root} onKeyDown={onKeyDown}>
+      <div className="form" ref={root} onKeyDown={onKeyDown} onFocus={() => (initial.current = form)}>
         <fieldset disabled={busy}>
           <header className="hero">
             <Tile lead={lead} xl />
@@ -311,6 +348,7 @@ function FormSheet({
                 value={form.name}
                 placeholder={t("edit.namePlaceholder")}
                 aria-label={t("edit.name")}
+                data-reset="name"
                 spellCheck={false}
                 autoComplete="off"
                 onChange={(e) => set({ name: e.target.value })}
@@ -363,6 +401,7 @@ function FormSheet({
           <section className="sec">
             <div className="sec-h">
               <h2 className="h2">{t(SECTION[form.kind])}</h2>
+              {form.ssh && <span className="aside" ref={setKeyAside} />}
             </div>
             {fields.map((f) => (
               <FieldRow
@@ -372,15 +411,34 @@ function FormSheet({
                 set={set}
                 gen={gen}
                 setGen={setGen}
+                {...(itemId ? { itemId } : {})}
               />
             ))}
             {form.ssh && (
               <SshKeyBlock
                 ssh={form.ssh}
                 fresh={fresh}
+                aside={keyAside}
                 {...(itemId ? { itemId } : {})}
                 onKey={(d) => set({ ssh: { publicKey: d.publicKey, fingerprint: d.fingerprint, draft: d.id } })}
               />
+            )}
+            {form.ssh && (
+              // The hosts the key opens: the `kw-host` tag the ssh plugin routes by.
+              <Row label={t("field.hosts")}>
+                <input
+                  className="in mono"
+                  value={form.tags["kw-host"] ?? ""}
+                  placeholder="git.example.com, *.corp"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-label={t("field.hosts")}
+                  onChange={(e) => {
+                    const { "kw-host": _, ...rest } = form.tags;
+                    set({ tags: e.target.value ? { ...rest, "kw-host": e.target.value } : rest });
+                  }}
+                />
+              </Row>
             )}
             {form.kind === ItemKind.SecureNote && (
               <SecretRow
@@ -390,42 +448,10 @@ function FormSheet({
                 onSlot={(notes) => set({ notes })}
                 multiline
                 dots={dotsFor("notes")}
+                {...(itemId ? { copy: { itemId, field: SecretField.Notes } } : {})}
               />
             )}
-            {form.custom.map((c, i) =>
-              c.hidden ? (
-                <SecretRow
-                  key={`c${i}`}
-                  slotId={`custom:${i}`}
-                  label={c.name}
-                  slot={c.secret}
-                  onSlot={(secret) =>
-                    set({
-                      custom: form.custom.map((x, j) =>
-                        j === i ? { ...x, secret } : x,
-                      ),
-                    })
-                  }
-                />
-              ) : (
-                <Row key={`c${i}`} label={c.name}>
-                  <input
-                    className={`in${c.mono ? " mono" : ""}`}
-                    value={c.value}
-                    spellCheck={false}
-                    autoComplete="off"
-                    aria-label={c.name}
-                    onChange={(e) =>
-                      set({
-                        custom: form.custom.map((x, j) =>
-                          j === i ? { ...x, value: e.target.value } : x,
-                        ),
-                      })
-                    }
-                  />
-                </Row>
-              ),
-            )}
+
             {form.kind === ItemKind.Login &&
               form.uris.map((u, i) => (
                 <Row key={`u${i}`} label={t("field.site")}>
@@ -436,6 +462,7 @@ function FormSheet({
                     spellCheck={false}
                     autoComplete="off"
                     aria-label={t("field.site")}
+                    data-reset={`uri:${i}`}
                     onChange={(e) =>
                       set({
                         uris: form.uris.map((x, j) =>
@@ -473,6 +500,69 @@ function FormSheet({
               </Row>
             )}
           </section>
+          {(
+            <section className="sec">
+              <div className="sec-h">
+                <h2 className="h2">{t("edit.customFields")}</h2>
+              </div>
+              {form.custom.map((c, i) => {
+                const patch = (x: Partial<CustomField>) =>
+                  set({ custom: form.custom.map((y, j) => (j === i ? { ...y, ...x } : y)) });
+                const move = (by: -1 | 1) => {
+                  const next = [...form.custom];
+                  [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+                  set({ custom: next });
+                };
+                const actions = (
+                  <>
+                    <IconButton className="reorder" icon="up" tip={t("edit.moveUp")} onClick={() => move(-1)} disabled={i === 0} />
+                    <IconButton className="reorder" icon="down" tip={t("edit.moveDown")} onClick={() => move(1)} disabled={i === form.custom.length - 1} />
+                    <IconButton icon="close" tip={t("edit.removeField")} onClick={() => set({ custom: form.custom.filter((_, j) => j !== i) })} />
+                  </>
+                );
+                return c.hidden ? (
+                  <SecretRow
+                    key={c.id}
+                    slotId={`custom:${c.id}`}
+                    label={c.name}
+                    slot={c.secret}
+                    actions={actions}
+                    {...(itemId && c.was !== null ? { copy: { itemId, field: SecretField.Custom, name: c.was } } : {})}
+                    onLabel={(name) => patch({ name })}
+                    reset={`c:${c.id}:name`}
+                    onSlot={(secret) => patch({ secret })}
+                  />
+                ) : (
+                  <Row key={c.id} label={c.name} onLabel={(name) => patch({ name })} actions={actions} reset={`c:${c.id}:name`}>
+                    <input
+                      className={`in${c.mono ? " mono" : ""}`}
+                      value={c.value}
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-label={c.name}
+                      data-reset={`c:${c.id}:value`}
+                      onChange={(e) => patch({ value: e.target.value })}
+                    />
+                  </Row>
+                );
+              })}
+              <Row label="">
+                <span>
+                  {[false, true].map((hidden) => (
+                    <button
+                      key={String(hidden)}
+                      type="button"
+                      className="btn add"
+                      onClick={() => set({ custom: [...form.custom, { id: customId(), name: "", was: null, hidden, value: "", secret: hidden ? { stored: false, input: { set: "" } } : { stored: false, input: null } }] })}
+                    >
+                      <Icon name="plus" />
+                      {t(hidden ? "edit.addHiddenField" : "edit.addField")}
+                    </button>
+                  ))}
+                </span>
+              </Row>
+            </section>
+          )}
 
           {form.kind !== ItemKind.SecureNote && (
             <section className="sec">
@@ -487,6 +577,7 @@ function FormSheet({
                   onSlot={(notes) => set({ notes })}
                   multiline
                   dots={dotsFor("notes")}
+                  {...(itemId ? { copy: { itemId, field: SecretField.Notes } } : {})}
                 />
               ) : (
                 <Row label="">
@@ -563,19 +654,45 @@ function FormSheet({
 
 // ---------- rows ----------
 
+/// A row's name: the words, or, for a field the person named, an input.
+function RowName({ label, onLabel, reset }: { label: string; onLabel?: (v: string) => void; reset?: string }) {
+  if (!onLabel) return <span className="k">{label}</span>;
+  return (
+    <input
+      className="in name"
+      value={label}
+      spellCheck={false}
+      autoComplete="off"
+      aria-label={t("edit.fieldName")}
+      placeholder={t("edit.fieldName")}
+      title={label}
+      {...(reset ? { "data-reset": reset } : {})}
+      onChange={(e) => onLabel(e.target.value)}
+    />
+  );
+}
+
 function Row({
   label,
   children,
   top,
+  onLabel,
+  actions,
+  reset,
 }: {
   label: string;
   children: ReactNode;
   top?: boolean;
+  onLabel?: (v: string) => void;
+  actions?: ReactNode;
+  /// What Esc in the name input puts back (see `Editor`'s reset).
+  reset?: string;
 }) {
   return (
     <div className={`f fe${top ? " top" : ""}`}>
-      <span className="k">{label}</span>
+      <RowName label={label} {...(onLabel ? { onLabel } : {})} {...(reset ? { reset } : {})} />
       {children}
+      {actions && <span className="fa">{actions}</span>}
     </div>
   );
 }
@@ -586,12 +703,14 @@ function FieldRow({
   set,
   gen,
   setGen,
+  itemId,
 }: {
   spec: FieldSpec;
   form: Form;
   set: (f: Partial<Form>) => void;
   gen: string | null;
   setGen: (k: string | null) => void;
+  itemId?: string;
 }) {
   const label = t(spec.label);
   const value = (k: string) => form.values[k] ?? "";
@@ -609,6 +728,7 @@ function FieldRow({
             inputMode="numeric"
             maxLength={2}
             aria-label={t("edit.expMonth")}
+            data-reset={`v:${a}`}
             onChange={(e) => put(a, e.target.value.replace(/\D/g, ""))}
           />
           <span className="sl">/</span>
@@ -619,6 +739,7 @@ function FieldRow({
             inputMode="numeric"
             maxLength={4}
             aria-label={t("edit.expYear")}
+            data-reset={`v:${b}`}
             onChange={(e) => put(b, e.target.value.replace(/\D/g, ""))}
           />
         </span>
@@ -634,6 +755,7 @@ function FieldRow({
         onSlot={(s) => set({ secrets: { ...form.secrets, [spec.key]: s } })}
         multiline={!!spec.multiline}
         dots={dotsFor(DOTS_KEY[spec.key] ?? null)}
+        {...(itemId && COPY_FIELD[spec.key] ? { copy: { itemId, field: COPY_FIELD[spec.key]! } } : {})}
         {...(spec.placeholder ? { placeholder: t(spec.placeholder) } : {})}
         {...(spec.generate
           ? {
@@ -664,15 +786,17 @@ function FieldRow({
         spellCheck={false}
         autoComplete="off"
         aria-label={label}
+        data-reset={`v:${spec.key}`}
         onChange={(e) => put(spec.key, e.target.value)}
       />
     </Row>
   );
 }
 
-/// A secret's row. Stored and untouched: dots and "Replace". Replaced or
-/// new: an input whose value is masked unless it is shown. Cleared: a word
-/// that it goes, and the way back.
+/// A secret's row: an input whose value is masked unless it is shown. A
+/// stored secret shows dots in it until the eye is pressed, which puts the
+/// stored value there to be looked at and changed; what is not typed is not
+/// changed. Cleared: a word that it goes, and the way back.
 function SecretRow({
   slotId,
   label,
@@ -682,7 +806,15 @@ function SecretRow({
   dots = dotsFor(null),
   placeholder,
   generator,
+  copy,
+  onLabel,
+  actions,
+  reset,
 }: {
+  copy?: SecretRef;
+  onLabel?: (v: string) => void;
+  actions?: ReactNode;
+  reset?: string;
   slotId: string;
   label: string;
   slot: SecretSlot;
@@ -693,13 +825,21 @@ function SecretRow({
   generator?: { open: boolean; toggle: () => void; close: () => void };
 }) {
   const w = useApi();
-  const { report } = useCore();
+  const { report, backend, reprompt } = useCore();
+  const fail = useReportUnlessLocked();
+  const act = useAct();
   const [shown, setShown] = useState(false);
+  const [looking, setLooking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handle = useRef<SecretInputHandle | null>(null);
+  const edited = useRef(false);
+  // A value only looked at goes with the hiding; one that was typed stays,
+  // masked again.
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setShown(false);
+    if (!edited.current) handle.current?.clear();
   }, []);
   const show = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -718,12 +858,33 @@ function SecretRow({
   }, [hide]);
 
   const slots = useSlots();
-  const handle = useRef<SecretInputHandle | null>(null);
   const [filled, setFilled] = useState(false);
   const i = slot.input;
   const marked = !!i && "set" in i;
   const cleared = !!i && "clear" in i;
-  const typing = marked || (!slot.stored && !cleared);
+  edited.current = marked;
+  const canLook = !!copy && slot.stored && !marked;
+  // The stored value, put into the field for a look; it never marks the slot
+  // changed, only typing does.
+  const look = async () => {
+    if (!copy) return;
+    setLooking(true);
+    try {
+      if (!(await reprompt.confirm(copy.itemId))) return;
+      const r = await backend.reveal(copy);
+      try {
+        if (!handle.current) throw new Error("a stored value has no field to go to");
+        handle.current.set(r.value, true);
+      } finally {
+        r.drop();
+      }
+      show();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setLooking(false);
+    }
+  };
   const bind = useCallback(
     (h: SecretInputHandle | null) => {
       handle.current = h;
@@ -769,12 +930,6 @@ function SecretRow({
   let control: ReactNode;
   if (cleared)
     control = <span className="v faint">{t("edit.willClear")}</span>;
-  else if (!typing)
-    control = (
-      <span className="v">
-        <span className="dots">{dots}</span>
-      </span>
-    );
   else
     control = (
       <SecretInput
@@ -784,25 +939,27 @@ function SecretRow({
         multiline={!!multiline}
         rows={4}
         onFilled={onFilled}
-        autoFocus={marked}
         aria-label={label}
-        placeholder={placeholder ?? (slot.stored ? t("edit.newValue") : "")}
+        reset={`s:${slotId}`}
+        placeholder={placeholder ?? (slot.stored && !marked ? dots : "")}
       />
     );
   return (
     <div
-      className={`f fe${multiline && typing && !cleared ? " top" : ""}`}
+      className={`f fe${multiline && !cleared ? " top" : ""}`}
       {...(madeTurn ? { "data-made": madeTurn % 2 ? "odd" : "even" } : {})}
     >
-      <span className="k">{label}</span>
+      <RowName label={label} {...(onLabel ? { onLabel } : {})} {...(reset ? { reset } : {})} />
       {control}
       <span className="fa">
-        {typing && !cleared && (
+        {actions}
+        {!cleared && (
           <IconButton
             icon="eye"
             tip={shown ? t("ui.hide") : t("ui.reveal")}
-            onClick={shown ? hide : show}
-            disabled={!filled}
+            onClick={shown ? hide : canLook && !filled ? () => void look() : show}
+            phase={looking ? Phase.Busy : Phase.Idle}
+            disabled={!filled && !canLook}
           />
         )}
         {generator && (
@@ -832,29 +989,27 @@ function SecretRow({
             </span>
           </>
         )}
-        {slot.stored && !typing && (
-          <>
-            <button
-              type="button"
-              className="btn replace"
-              onClick={() => onSlot({ stored: true, input: { set: "" } })}
-            >
-              {t("edit.replace")}
-            </button>
-            <IconButton
-              icon="close"
-              tip={t("edit.clear")}
-              className="tip-l"
-              onClick={() => onSlot({ stored: true, input: { clear: true } })}
-            />
-          </>
+        {copy && slot.stored && !marked && !cleared && (
+          <IconButton icon="copy" tip={t("ui.copy")} onClick={() => void act({ copy })} />
         )}
-        {slot.stored && (typing || cleared) && (
+        {slot.stored && !marked && !cleared && (
+          <IconButton
+            icon="close"
+            tip={t("edit.clear")}
+            className="tip-l"
+            onClick={() => {
+              hide();
+              onSlot({ stored: true, input: { clear: true } });
+            }}
+          />
+        )}
+        {slot.stored && (marked || cleared) && (
           <IconButton
             icon="undo"
             tip={t("edit.keepStored")}
             className="tip-l"
             onClick={() => {
+              edited.current = false;
               hide();
               onSlot({ stored: true, input: null });
             }}

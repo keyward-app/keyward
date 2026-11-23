@@ -83,7 +83,11 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
   // A press outside the line closes its menus.
   useEffect(() => {
     const down = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setPop(null);
+      if (box.current?.contains(e.target as Node)) return;
+      // The menus close and the line lets go of focus with them: no ring and
+      // no caret may stay behind a closed list.
+      setPop(null);
+      input.current?.blur();
     };
     document.addEventListener("mousedown", down);
     return () => document.removeEventListener("mousedown", down);
@@ -170,9 +174,11 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      if (pop) setPop(null);
-      else if (value) setValue("");
-      else input.current?.blur();
+      if (value && !pop) setValue("");
+      else {
+        setPop(null);
+        input.current?.blur();
+      }
     }
   };
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {

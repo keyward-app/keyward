@@ -17,8 +17,6 @@
 
 /* a group caption: the gutter's left edge, the count on the marks' right edge */
 .grp { height: var(--ctl); display: flex; align-items: flex-end; justify-content: space-between; gap: var(--u); padding: 0 var(--gutter) var(--u); }
-/* the first line of a list: a two-line row's tile, a one-line row's tile and a caption's text all start on --first-line */
-.list > .row:first-child:not(.two) { margin-top: calc((var(--row-2) - var(--row-1)) / 2); }
 .grp .n { font-weight: var(--w-text); font-variant-numeric: tabular-nums; }
 .gap { height: var(--u2); }
 .row {

@@ -100,10 +100,14 @@ export type Block =
   | { danger: { title: Text; sub: Text; action: Action } }
   /// A label and a value; `copy` copies through the backend by the field's
   /// reference.
+  /// An ssh key's fingerprint, in the format the person picks.
+  | { fingerprint: { sha256: string; publicKey: string } }
   | { field: Text; value: Text; mono?: boolean; dim?: boolean; mark?: MarkSpec; faint?: Text; copy?: Act; open?: boolean }
   /// A field of an opened item: a value, or dots until revealed.
   | { secret: Field; itemId: string; verb?: string; tail?: string }
-  /// The item's one-time code, counting down.
+  /// The item's one-time code, counting down; the window asks the backend
+  /// for it by the item and renews it each period.
+  | { totp: { itemId: string } }
   /// A line to another place: lead, name, context, a mark on the right edge.
   | { ref: string | null; lead: Lead; title: Text; mono?: boolean; context?: Text; mark?: MarkSpec; perm?: Text; glyph?: MarkSpec; off?: boolean; nest?: boolean; act?: Act }
   /// A finding: its mark in the lead slot, words, a faint reason, one action.

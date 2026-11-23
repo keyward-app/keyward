@@ -43,7 +43,9 @@
   padding: 0 var(--pad); margin: 0 calc(var(--pad) * -1); border-radius: var(--r-ctl); column-gap: var(--u2); transition: background-color var(--dur-fast) var(--ease-out); }
 .f:hover { background: var(--hover); }
 .f .k { color: var(--dim); }
-.f .v { min-width: 0; display: flex; align-items: center; gap: var(--u); flex-wrap: wrap; }
+.f .v { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: var(--u); flex-wrap: wrap; }
+/* a number that changes in place keeps its width */
+.tnum { font-variant-numeric: tabular-nums; min-width: 2ch; }
 .f .fa { display: flex; gap: 0; opacity: 0; margin-right: calc(var(--pad) * -1); transition: opacity var(--dur-fast) var(--ease-out); }
 /* a button still at work or just done keeps its row's actions in sight */
 .f .fa:has([aria-busy="true"], .done) { opacity: 1; }

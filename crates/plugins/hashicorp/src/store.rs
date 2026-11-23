@@ -189,10 +189,15 @@ pub async fn connections(host: &dyn Host) -> Vec<Link> {
 
 /// The chosen connection: the one the broker works with.
 pub async fn connection(host: &dyn Host) -> Option<Link> {
-    let links = connections(host).await;
+    chosen(host, &connections(host).await).cloned()
+}
+
+/// The chosen one among connections already read: each read asks the daemon
+/// for every item's fields, so a screen reads them once.
+pub fn chosen<'a>(host: &dyn Host, links: &'a [Link]) -> Option<&'a Link> {
     active_id(host)
-        .and_then(|id| links.iter().find(|l| l.entry_id == id).cloned())
-        .or_else(|| links.first().cloned())
+        .and_then(|id| links.iter().find(|l| l.entry_id == id))
+        .or_else(|| links.first())
 }
 
 /// Why there is no connection: the vault is locked, no connection was chosen,

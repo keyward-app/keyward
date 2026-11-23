@@ -37,6 +37,23 @@ describe("a draft", () => {
     expect(draftOf(f).fields).toContainEqual({ custom: "Аккаунт", value: "4417 2290 1186", hidden: false });
   });
 
+  it("names a renamed custom field by its stored name, and keeps the order the person set", async () => {
+    const d = await new DemoBackend().item("aws");
+    const f = formFromDetail(d);
+    const i = f.custom.findIndex((c) => c.name === "Аккаунт");
+    expect(i).toBeGreaterThanOrEqual(0);
+    // Untouched, it names no old name.
+    expect(draftOf(f).fields).toContainEqual({ custom: "Аккаунт", value: "4417 2290 1186", hidden: false });
+    const renamed = { ...f, custom: f.custom.map((c, j) => (j === i ? { ...c, name: "Счёт" } : c)) };
+    expect(draftOf(renamed).fields).toContainEqual({ custom: "Счёт", value: "4417 2290 1186", hidden: false, was: "Аккаунт" });
+    // Each field keeps its own id when it moves.
+    const ids = f.custom.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const swapped = { ...f, custom: [...f.custom].reverse() };
+    expect(draftOf(swapped).fields.filter((x) => "custom" in x).map((x) => ("custom" in x ? x.custom : "")))
+      .toEqual(f.custom.map((c) => c.name).reverse());
+  });
+
   it("sends a typed value, clears on asking, and keeps on an empty replace", async () => {
     const f = formFromDetail(await new DemoBackend().item("aws"));
     const set = (input: Form["secrets"][string]["input"]) => ({ ...f, secrets: { ...f.secrets, password: { stored: true, input } } });

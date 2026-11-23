@@ -197,7 +197,7 @@ describe("a button's answer (the copy's check)", () => {
     expect(copiedWords({ itemId: "aws", field: SecretField.Custom, name: "Аккаунт" }, { clearsIn: null })).toBe("Скопировано: Аккаунт");
     expect(() => copiedWords({ itemId: "aws", field: SecretField.Password }, { clearsIn: 0 })).toThrow();
     setLang(Lang.En);
-    expect(copiedWords({ itemId: "aws", field: SecretField.Totp }, { clearsIn: 45 })).toBe("Copied: Code · clears in 45 s");
+    expect(copiedWords({ itemId: "aws", field: SecretField.Totp }, { clearsIn: 45 })).toBe("Copied: TOTP · clears in 45 s");
     setLang(Lang.Ru);
   });
 });

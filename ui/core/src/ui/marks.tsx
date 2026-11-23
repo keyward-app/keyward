@@ -51,6 +51,10 @@ export type Core = {
   toast: (kind: ToastKind, text: string) => void;
   /// What is open of plugins' declared screens, node by node.
   screens: ScreenStore;
+  /// Take an item for the autofill that is waiting: types it into the field
+  /// in front of the window and says whether it did. False when no fill is
+  /// waiting or the item cannot be typed.
+  pick?: (id: string) => boolean;
 };
 export const CoreContext = createContext<Core | null>(null);
 export function useCore(): Core {

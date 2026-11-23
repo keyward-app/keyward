@@ -57,6 +57,10 @@ pub struct VaultItem {
     /// list without opening the card.
     #[serde(default)]
     pub has_totp: bool,
+    /// The names of the item's own fields autofill may type: not `kw-*`,
+    /// not marked with `_`, text or hidden.
+    #[serde(default)]
+    pub fill_fields: Vec<String>,
     /// How many passkeys the item has: an icon in the list.
     #[serde(default)]
     pub passkeys: u32,
@@ -558,6 +562,15 @@ impl Catalog {
     }
 }
 
+/// A field whose name starts with this is the person's own mark: it stays
+/// on the item, shown and copied, but is never typed into another app.
+pub const NO_FILL_PREFIX: char = '_';
+
+/// May the item's own field of this name be typed by autofill?
+pub fn fillable_custom(name: &str) -> bool {
+    !name.starts_with(NO_FILL_PREFIX) && !name.trim().to_ascii_lowercase().starts_with(crate::source::FIELD_PREFIX)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -575,6 +588,7 @@ mod tests {
             uris: Vec::new(),
             tags: Default::default(),
             has_totp: false,
+            fill_fields: Vec::new(),
             passkeys: 0,
             favorite: false,
             deleted: false,

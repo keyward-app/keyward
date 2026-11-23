@@ -52,7 +52,8 @@ export type FieldKind =
   | { kind: "secret" }
   | { kind: "area" }
   | { kind: "number"; min: number; max: number }
-  | { kind: "select"; options: [string, Text][] };
+  | { kind: "select"; options: [string, Text][] }
+  | { kind: "tags"; options: string[] };
 export type Field = { id: string; label: Text; kind: FieldKind; hint?: Text; value?: string };
 
 export type Tab = { id: string; title: Text; icon?: string; load?: Action; refresh_ms?: number; body?: Node[] };

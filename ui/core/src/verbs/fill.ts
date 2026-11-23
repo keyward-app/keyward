@@ -16,7 +16,14 @@ export enum FillMode {
   Password = "password",
   Totp = "totp",
   Card = "card",
+  /// One of the item's own fields, named after `custom:` in the line.
+  Custom = "custom",
 }
+
+/// A fill's mode, and the item's own field it names when it is `Custom`.
+export type FillWhat = { mode: FillMode; field?: string };
+
+const CUSTOM = "custom:";
 
 /// What the field in front looks like it wants.
 export enum FillField {
@@ -36,7 +43,7 @@ export type FillContext = { app: string; domain: string | null; loginPair: boole
 export const FILL_VERB = "fill";
 
 const k = (key: Key, args?: Record<string, string>): Text => (args ? { key, args } : { key });
-const fillable = (n: Node | null) => n?.kind === NodeKind.Item && !!n.item && !n.item.deleted && (n.item.kind === ItemKind.Login || n.item.kind === ItemKind.Card);
+export const fillable = (n: Node | null) => n?.kind === NodeKind.Item && !!n.item && !n.item.deleted && (n.item.kind === ItemKind.Login || n.item.kind === ItemKind.Card);
 
 const LABEL: Record<FillMode, Key> = {
   [FillMode.Both]: "fill.both",
@@ -44,13 +51,14 @@ const LABEL: Record<FillMode, Key> = {
   [FillMode.Password]: "fill.password",
   [FillMode.Totp]: "fill.totp",
   [FillMode.Card]: "fill.card",
+  [FillMode.Custom]: "fill.card",
 };
 
 /// What an item offers to type, in the order it is offered.
 export function fillModes(n: Node): FillMode[] {
   const it = n.item!;
   if (it.kind === ItemKind.Card) return [FillMode.Card];
-  return [FillMode.Both, FillMode.Username, FillMode.Password, ...(it.hasTotp ? [FillMode.Totp] : [])];
+  return [FillMode.Both, FillMode.Username, FillMode.Password, ...(it.hasTotp ? [FillMode.Totp] : []), ...(it.fillFields.length ? [FillMode.Custom] : [])];
 }
 
 /// What the field in front asks for, among what the item offers: a code
@@ -65,17 +73,25 @@ function wanted(modes: readonly FillMode[], ctx: FillContext | null): FillMode {
     [FillField.Other]: ctx?.loginPair ? [FillMode.Both] : [],
   };
   // Both go only into a login form: elsewhere the first that fits one field.
-  const fallback = modes.find((m) => m !== FillMode.Both || ctx?.loginPair) ?? modes[0]!;
+  const fallback = modes.find((m) => m !== FillMode.Custom && (m !== FillMode.Both || ctx?.loginPair)) ?? modes[0]!;
   return (ctx ? want[ctx.field] : []).find((m) => modes.includes(m)) ?? fallback;
 }
 
 /// boundary: the mode the line names; when it names none, the one the field
 /// in front asks for.
-export function fillModeOf(n: Node, arg: string, ctx: FillContext | null = null): FillMode | null {
-  const a = arg.trim().toLowerCase();
+export function fillModeOf(n: Node, arg: string, ctx: FillContext | null = null): FillWhat | null {
+  const a = arg.trim();
   const modes = fillModes(n);
-  if (a === "") return wanted(modes, ctx);
-  return isEnumValue(FillMode, a) && modes.includes(a) ? a : null;
+  if (a === "") {
+    const mode = wanted(modes, ctx);
+    return mode === FillMode.Custom ? null : { mode };
+  }
+  if (a.toLowerCase().startsWith(CUSTOM)) {
+    const field = n.item!.fillFields.find((f) => f.toLowerCase() === a.slice(CUSTOM.length).trim().toLowerCase());
+    return field === undefined ? null : { mode: FillMode.Custom, field };
+  }
+  const mode = a.toLowerCase();
+  return isEnumValue(FillMode, mode) && mode !== FillMode.Custom && modes.includes(mode) ? { mode } : null;
 }
 
 export function fillVerb(ctx: FillContext | null): Verb {
@@ -86,14 +102,16 @@ export function fillVerb(ctx: FillContext | null): Verb {
     applies: (n) => ctx !== null && fillable(n),
     preview: (dir, obj, arg): Preview => {
       const n = dir.node(obj);
-      const mode = fillModeOf(n, arg, ctx);
+      const what = fillModeOf(n, arg, ctx);
+      const mode = what?.mode ?? null;
       const into = ctx?.app ?? "";
+      const own = n.item!.fillFields.map((f) => ({ label: { raw: f }, arg: CUSTOM + f, on: what?.field === f }));
       return {
         kind: PreviewKind.Ready,
         target: obj,
         title: k("fill.title"),
         lede: k("fill.lede", { app: into }),
-        form: [{ inputs: [{ id: "mode", label: k("fill.what"), choices: fillModes(n).map((m) => ({ label: k(LABEL[m]), arg: m, on: m === mode, ...(m === FillMode.Both && !ctx?.loginPair ? { off: k("fill.bothOff") } : {}) })) }] }],
+        form: [{ inputs: [{ id: "mode", label: k("fill.what"), choices: [...fillModes(n).filter((m) => m !== FillMode.Custom).map((m) => ({ label: k(LABEL[m]), arg: m, on: m === mode, ...(m === FillMode.Both && !ctx?.loginPair ? { off: k("fill.bothOff") } : {}) })), ...own] }] }],
         steps: [
           { title: k("fill.s1"), sub: k("fill.s1sub", { app: into }) },
           { title: k("fill.s2"), sub: k("fill.s2sub") },
@@ -101,7 +119,7 @@ export function fillVerb(ctx: FillContext | null): Verb {
         stays: [{ level: Level.Healthy, title: k("fill.stays"), sub: k("fill.staysSub") }],
         go: k("fill.go"),
         note: k("verb.fingerprint"),
-        effect: mode ? { fill: { itemId: n.item!.id, mode } } : { none: true },
+        effect: what ? { fill: { itemId: n.item!.id, ...what } } : { none: true },
         ...(mode === null ? { blocked: k("fill.unknown") } : mode === FillMode.Both && !ctx?.loginPair ? { blocked: k("fill.bothOff") } : {}),
       };
     },

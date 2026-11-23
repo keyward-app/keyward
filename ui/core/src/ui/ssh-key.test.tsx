@@ -54,7 +54,9 @@ describe("an ssh key's page", () => {
     const elsewhere = doc.sections.filter((s) => !s.danger).flatMap((s) => s.blocks);
     expect(JSON.stringify(elsewhere)).not.toContain(SecretField.PrivateKey + '"}}');
     const fields = doc.sections.flatMap((s) => s.blocks).flatMap((b) => ("field" in b && "key" in b.field ? [b.field.key] : []));
-    expect(fields).toEqual(expect.arrayContaining(["field.fingerprint", "field.publicKey"]));
+    expect(fields).toEqual(expect.arrayContaining(["field.publicKey"]));
+    // The fingerprint is a block of its own: the page offers it in several formats.
+    expect(doc.sections.flatMap((s) => s.blocks).some((b) => "fingerprint" in b)).toBe(true);
   });
 });
 
@@ -73,7 +75,7 @@ describe("an ssh key in the editor", () => {
     host.remove();
   });
   const line = "personal › ssh-ключи › id-ed25519-production > edit";
-  const button = (words: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(words));
+  const button = (words: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.includes(words));
   const shown = () => host.querySelector(".keypub")?.textContent ?? "";
 
   it("shows a generated key's public half at once, and saves it as the daemon's draft", async () => {

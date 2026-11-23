@@ -207,10 +207,11 @@ export function Window({ name, syncedAt, version, perform, startTyping }: Window
         }
         if (s.verb !== null) return store.verb(null);
         if (s.map) return store.closeMap();
-        // Nothing left to close: Escape goes back, as the strip's arrow does.
-        if (store.get().canBack) {
+        // Nothing left to close: Escape goes one level up the path, each press
+        // another, down to the root. It is not the history: that is the arrow's.
+        if (s.segs.length > 0) {
           e.preventDefault();
-          store.back();
+          store.cut(s.segs.length - 1);
         }
         return;
       }
@@ -224,6 +225,11 @@ export function Window({ name, syncedAt, version, perform, startTyping }: Window
       if (e.key === "Enter" && s.map && obj && query.mapHas(s.map, obj)) {
         e.preventDefault();
         store.commitState({ segs: query.dir.node(obj).home.map((x) => ({ id: x })), map: null, verb: null, arg: "" });
+        return;
+      }
+      // ↵ on an item with an autofill waiting types it.
+      if (e.key === "Enter" && obj && core.pick?.(obj)) {
+        e.preventDefault();
         return;
       }
       if (e.key === " ") {
@@ -244,7 +250,7 @@ export function Window({ name, syncedAt, version, perform, startTyping }: Window
         }
         if (e.key === "Enter") {
           const id = found[lsel];
-          if (id) openFound(store, id);
+          if (id && !core.pick?.(id)) openFound(store, id);
           return;
         }
       }

@@ -44,7 +44,7 @@ import { SettingsContext, type SettingsHold } from "./settings-context";
 import { SettingsPage, SETTINGS_ID } from "../settings/pages";
 import type { AppSettings, SettingsPatch, UnlockState } from "../settings/types";
 import { ACCOUNT_VERBS } from "../verbs/account";
-import { type FillContext, fillVerb } from "../verbs/fill";
+import { type FillContext, fillable, fillModeOf, fillVerb } from "../verbs/fill";
 import { WindowButtons, WindowControlsContext } from "./WindowButtons";
 import { applyLook } from "../settings/apply";
 import { screenReader } from "../plugin/screen";
@@ -242,6 +242,15 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
       load().catch(report);
     });
   }, [backend, load, boot, report]);
+  // The daemon locks on its own (idle) and tells no window: ask now and then,
+  // so that an open vault that has been closed is not kept on the screen.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!up.current) return;
+      backend.session().then((s) => { if (s.state !== SessionState.Unlocked) void load(); }, () => undefined);
+    }, 5000);
+    return () => clearInterval(id);
+  }, [backend, load]);
   const retry = useCallback(() => {
     setFailure(null);
     setPhase(LoadPhase.Session);
@@ -346,7 +355,7 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
           await calls.requestFillAccess();
           throw new Error(t("fill.noAccess"));
         }
-        await calls.fill(e.fill.itemId, e.fill.mode);
+        await calls.fill(e.fill.itemId, e.fill.mode, e.fill.field);
         setFillCtx(null);
         return true;
       }
@@ -405,6 +414,21 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
     if (!hold.savePlaces(next)) toasts.push(ToastKind.Info, t("ui.placeSessionOnly"));
   }, [query, store, mine, hold, toasts]);
 
+  // With an autofill waiting, picking an item types it at once: the field in
+  // front says what, and there is no verb to open and no preview to confirm.
+  const pick = useCallback(
+    (id: string): boolean => {
+      if (!fillCtx || !dir) return false;
+      const n = dir.node(id);
+      if (!fillable(n)) return false;
+      const what = fillModeOf(n, "", fillCtx);
+      if (!what) return false;
+      perform({ fill: { itemId: n.item!.id, ...what } }).catch(report);
+      return true;
+    },
+    [fillCtx, dir, perform, report],
+  );
+
   const core: Core | null = useMemo(
     () =>
       dir && query && store && loaded
@@ -423,9 +447,10 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
             activity,
             toast: (kind, text) => void toasts.push(kind, text),
             screens,
+            pick,
           }
         : null,
-    [dir, query, store, loaded, calls, places, savePlace, report, revealTick, hold, activity, toasts, screens],
+    [dir, query, store, loaded, calls, places, savePlace, report, revealTick, hold, activity, toasts, screens, pick],
   );
   // A verb's answer is done with the window that stands when it comes.
   const coreRef = useRef<Core | null>(null);

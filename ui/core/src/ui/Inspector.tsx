@@ -95,7 +95,7 @@ export function Inspector({
             ? `screen:${docId}:${screen.view.route}`
             : // A form and its document cross-fade: an edit started, saved, or
               // taken back after a refusal is seen to turn.
-              `${editing ? "edit" : "doc"}:${docId}`;
+              `doc:${docId}`;
   // A new answer cross-fades with the old one: the sheet that was drawn stays
   // a moment over the new one, fading, where it stood, and the new one fades
   // in from the top.
@@ -114,17 +114,20 @@ export function Inspector({
 
   let body: React.ReactNode;
   let cls = "doc enter";
-  if (making) body = <NewDocument at={obj} verb={st.verb!} arg={st.arg} />;
-  else if (merging) body = <MergeDocument itemId={dir.node(obj!).item!.id} />;
+  // The editor is a window over the page, not the page itself.
+  let editor: React.ReactNode = null;
+  if (making) {
+    editor = <NewDocument at={obj} verb={st.verb!} arg={st.arg} />;
+    body = null;
+  } else if (merging) body = <MergeDocument itemId={dir.node(obj!).item!.id} />;
   else if (answer.kind === AnswerKind.Map) body = <MapSheet map={st.map!} hover={mapHover} onHover={onMapHover} />;
-  else if (editing) body = detail ? <EditDocument nodeId={docId!} detail={detail} /> : <DocSkeleton rows={4} />;
-  else if (answer.kind === AnswerKind.Verb) {
+  else if (answer.kind === AnswerKind.Verb && !editing) {
     cls += " act";
     body = <VerbPreview run={run} onRun={onRun} secretForm={secretForm} />;
-  } else if (screen) {
+  } else if (screen && !editing) {
     cls += " wide";
     body = <ScreenSheet node={screen.node} view={screen.view} />;
-  } else if (answer.kind === AnswerKind.List) {
+  } else if (answer.kind === AnswerKind.List && !editing) {
 
     cls += " flat";
     body = <CalmList column={answer.column as Extract<Column, { type: ColumnType.Results }>} lsel={lsel} />;
@@ -136,6 +139,7 @@ export function Inspector({
     if (p) doc.hero = { ...doc.hero, title: { raw: p.draft.name } };
     if (doc.wide) cls += " wide";
     body = <DocumentView doc={doc} />;
+    if (editing) editor = detail ? <EditDocument nodeId={docId!} detail={detail} /> : <DocSkeleton rows={4} />;
   }
   return (
     <section
@@ -148,6 +152,13 @@ export function Inspector({
       <div className={cls} key={key} ref={doc}>
         {body}
       </div>
+      {editor && (
+        <div className="edit-veil">
+          <div className="edit-modal" role="dialog" aria-modal="true">
+            <div className="doc">{editor}</div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

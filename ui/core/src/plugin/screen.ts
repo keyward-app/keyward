@@ -53,6 +53,8 @@ export enum FieldKind {
   Area = "area",
   Number = "number",
   Select = "select",
+  /// Several words, typed or picked from those offered: sent joined by commas.
+  Tags = "tags",
   /// On or off: sent as "true" or "false".
   Toggle = "toggle",
   /// One of the vault's items, picked from what the window holds.
@@ -124,6 +126,7 @@ export type ScreenFieldSpec =
   | { kind: FieldKind.Area }
   | { kind: FieldKind.Number; min: number; max: number }
   | { kind: FieldKind.Select; options: [string, Text][] }
+  | { kind: FieldKind.Tags; options: string[] }
   | { kind: FieldKind.Toggle }
   | { kind: FieldKind.Item; pick: ItemPick };
 export type ScreenField = { id: string; label: Text; spec: ScreenFieldSpec; hint?: Text; value?: string };
@@ -362,6 +365,9 @@ export function screenReader(plugin: string, opts: ScreenOptions = {}) {
         spec = { kind: FieldKind.Select, options: os };
         break;
       }
+      case FieldKind.Tags:
+        spec = { kind: FieldKind.Tags, options: list(k.options, w).map((o, i) => str(o, `${w} (${i})`)) };
+        break;
       default:
         return fail(`a field of an unknown kind "${String(k.kind)}" in ${where}`);
     }

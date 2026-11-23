@@ -1191,6 +1191,28 @@ impl Vault {
             next.folder_id = folder.clone();
         }
 
+        for rename in &edit.rename_custom {
+            let (from, to) = (rename.from.trim(), rename.to.trim());
+            if to.is_empty() {
+                return Err(keyward_core::fault!("err.draftFieldNameEmpty"));
+            }
+            let named = |f: &keyward_bw::model::Field, want: &str| {
+                f.name
+                    .as_deref()
+                    .and_then(|n| crate::read::decrypt_for(&ring, &previous, n))
+                    .is_some_and(|n| n.trim().eq_ignore_ascii_case(want))
+            };
+            // Another field already under the new name would be silently
+            // merged with this one; a case-only change is the same field.
+            if !from.eq_ignore_ascii_case(to) && next.fields.iter().any(|f| named(f, to)) {
+                return Err(keyward_core::fault!("err.customFieldTaken"));
+            }
+            let sealed = self.encrypt_for(&previous, to)?;
+            let Some(field) = next.fields.iter_mut().find(|f| named(f, from)) else {
+                return Err(keyward_core::fault!("err.customFieldAbsent"));
+            };
+            field.name = Some(sealed);
+        }
         if !edit.remove_custom.is_empty() {
             next.fields.retain(|f| {
                 let name = f.name.as_deref().and_then(|n| crate::read::decrypt_for(&ring, &previous, n));
@@ -1227,6 +1249,21 @@ impl Vault {
                     linked_id: linked.then_some(field.linked_id).flatten(),
                 }),
             }
+        }
+
+        if !edit.order_custom.is_empty() {
+            let rank: Vec<Option<usize>> = next
+                .fields
+                .iter()
+                .map(|f| {
+                    let name = f.name.as_deref().and_then(|n| crate::read::decrypt_for(&ring, &previous, n))?;
+                    edit.order_custom.iter().position(|o| o.trim().eq_ignore_ascii_case(name.trim()))
+                })
+                .collect();
+            let mut at: Vec<usize> = (0..next.fields.len()).collect();
+            at.sort_by_key(|&i| (rank[i].is_none(), rank[i], i));
+            let mut old: Vec<Option<keyward_bw::model::Field>> = std::mem::take(&mut next.fields).into_iter().map(Some).collect();
+            next.fields = at.into_iter().filter_map(|i| old[i].take()).collect();
         }
 
         self.queue_edit(previous, next, &edit.labels()).await

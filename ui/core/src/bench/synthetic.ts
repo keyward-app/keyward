@@ -164,6 +164,7 @@ export function synthetic(o: SyntheticOptions): Catalog {
       uris: kind === ItemKind.Login ? [`https://${service.toLowerCase().replace(/\W+/g, "")}.example/${i}`] : [],
       tags: kind === ItemKind.SshKey ? { "kw-host": `*.${zone}.synthetic.example` } : {},
       hasTotp: kind === ItemKind.Login && r.chance(0.3),
+      fillFields: [],
       passkeys: kind === ItemKind.Login && r.chance(0.05) ? 1 : 0,
       favorite: r.chance(0.03),
       deleted: r.chance(0.01),

@@ -35,6 +35,8 @@ export type VaultItem = {
   /// that reads it; the list shows them and searches by them.
   tags: Record<string, string>;
   has_totp: boolean;
+  /// Names of the item's own fields autofill may type.
+  fill_fields?: string[];
   passkeys: number;
   favorite: boolean;
   deleted: boolean;

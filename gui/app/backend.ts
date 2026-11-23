@@ -271,7 +271,7 @@ const FILL_FIELD: Readonly<Record<string, FillField>> = {
 }
 
 /// boundary: a fill's mode in the words of the window's Rust half.
-const FILL_WIRE: Record<FillMode, string> = { [FillMode.Both]: "both", [FillMode.Username]: "username", [FillMode.Password]: "password", [FillMode.Totp]: "totp", [FillMode.Card]: "card" };
+const FILL_WIRE: Record<FillMode, string> = { [FillMode.Both]: "both", [FillMode.Username]: "username", [FillMode.Password]: "password", [FillMode.Totp]: "totp", [FillMode.Card]: "card", [FillMode.Custom]: "custom" };
 
 /// Bitwarden's provider numbers, as the daemon speaks them.
 const PROVIDER_ID: Record<TwoFactorProvider, number> = { [TwoFactorProvider.Authenticator]: 0, [TwoFactorProvider.Email]: 1, [TwoFactorProvider.Duo]: 2, [TwoFactorProvider.Yubikey]: 3, [TwoFactorProvider.WebAuthn]: 7, [TwoFactorProvider.Recovery]: 8 };
@@ -406,6 +406,7 @@ const item = (i: VaultItem): Item => ({
   uris: i.uris,
   tags: i.tags,
   hasTotp: i.has_totp,
+  fillFields: i.fill_fields ?? [],
   passkeys: i.passkeys,
   favorite: i.favorite,
   deleted: i.deleted,
@@ -910,8 +911,9 @@ export class DaemonBackend implements Backend {
       off?.();
     };
   }
-  async fill(itemId: string, mode: FillMode): Promise<void> {
-    await invoke("autofill_fill", { entryId: itemId, mode: { kind: FILL_WIRE[mode] }, submit: false });
+  async fill(itemId: string, mode: FillMode, field?: string): Promise<void> {
+    if (mode === FillMode.Custom && field === undefined) throw new Error("a custom fill came without the field's name");
+    await invoke("autofill_fill", { entryId: itemId, mode: { kind: FILL_WIRE[mode], ...(field !== undefined ? { name: field } : {}) }, submit: false });
   }
   async fillAccess(): Promise<boolean> {
     return await invoke<boolean>("autofill_trusted");

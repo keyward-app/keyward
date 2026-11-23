@@ -230,6 +230,7 @@ async function itemOf(c: SyncCipher, ring: KeyRing, salt: Bytes): Promise<{ item
     uris,
     tags: await tagsOf(c, key),
     hasTotp: c.login?.totp != null && c.login.totp !== "",
+    fillFields: [],
     passkeys: c.login?.passkeys.length ?? 0,
     favorite: c.favorite,
     deleted: inTrash(c),

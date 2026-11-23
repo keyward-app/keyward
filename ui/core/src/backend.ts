@@ -262,7 +262,7 @@ export interface Backend {
   /// Present where the app types into other apps.
   onAutofill?(cb: (ctx: FillContext) => void): () => void;
   /// Types an item's values into the field that was active at ⌘⇧L.
-  fill?(itemId: string, mode: FillMode): Promise<void>;
+  fill?(itemId: string, mode: FillMode, field?: string): Promise<void>;
   /// Whether the app may type into others (macOS's Accessibility), and
   /// asking the system for it: the answer comes when the person grants it.
   fillAccess?(): Promise<boolean>;

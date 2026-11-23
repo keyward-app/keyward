@@ -126,6 +126,16 @@ pub struct ItemEdit {
     /// The custom fields to take away.
     #[serde(default)]
     pub remove_custom: Vec<String>,
+    /// The custom fields to give another name, with their values kept as
+    /// they are: a value never leaves the daemon to be sent back under a new
+    /// name. Done before `custom` and `remove_custom` are applied.
+    #[serde(default)]
+    pub rename_custom: Vec<CustomRename>,
+    /// The order of the custom fields, by name, as the person set it: the
+    /// listed ones come in this order, the item's other fields after them.
+    /// Empty leaves the order alone. Applied last.
+    #[serde(default)]
+    pub order_custom: Vec<String>,
     /// The passkeys to delete, by their decrypted credentialId.
     #[serde(default)]
     pub remove_passkeys: Vec<String>,
@@ -282,6 +292,8 @@ impl ItemEdit {
             && self.uris.is_none()
             && self.custom.is_empty()
             && self.remove_custom.is_empty()
+            && self.rename_custom.is_empty()
+            && self.order_custom.is_empty()
             && self.reprompt.is_none()
             && self.favorite.is_none()
             && self.folder_id.is_none()
@@ -399,6 +411,13 @@ mod tests {
     }
 }
 
+
+/// A custom field's new name.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct CustomRename {
+    pub from: String,
+    pub to: String,
+}
 
 /// A custom field inside an edit.
 #[derive(Clone, Serialize, Deserialize)]

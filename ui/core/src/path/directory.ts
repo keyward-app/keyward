@@ -420,14 +420,14 @@ export class Directory {
     const place = (i: Item): string[] => {
       if (i.deleted) return ["trash"];
       if (i.orgId) {
-        const c = i.collectionIds[0];
-        return c ? [`org:${i.orgId}`, `org:${i.orgId}/collections`, `collection:${c}`] : [`org:${i.orgId}`];
+        // An organisation's items sit straight under it: collections are the
+        // back room, not a step on the way to an item.
+        return [`org:${i.orgId}`];
       }
       return i.folderId ? ["personal", `folder:${i.folderId}`] : ["personal"];
     };
 
     const sections = (orgId: string): string[] => [
-      `org:${orgId}/collections`,
       ...(membersOf.has(orgId) ? [`org:${orgId}/members`, `org:${orgId}/access`] : []),
       `org:${orgId}/attention`,
       ...(policiesOf.has(orgId) ? [`org:${orgId}/policies`] : []),
@@ -547,7 +547,13 @@ export class Directory {
         sub: ms.length ? key("org.sub", { role, n: ms.length }) : role,
         level: worst([lvl(xs), ...ms.map(memberLevel), ...ps.map(policyLevel)]),
         home: [oid],
-        kids: () => sections(o.id).map((id) => ({ id })),
+        // Collections come last, and a lone one (the "Default collection")
+        // is no choice at all, so it is not shown.
+        kids: () => [
+          ...sections(o.id).map((id) => ({ id })),
+          ...(xs.length ? [{ gap: true } as const, ...xs.map((i) => ({ id: itemId(i) }))] : []),
+          ...(cs.length > 1 ? [{ gap: true } as const, { id: `${oid}/collections` }] : []),
+        ],
       });
       this.add({
         id: `${oid}/collections`,

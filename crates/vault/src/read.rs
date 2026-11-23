@@ -269,6 +269,18 @@ fn own_fields(
     out
 }
 
+/// The names of the fields autofill may type: text and hidden ones whose
+/// name is neither `kw-*` nor marked `_`. Names only, never values.
+fn fill_fields(cipher: &Cipher, keys: &Keys, item: Option<&Keys>) -> Vec<String> {
+    cipher
+        .fields
+        .iter()
+        .filter(|f| f.kind == 0 || f.kind == 1)
+        .filter_map(|f| f.name.as_deref().and_then(|n| decrypt(n, keys, item)))
+        .filter(|n| keyward_core::items::fillable_custom(n))
+        .collect()
+}
+
 fn field(cipher: &Cipher, keys: &Keys, item: Option<&Keys>, name: &str) -> Option<String> {
     cipher
         .fields
@@ -453,6 +465,7 @@ pub fn catalog(snapshot: &Sync, ring: &Ring<'_>) -> Catalog {
             // because a person put them there and looks for items by them.
             tags: own_fields(cipher, keys, ik),
             has_totp: cipher.login.as_ref().is_some_and(|l| l.totp.is_some()),
+            fill_fields: fill_fields(cipher, keys, ik),
             passkeys: cipher
                 .login
                 .as_ref()

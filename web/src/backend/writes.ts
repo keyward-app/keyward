@@ -370,10 +370,13 @@ async function fieldsOf(key: SymKey, draft: ItemDraft, e: Existing | null): Prom
     // `kw-*` fields belong to `tags` (and, hidden, to plugins): a custom
     // field by that name would be read as one.
     if (name.toLowerCase().startsWith(TAG_PREFIX)) fail("err.draftTagMalformed", { reason: "custom" });
+    // A field given another name is looked for under the one it is stored by.
+    const storedName = typeof f.was === "string" ? f.was.trim() : name;
+    if (storedName === "") fail("err.draftFieldNameEmpty");
     if (f.hidden === false) {
       if (typeof f.value !== "string") fail("err.draftSecretMalformed", { where: "field" });
       // A checkbox stays a checkbox while it says true or false.
-      const was = take(name, (t) => t === FIELD_TEXT || t === FIELD_BOOLEAN);
+      const was = take(storedName, (t) => t === FIELD_TEXT || t === FIELD_BOOLEAN);
       const type = was?.type === FIELD_BOOLEAN && (f.value === "true" || f.value === "false") ? FIELD_BOOLEAN : FIELD_TEXT;
       out.push({ type, name: await encryptText(key, name), value: await seal(key, f.value), linkedId: null });
     } else if (f.hidden === true) {
@@ -381,9 +384,9 @@ async function fieldsOf(key: SymKey, draft: ItemDraft, e: Existing | null): Prom
       if (isObj(s) && "keep" in s && s.keep === true) {
         if (!e) fail("err.draftKeepNew", { where: "field" });
         // The stored field, whole: its name, its value, its type.
-        const was = take(name, (t) => t !== FIELD_BOOLEAN && t !== FIELD_LINKED) ?? fail("err.secretAbsent");
+        const was = take(storedName, (t) => t !== FIELD_BOOLEAN && t !== FIELD_LINKED) ?? fail("err.secretAbsent");
         stored(was.raw.value, "cipher.fields.value");
-        out.push({ ...was.raw });
+        out.push(storedName === name ? { ...was.raw } : { ...was.raw, name: await encryptText(key, name) });
       } else {
         out.push({ type: FIELD_HIDDEN, name: await encryptText(key, name), value: await secretValue(key, s, null, "field", true), linkedId: null });
       }

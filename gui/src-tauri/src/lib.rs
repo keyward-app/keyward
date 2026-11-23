@@ -1343,6 +1343,7 @@ pub fn run() {
                     if event.state() != tauri_plugin_global_shortcut::ShortcutState::Pressed {
                         return;
                     }
+                    autofill::log("the hotkey was pressed");
                     // A held key repeats dozens of times a second, and every
                     // capture of a context means Accessibility and sometimes
                     // AppleScript: the window froze. One capture a second.
@@ -1350,6 +1351,7 @@ pub fn run() {
                         static LAST_PRESS: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
                         let mut last = LAST_PRESS.lock().unwrap_or_else(|e| e.into_inner());
                         if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1000)) {
+                            autofill::log("the key was skipped: pressed again within a second");
                             return;
                         }
                         *last = Some(std::time::Instant::now());
@@ -1358,6 +1360,7 @@ pub fn run() {
                     // Pressing again inside our own window changes nothing:
                     // the target for typing was chosen earlier.
                     if autofill::is_own(&ctx) {
+                        autofill::log("the key was skipped: keyward itself is in front");
                         return;
                     }
                     // With no active text field there is nowhere to type: the

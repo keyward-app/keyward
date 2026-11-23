@@ -17,7 +17,7 @@ setLang(Lang.En);
 beforeEach(() => setLang(Lang.En));
 const label = (s: MergeSlot) => text(slotLabel(s));
 const base = DEMO.items.find((i) => i.id === "github")!;
-const login = (o: Partial<Item>): Item => ({ ...base, uris: [], orgId: null, collectionIds: [], folderId: null, reused: 0, reuseGroup: null, hasTotp: false, passkeys: 0, ...o });
+const login = (o: Partial<Item>): Item => ({ ...base, uris: [], orgId: null, collectionIds: [], folderId: null, reused: 0, reuseGroup: null, hasTotp: false, fillFields: [], passkeys: 0, ...o });
 const second = login({ id: "second", name: "second icloud", subtitle: "me@icloud.com" });
 const apple = login({ id: "apple", name: "appleid.icloud.com", subtitle: "me@icloud.com", uris: ["https://appleid.apple.com"] });
 const group = [second, apple];

@@ -86,7 +86,7 @@ function sheetOf(list: HTMLElement): HTMLElement {
 }
 
 export function CalmList({ column, lsel }: { column: Extract<Column, { type: ColumnType.Results }>; lsel: number }) {
-  const { dir, query, store, places, savePlace } = useCore();
+  const { dir, query, store, places, savePlace, pick } = useCore();
   const snap = store.get();
   const ids = query.results(column.scope, column.filter);
   const saved = currentPlace(query, snap.state, places);
@@ -182,7 +182,7 @@ export function CalmList({ column, lsel }: { column: Extract<Column, { type: Col
             <div
               key={id}
               className={`lrow${k === lsel ? " on" : ""}`}
-              onClick={() => openFound(store, id)}
+              onClick={() => pick?.(id) || openFound(store, id)}
               {...(k < STAGGERED ? { style: { "--i": k } as React.CSSProperties } : {})}
               {...(i === lastRow ? { "data-last-in": "" } : {})}
             >

@@ -69,7 +69,9 @@ export function kindOfVerb(verb: string | null): ItemKind | undefined {
 /// A secret's slot: whether one is stored, and what the person did with it.
 /// `input: null` is untouched.
 export type SecretSlot = { stored: boolean; input: SecretInput | null };
-export type CustomField = { name: string; hidden: boolean; value: string; secret: SecretSlot; mono?: boolean };
+/// `was` is the name the field is stored under, `null` for a field the form made.
+/// `id` is the field's own, kept when it moves, so that what is typed into it goes with it.
+export type CustomField = { id: string; name: string; was: string | null; hidden: boolean; value: string; secret: SecretSlot; mono?: boolean };
 /// Where an item lives: an organisation's collections, or a personal folder.
 export type Placement = { orgId: string | null; folderId: string | null; collectionIds: string[] };
 
@@ -94,6 +96,10 @@ export type Form = {
   custom: CustomField[];
   tags: Record<string, string>;
 };
+
+let customSeq = 0;
+/// A new id for a custom field of a form.
+export const customId = () => `f${++customSeq}`;
 
 const EMPTY_SLOT: SecretSlot = { stored: false, input: null };
 const STORED_SLOT: SecretSlot = { stored: true, input: null };
@@ -166,8 +172,8 @@ export function formFromDetail(d: ItemDetail): Form {
     }
     // A name a person made up, or a built-in key the form has no row for:
     // kept as the custom field it is in the vault.
-    if (f.value !== null) custom.push({ name: f.label, hidden: false, value: f.value, secret: EMPTY_SLOT, mono: f.mono });
-    else if (f.secret) custom.push({ name: f.label, hidden: true, value: "", secret: STORED_SLOT });
+    if (f.value !== null) custom.push({ id: customId(), name: f.label, was: f.label, hidden: false, value: f.value, secret: EMPTY_SLOT, mono: f.mono });
+    else if (f.secret) custom.push({ id: customId(), name: f.label, was: f.label, hidden: true, value: "", secret: STORED_SLOT });
     else throw new Error(`the field "${f.label}" has neither a value nor a reference`);
   }
   return {
@@ -257,14 +263,14 @@ export function secretOf(s: SecretSlot): SecretInput | null {
 }
 
 /// The secret slots a form has, by id: a built-in key, `notes`, or
-/// `custom:<index>`. A slot being typed into holds `{ set: "" }` in the form
+/// `custom:<id>`. A slot being typed into holds `{ set: "" }` in the form
 /// — a marker: the value itself stays in its field until the save takes it.
 export function typedSlots(f: Form): string[] {
   const typed = (s: SecretSlot) => !!s.input && "set" in s.input;
   return [
     ...Object.entries(f.secrets).filter(([, s]) => typed(s)).map(([k]) => k),
     ...(typed(f.notes) ? ["notes"] : []),
-    ...f.custom.flatMap((c, i) => (c.hidden && typed(c.secret) ? [`custom:${i}`] : [])),
+    ...f.custom.flatMap((c) => (c.hidden && typed(c.secret) ? [`custom:${c.id}`] : [])),
   ];
 }
 /// The form with the values taken from its fields put into its slots, for
@@ -275,7 +281,7 @@ export function fillSecrets(f: Form, values: ReadonlyMap<string, string>): Form 
     ...f,
     secrets: Object.fromEntries(Object.entries(f.secrets).map(([k, s]) => [k, fill(k, s)])),
     notes: fill("notes", f.notes),
-    custom: f.custom.map((c, i) => (c.hidden ? { ...c, secret: fill(`custom:${i}`, c.secret) } : c)),
+    custom: f.custom.map((c) => (c.hidden ? { ...c, secret: fill(`custom:${c.id}`, c.secret) } : c)),
   };
 }
 
@@ -306,12 +312,13 @@ export function draftOf(f: Form): ItemDraft {
   }
   for (const c of f.custom) {
     if (!c.name.trim()) continue;
+    const was = c.was !== null && c.was !== c.name ? { was: c.was } : {};
     if (!c.hidden) {
-      fields.push({ custom: c.name, value: c.value, hidden: false });
+      fields.push({ custom: c.name, value: c.value, hidden: false, ...was });
       continue;
     }
     const s = secretOf(c.secret);
-    if (s) fields.push({ custom: c.name, secret: s, hidden: true });
+    if (s) fields.push({ custom: c.name, secret: s, hidden: true, ...was });
   }
   return {
     kind: f.kind,
@@ -373,6 +380,7 @@ export function itemOf(d: ItemDraft, base: Item): Item {
     uris: [...d.uris],
     tags: { ...d.tags },
     hasTotp: kept(fieldSecret(d, "totp")),
+    fillFields: d.fields.flatMap((x) => ("custom" in x && x.custom.trim() && !x.custom.startsWith("_") && !x.custom.toLowerCase().startsWith("kw-") ? [x.custom] : [])),
     favorite: d.favorite,
     reprompt: d.reprompt,
     expires: d.kind === ItemKind.Card && month && year ? `${year.length === 2 ? `20${year}` : year}-${month.padStart(2, "0")}` : d.kind === ItemKind.Card ? null : base.expires,

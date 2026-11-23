@@ -13,8 +13,10 @@ export type SecretInput = { set: string } | { keep: true } | { clear: true };
 export type DraftField =
   | { key: string; value: string }
   | { key: string; secret: SecretInput }
-  | { custom: string; value: string; hidden: false }
-  | { custom: string; secret: SecretInput; hidden: true };
+  /// `was` is the stored name of a field that is given another: its value
+  /// goes with it, a hidden one without being sent back.
+  | { custom: string; value: string; hidden: false; was?: string }
+  | { custom: string; secret: SecretInput; hidden: true; was?: string };
 
 /// An item as a person edits it. Built-in field keys by kind:
 /// login: username, password, totp; card: cardholderName, brand, number,

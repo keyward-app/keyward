@@ -80,6 +80,7 @@ export function useReveal(ref: SecretRef | null): Reveal {
 
 const DOTS: Record<string, string> = {
   password: "••••••••••••••",
+  totp: "••• •••",
   cardNumber: "•••• •••• ••••",
   cardCode: "•••",
   notes: "•••••••• ••••• ••••••••••",

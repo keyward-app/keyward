@@ -432,6 +432,8 @@ function FieldControl({ f, refs, secrets }: { f: ScreenField; refs: Map<string, 
           <Icon name="chev" className="fin-ic down" />
         </span>
       );
+    case FieldKind.Tags:
+      return <TagsControl label={label} options={spec.options} initial={f.value} keep={keep(f.id)} />;
     case FieldKind.Toggle:
       return <ToggleControl label={label} initial={f.value === "true"} keep={keep(f.id)} />;
     case FieldKind.Item:
@@ -472,6 +474,118 @@ function ItemControl({ label, pick, initial, keep }: { label: string; pick: Item
         ))}
       </select>
       <Icon name="chev" className="fin-ic down" />
+    </span>
+  );
+}
+
+/// Several words: those chosen stand as chips before the input; what is
+/// typed filters the offered ones below it, Enter or a comma takes it as it
+/// is, Backspace on an empty input gives the last one back. The form reads
+/// them joined by commas from the hidden input it keeps.
+function TagsControl({ label, options, initial, keep }: { label: string; options: string[]; initial: string | undefined; keep: (el: HTMLInputElement | null) => void }) {
+  const split = (v: string) => v.split(",").map((w) => w.trim()).filter(Boolean);
+  const [tags, setTags] = useState<string[]>(() => [...new Set(split(initial ?? ""))]);
+  const [typed, setTyped] = useState("");
+  const [open, setOpen] = useState(false);
+  // The offer Enter takes: the first match while something is typed, none
+  // until an arrow picks one otherwise.
+  const [lit, setLit] = useState(-1);
+  const input = useRef<HTMLInputElement>(null);
+  // the lit offer stays in view as the arrows walk past the list's six rows
+  useEffect(() => input.current?.closest(".stags")?.querySelector(".stags-pop .lit")?.scrollIntoView({ block: "nearest" }), [lit]);
+  const q = typed.trim().toLowerCase();
+  const offered = options.filter((o) => !tags.includes(o) && o.toLowerCase().includes(q));
+  const add = (words: string[]) => {
+    setTags((ts) => [...ts, ...words.filter((w) => !ts.includes(w))]);
+    setTyped("");
+    setLit(-1);
+  };
+  const drop = (w: string) => setTags((ts) => ts.filter((x) => x !== w));
+  return (
+    <span
+      className="stags"
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setOpen(false);
+        if (typed.trim()) add(split(typed));
+      }}
+    >
+      <input ref={keep} type="hidden" value={tags.join(",")} readOnly />
+      <span
+        className="fin stags-in"
+        onMouseDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          input.current?.focus();
+        }}
+      >
+        {tags.map((w) => (
+          <span key={w} className="chip on stag" title={w}>
+            <span>{w}</span>
+            <button type="button" tabIndex={-1} aria-label={t("scr.remove", { what: w })} onClick={() => drop(w)}>
+              <Icon name="close" />
+            </button>
+          </span>
+        ))}
+        <input
+          ref={input}
+          aria-label={label}
+          role="combobox"
+          aria-expanded={open && offered.length > 0}
+          aria-autocomplete="list"
+          className="mono"
+          value={typed}
+          autoComplete="off"
+          spellCheck={false}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.includes(",")) return add(split(v));
+            setTyped(v);
+            setLit(v.trim() ? 0 : -1);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              setOpen(true);
+              if (offered.length) setLit((i) => (e.key === "ArrowDown" ? (i + 1) % offered.length : i <= 0 ? offered.length - 1 : i - 1));
+            } else if (e.key === "Enter") {
+              // The lit offer, else the word as typed; with neither, the form is sent.
+              const w = (open && offered[lit]) || typed.trim();
+              if (!w) return;
+              e.preventDefault();
+              add([w]);
+            } else if (e.key === "Escape" && open) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+            } else if (e.key === "Backspace" && !typed && tags.length) {
+              setTags((ts) => ts.slice(0, -1));
+            }
+          }}
+        />
+        <Icon name="chev" className="fin-ic down" />
+      </span>
+      {open && offered.length > 0 && (
+        <span className="stags-pop" role="listbox">
+          {offered.map((o, i) => (
+            <button
+              key={o}
+              type="button"
+              tabIndex={-1}
+              role="option"
+              aria-selected={i === lit}
+              className={i === lit ? "lit" : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setLit(i)}
+              onClick={() => add([o])}
+            >
+              {o}
+            </button>
+          ))}
+        </span>
+      )}
     </span>
   );
 }

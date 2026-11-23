@@ -113,7 +113,7 @@ pub fn login_pair(fields: &[Slot<'_>]) -> Option<(usize, usize, bool)> {
 
 /// The autofill log: what was seen and what was done. There are no secrets
 /// here — addresses, field roles and captions.
-fn log(line: &str) {
+pub fn log(line: &str) {
     use std::io::Write as _;
     let Some(home) = std::env::var_os("HOME") else { return };
     let path = std::path::Path::new(&home).join(".keyward").join("autofill.log");
@@ -949,6 +949,12 @@ pub async fn fill(app: &tauri::AppHandle, entry_id: &str, mode: Mode, submit: bo
         return Err("err.noAccessibility".into());
     }
     log(&format!("filling: entry={entry_id} mode={mode:?} submit={submit}"));
+    if let Mode::Custom { name } = &mode {
+        if !keyward_core::items::fillable_custom(name) {
+            log(&format!("the fill was refused: the field {name:?} is marked not to be typed"));
+            return Err("err.fillExcluded".into());
+        }
+    }
     // The secrets are fetched first: if the daemon refuses, the window is not
     // hidden yet and there is somewhere to show the error. Every refusal goes
     // into the log: by then the window may be hidden and nobody would see a
@@ -1068,6 +1074,14 @@ pub async fn fill(app: &tauri::AppHandle, entry_id: &str, mode: Mode, submit: bo
 #[cfg(test)]
 mod tests {
     use super::{domain_of, login_pair, Slot};
+    use keyward_core::items::fillable_custom;
+
+    #[test]
+    fn a_field_marked_with_an_underscore_is_never_typed() {
+        assert!(!fillable_custom("_AUTH CODE"));
+        assert!(fillable_custom("AUTH CODE"));
+        assert!(fillable_custom("PIN_"));
+    }
 
     fn text<'a>(captions: &'a str, focused: bool) -> Slot<'a> {
         Slot { role: "AXTextField", secure: false, captions, focused }

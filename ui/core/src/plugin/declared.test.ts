@@ -23,6 +23,7 @@ const key = (id: string, name: string): Item => ({
   uris: [],
   tags: {},
   hasTotp: false,
+  fillFields: [],
   passkeys: 0,
   favorite: false,
   deleted: false,

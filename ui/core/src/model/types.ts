@@ -42,6 +42,8 @@ export type Item = {
   /// The item's own `kw-*` fields; what each means belongs to a plugin.
   tags: Record<string, string>;
   hasTotp: boolean;
+  /// Names of the item's own fields that autofill may type.
+  fillFields: string[];
   passkeys: number;
   favorite: boolean;
   deleted: boolean;

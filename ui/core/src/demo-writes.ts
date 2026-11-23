@@ -143,6 +143,12 @@ export class DemoWrites implements Writes {
     put({ itemId: id, field: SecretField.Notes }, d.notes);
     for (const f of d.fields) {
       if (!("custom" in f)) continue;
+      if (f.was !== undefined && f.was !== f.custom) {
+        const from = this.refKey({ itemId: id, field: SecretField.Custom, name: f.was });
+        const kept = this.values.get(from);
+        if (kept !== undefined) this.values.set(this.refKey({ itemId: id, field: SecretField.Custom, name: f.custom }), kept);
+        this.values.delete(from);
+      }
       if (f.hidden) put({ itemId: id, field: SecretField.Custom, name: f.custom }, f.secret);
       else this.values.set(this.refKey({ itemId: id, field: SecretField.Custom, name: f.custom }), f.value);
     }
@@ -165,6 +171,7 @@ export class DemoWrites implements Writes {
       uris: [],
       tags: {},
       hasTotp: false,
+      fillFields: [],
       passkeys: 0,
       favorite: false,
       deleted: false,

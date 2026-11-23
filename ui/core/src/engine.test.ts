@@ -131,7 +131,7 @@ describe("maps", () => {
     expect(m.edges.find((e) => e.b === "item:gitlab")).toMatchObject({ kind: "svc", level: "critical" });
     expect(m.edges.find((e) => e.b === "item:billing")).toMatchObject({ kind: "svc" });
     expect(m.nodes.some((n) => n.id === "k8s:prod-eu-1")).toBe(true);
-    expect(m.lanes).toHaveLength(4);
+    expect(m.lanes).toHaveLength(3);
   });
   it("draw an organisation's access: members, collections, items", () => {
     const m = mapModel(dir(), { kind: MapKind.Access, anchor: "org:acme" });
@@ -183,7 +183,8 @@ describe("documents", () => {
     const doc = buildDoc({ dir: d, detail, server: "s", places }, "item:aws");
     const blocks = doc.sections.flatMap((s) => s.blocks);
     expect(blocks.some((b) => "secret" in b && b.secret.key === "password")).toBe(true);
-    expect(blocks.some((b) => "totp" in b), "the one-time code is the editor's, not the page's").toBe(false);
+    expect(blocks.some((b) => "secret" in b && b.secret.key === "totp"), "the secret of the code is the editor's, not the page's").toBe(false);
+    expect(blocks.some((b) => "totp" in b), "the page shows the code itself").toBe(true);
   });
   it("read every map and preview in both languages", () => {
     const d = dir();

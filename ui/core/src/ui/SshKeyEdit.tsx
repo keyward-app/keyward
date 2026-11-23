@@ -2,21 +2,24 @@
 // as they are now — worked out where the keys are, so they change the moment
 // a new key is made or read — and the two ways to a new key: made there
 // (Ed25519, or RSA 4096), or a person's own, pasted into a sheet of its own.
+// The ways are icons in the section's header, whose `aside` the block is given.
 // The private half never stays in the window: a pasted key is read from its
 // field once, handed over and the field emptied; one from the clipboard is
 // read by the daemon itself. What comes back is a draft's number, saved with
 // the item.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { SshAlgorithm, type SshKeyDraft, type SshKeyFrom } from "../backend";
 import type { SshKeyForm } from "../edit/draft";
 import { t } from "../i18n";
 import { Level } from "../model/types";
 import { faultWords } from "./fault";
 import { Icon } from "./Icons";
-import { BtnIcon, Kbd, Mark, useCore } from "./marks";
+import { BtnIcon, IconButton, Kbd, Mark, useCore } from "./marks";
 import { Phase } from "./feedback";
 import "./ssh-key-edit.css";
 import { algorithmOf } from "../model/ssh";
+import { FingerprintRow } from "./Fingerprint";
 export { algorithmOf } from "../model/ssh";
 
 /// What the block is busy with.
@@ -26,7 +29,7 @@ enum KeyBusy {
   Stored = "stored",
 }
 
-export function SshKeyBlock({ ssh, fresh, itemId, onKey }: { ssh: SshKeyForm; fresh: boolean; itemId?: string; onKey: (d: SshKeyDraft) => void }) {
+export function SshKeyBlock({ ssh, fresh, itemId, aside, onKey }: { ssh: SshKeyForm; fresh: boolean; itemId?: string; aside: HTMLElement | null; onKey: (d: SshKeyDraft) => void }) {
   const { backend } = useCore();
   const [busy, setBusy] = useState<KeyBusy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,41 +50,38 @@ export function SshKeyBlock({ ssh, fresh, itemId, onKey }: { ssh: SshKeyForm; fr
         <span className="k">{t("field.algorithm")}</span>
         <span className="v">{alg ?? "—"}</span>
       </div>
-      <div className="f fe">
-        <span className="k">{t("field.fingerprint")}</span>
-        <span className="v mono">{ssh.fingerprint || "—"}</span>
-      </div>
+      <FingerprintRow sha256={ssh.fingerprint} publicKey={ssh.publicKey} editing />
       <div className="f fe top">
         <span className="k">{t("field.publicKey")}</span>
-        <span className={`v mono keypub${ssh.draft ? " fresh" : ""}`}>{ssh.publicKey || t("edit.key.none")}</span>
+        {fresh && can && !ssh.publicKey ? (
+          // a new item has no key yet: making one is the step, not an icon in the header
+          <span className="v">
+            <button type="button" className="btn solid" disabled={busy !== null} aria-busy={busy === KeyBusy.Ed25519 || undefined} onClick={() => make(SshAlgorithm.Ed25519)}>
+              <BtnIcon icon="dice" phase={busy === KeyBusy.Ed25519 ? Phase.Busy : Phase.Idle} />
+              {t("edit.key.generate")}
+            </button>
+          </span>
+        ) : (
+          <span key={ssh.publicKey} className={`v mono keypub${ssh.draft ? " fresh" : ""}`}>{ssh.publicKey || t("edit.key.none")}</span>
+        )}
       </div>
+      {can && aside && createPortal(
+        <span className="keyacts">
+          <IconButton icon="dice" tip={t("edit.key.generate")} phase={busy === KeyBusy.Ed25519 ? Phase.Busy : Phase.Idle} disabled={busy !== null} onClick={() => make(SshAlgorithm.Ed25519)} />
+          <IconButton icon="shield" tip={t("edit.key.generateRsa")} phase={busy === KeyBusy.Rsa ? Phase.Busy : Phase.Idle} disabled={busy !== null} onClick={() => make(SshAlgorithm.Rsa4096)} />
+          <IconButton icon="key" tip={t("edit.key.import")} disabled={busy !== null} onClick={() => setImporting(true)} />
+          {itemId && !ssh.draft && (
+            <IconButton icon="refresh" tip={t("edit.key.fromStored")} phase={busy === KeyBusy.Stored ? Phase.Busy : Phase.Idle} disabled={busy !== null} onClick={() => ask(KeyBusy.Stored, { stored: itemId })} />
+          )}
+        </span>,
+        aside,
+      )}
       {ssh.draft && (
         <div className="keynote">
           <Mark level={Level.Action} words={t("edit.key.new")} />
         </div>
       )}
-      {can ? (
-        <div className="keyacts">
-          <button type="button" className={`btn${fresh && !ssh.draft ? " solid" : " quiet"}`} disabled={busy !== null} aria-busy={busy === KeyBusy.Ed25519 || undefined} onClick={() => make(SshAlgorithm.Ed25519)}>
-            <BtnIcon icon="dice" phase={busy === KeyBusy.Ed25519 ? Phase.Busy : Phase.Idle} />
-            {t("edit.key.generate")}
-          </button>
-          <button type="button" className="btn quiet" disabled={busy !== null} aria-busy={busy === KeyBusy.Rsa || undefined} onClick={() => make(SshAlgorithm.Rsa4096)}>
-            <BtnIcon icon="dice" phase={busy === KeyBusy.Rsa ? Phase.Busy : Phase.Idle} />
-            {t("edit.key.generateRsa")}
-          </button>
-          <button type="button" className="btn quiet" disabled={busy !== null} onClick={() => setImporting(true)}>
-            <Icon name="key" />
-            {t("edit.key.import")}
-          </button>
-          {itemId && !ssh.draft && (
-            <button type="button" className="btn quiet" disabled={busy !== null} aria-busy={busy === KeyBusy.Stored || undefined} onClick={() => ask(KeyBusy.Stored, { stored: itemId })}>
-              <BtnIcon icon="refresh" phase={busy === KeyBusy.Stored ? Phase.Busy : Phase.Idle} />
-              {t("edit.key.fromStored")}
-            </button>
-          )}
-        </div>
-      ) : (
+      {!can && (
         <div className="keynote">
           <Mark level={Level.Unknown} words={t("edit.key.appOnly")} />
         </div>

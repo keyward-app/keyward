@@ -56,6 +56,8 @@ type Edit = {
   uris?: string[];
   custom?: { name: string; value: string; kind: number; linked_id: number | null }[];
   remove_custom?: string[];
+  rename_custom?: { from: string; to: string }[];
+  order_custom?: string[];
   favorite?: boolean;
   /// `null` takes the item out of its folder.
   folder_id?: string | null;
@@ -157,6 +159,7 @@ function builtIns(draft: ItemDraft, edit: Edit, creating: boolean, current: Deta
 function customs(draft: ItemDraft, edit: Edit, creating: boolean, current: Detail | null, currentTags: Record<string, string>) {
   const out: NonNullable<Edit["custom"]> = [];
   const remove: string[] = [];
+  const renames: NonNullable<Edit["rename_custom"]> = [];
   const existing = new Map((current?.custom ?? []).map((c) => [c.name.trim().toLowerCase(), c]));
   const named = new Set<string>();
 
@@ -168,7 +171,17 @@ function customs(draft: ItemDraft, edit: Edit, creating: boolean, current: Detai
     const low = name.toLowerCase();
     if (named.has(low)) fail(`the custom field "${name}" is named twice`);
     named.add(low);
-    const was = existing.get(low);
+    // A renamed field is found under the name it is stored by; the daemon
+    // gives it the new name first, its value kept.
+    const stored = f.was?.trim();
+    const renamed = !!stored && stored.toLowerCase() !== low ? stored : null;
+    if (renamed) {
+      if (creating) fail(`the new custom field "${name}" cannot be a renamed one`);
+      if (existing.has(low)) fail(`the custom field "${name}" is named twice`);
+      renames.push({ from: renamed, to: name });
+      named.add(renamed.toLowerCase());
+    }
+    const was = existing.get((renamed ?? name).toLowerCase());
     if (f.hidden) {
       const value = secretValue(f.secret, creating, name);
       if (value === undefined) {
@@ -203,6 +216,17 @@ function customs(draft: ItemDraft, edit: Edit, creating: boolean, current: Detai
   }
   if (out.length) edit.custom = out;
   if (remove.length) edit.remove_custom = remove;
+  if (renames.length) edit.rename_custom = renames;
+  // The order is sent when it differs from the stored one: the drafted
+  // fields against the stored ones that are drafted too.
+  const drafted = [...named];
+  if (!creating && drafted.length > 1) {
+    const stored = (current?.custom ?? []).map((c) => c.name.trim().toLowerCase()).filter((n) => named.has(n));
+    const wanted = draft.fields.flatMap((f) => ("custom" in f ? [(f.was?.trim() || f.custom.trim()).toLowerCase()] : []));
+    if (stored.length === wanted.length && stored.some((n, i) => n !== wanted[i])) {
+      edit.order_custom = draft.fields.flatMap((f) => ("custom" in f ? [f.custom.trim()] : []));
+    }
+  }
 }
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

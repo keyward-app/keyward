@@ -22,6 +22,8 @@ const PATHS = {
   key: '<circle cx="5.5" cy="10.5" r="2.5"/><path d="M7.3 8.7L13 3M11 5l1.5 1.5M9.5 6.5L11 8"/>',
   chev: '<path d="M6 4l4 4-4 4"/>',
   back: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
+  up: '<path d="M4 9.5l4-4 4 4"/>',
+  down: '<path d="M4 6.5l4 4 4-4"/>',
   fwd: '<path d="M6 3.5l4.5 4.5L6 12.5"/>',
   search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L13.5 13.5"/>',
   filter: '<path d="M2.5 3.5h11L9.25 8.5v4l-2.5 1.25V8.5z"/>',

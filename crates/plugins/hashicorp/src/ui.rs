@@ -333,7 +333,9 @@ pub fn issue_dialog(policies: &[String]) -> Page {
         .iter()
         .map(|(r, key)| (serde_json::to_value(r).ok().and_then(|v| v.as_str().map(str::to_string)).expect("a recipient is a word"), k(key)))
         .collect();
-    let known = if policies.is_empty() { k("hc.policiesNone") } else { kw("hc.policiesKnown", json!({ "names": policies.join(", ") })) };
+    // default is added by Vault itself, so it is not offered.
+    let offered: Vec<String> = policies.iter().filter(|p| p.as_str() != "default").cloned().collect();
+    let known = if offered.is_empty() { k("hc.policiesNone") } else { k("hc.policiesKnown") };
     Page {
         title: k("vault.issue").into(),
         body: vec![
@@ -341,7 +343,7 @@ pub fn issue_dialog(policies: &[String]) -> Page {
             Node::Form {
                 fields: vec![
                     Field { id: "recipient".into(), label: k("vault.recipient"), kind: FieldKind::Select { options: recipients }, hint: None, value: None },
-                    Field { id: "policies".into(), label: k("vault.policies"), kind: FieldKind::Text, hint: Some(known), value: None },
+                    Field { id: "policies".into(), label: k("vault.policies"), kind: FieldKind::Tags { options: offered }, hint: Some(known), value: None },
                     Field { id: "ttl".into(), label: k("hc.ttl"), kind: FieldKind::Select { options: TTLS.iter().map(|s| (s.to_string(), ttl_text(*s))).collect() }, hint: None, value: Some("900".into()) },
                     Field { id: "num_uses".into(), label: k("hc.uses"), kind: FieldKind::Number { min: 0, max: 1000 }, hint: Some(kw("choice.min", json!({ "n": 0 }))), value: Some("0".into()) },
                     Field { id: "wrap".into(), label: k("vault.byWrap"), kind: FieldKind::Toggle, hint: Some(k("hc.wrapHint")), value: Some("false".into()) },
@@ -1018,13 +1020,13 @@ impl HashicorpPlugin {
 impl keyward_ui::Ui for HashicorpPlugin {
     async fn places(&self, host: &dyn Host) -> anyhow::Result<Places> {
         let links = store::connections(host).await;
-        let active = store::connection(host).await.map(|l| l.entry_id);
+        let active = store::chosen(host, &links).map(|l| l.entry_id.clone());
         Ok(declare(&links, active.as_deref()))
     }
 
     async fn view(&self, host: &dyn Host, route: &str) -> anyhow::Result<Page> {
         let links = store::connections(host).await;
-        let active = store::connection(host).await.map(|l| l.entry_id);
+        let active = store::chosen(host, &links).map(|l| l.entry_id.clone());
         if route.is_empty() {
             return Ok(overview(&links, active.as_deref()));
         }
@@ -1036,8 +1038,9 @@ impl keyward_ui::Ui for HashicorpPlugin {
         if active.as_deref() != Some(id) {
             return Ok(not_in_use(link));
         }
-        let health = broker::health(host).await;
-        let seal = broker::seal_status(host).await.ok();
+        // Two round trips to the server at once: one unreachable Vault costs one timeout, not two.
+        let (health, seal) = tokio::join!(broker::health(host), broker::seal_status(host));
+        let seal = seal.ok();
         Ok(console(link, health.as_ref().map_err(said), seal.as_ref()))
     }
 

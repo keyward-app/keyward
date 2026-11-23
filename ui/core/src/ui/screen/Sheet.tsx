@@ -10,7 +10,7 @@ import { type ScreenPage, refusalText } from "../../plugin/screen";
 import { Icon } from "../Icons";
 import { IconButton, Mark, Tile, useCore } from "../marks";
 import { Level } from "../../model/types";
-import { DocSkeleton } from "../Loading";
+import { Pending } from "../Loading";
 import { ScreenContext, useReader, useScreenCtx, useWords } from "./context";
 import { ButtonView, ChipView, Nodes } from "./Nodes";
 import type { ScreenStore, ScreenView } from "./store";
@@ -134,7 +134,7 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
         </div>
       </header>
       {error && <Refused error={error} retry={retry} />}
-      {page ? <div className="sbody">{<Nodes nodes={page.body} />}</div> : !error && <DocSkeleton rows={4} />}
+      {page ? <div className="sbody">{<Nodes nodes={page.body} />}</div> : !error && <Pending words={t("load.screen", { what: text(n.name) })} />}
     </ScreenContext.Provider>
   );
 }

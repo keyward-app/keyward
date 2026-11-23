@@ -13,6 +13,7 @@ const item = (o: Partial<Item> & Pick<Item, "id" | "name" | "kind">): Item => ({
   uris: [],
   tags: {},
   hasTotp: false,
+  fillFields: [],
   passkeys: 0,
   favorite: false,
   deleted: false,

@@ -640,6 +640,15 @@ describe("autofill", () => {
     expect(input && "choices" in input ? input.choices.map((c) => c.arg) : []).toContain(FillMode.Totp);
   });
 
+  it("offers an item's own fields and types the one named", () => {
+    const items = DEMO.items.map((i) => (i.id === "aws" ? { ...i, fillFields: ["PIN"] } : i));
+    const dir = new Directory({ ...DEMO, items }, []);
+    const p = fillVerb({ app: "Arc", domain: null, loginPair: false, field: FillField.Other }).preview!(dir, "item:aws", "custom:pin");
+    expect(p.kind === PreviewKind.Ready && "fill" in p.effect ? p.effect.fill : null).toEqual({ itemId: "aws", mode: FillMode.Custom, field: "PIN" });
+    const none = fillVerb({ app: "Arc", domain: null, loginPair: false, field: FillField.Other }).preview!(dir, "item:aws", "custom:nope");
+    expect(none.kind === PreviewKind.Ready && "none" in none.effect).toBe(true);
+  });
+
   it("will not type both where the field is not in a sign-in form", () => {
     const dir = new Directory(DEMO, []);
     const p = fillVerb({ app: "Notes", domain: null, loginPair: false, field: FillField.Other }).preview!(dir, "item:aws", "both");

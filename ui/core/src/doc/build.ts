@@ -542,6 +542,10 @@ function trash(ctx: DocContext, n: Node): DocSpec {
   };
 }
 
+/// The ssh plugin's place where routes — which key opens which host — are
+/// edited.
+const SSH_KEYS_PLACE = "ssh:keys";
+
 const FIELD_KEY: Record<string, Key> = {
   username: "field.username",
   password: "field.password",
@@ -588,13 +592,23 @@ function fieldBlocks(it: NonNullable<Node["item"]>, detail: ItemDetail | null): 
   if (detail.item.id !== it.id) throw new Error(`the opened item is "${detail.item.id}", the page is "${it.id}"`);
   const out: Block[] = [];
   for (const f of detail.fields) {
-    // The one-time code is set in the editor and typed by autofill; the page
-    // neither shows nor copies it.
-    if (f.key === "totp") continue;
+    // A field named with a leading `_` is the person's own mark: it is seen and changed in the editor only.
+    if ((f.key === null || isCustomKind(f.key)) && f.label.startsWith("_")) continue;
+    // The secret it is made of is the editor's alone; the page shows the
+    // code it makes, counting down.
+    if (f.key === "totp") {
+      out.push({ totp: { itemId: it.id } });
+      continue;
+    }
     if (f.key === "privateKey") {
       // The private key is never shown: it signs in the daemon. Copying it
       // out is the danger zone's, behind the finger.
       out.push({ field: fieldLabel(f), value: k("doc.privateKey"), dim: true });
+      continue;
+    }
+    if (f.key === "fingerprint" && f.value) {
+      const publicKey = detail.fields.find((x) => x.key === "publicKey")?.value ?? "";
+      out.push({ fingerprint: { sha256: f.value, publicKey } });
       continue;
     }
     const custom = customValue(f);
@@ -607,6 +621,11 @@ function fieldBlocks(it: NonNullable<Node["item"]>, detail: ItemDetail | null): 
       // A card's last four digits are on its row already; the dots end with them.
       const tail = f.key === "cardNumber" ? /(\d{4})$/.exec(it.subtitle ?? "")?.[1] : undefined;
       out.push({ secret: f, itemId: it.id, ...(f.key && COPY_VERB[f.key] ? { verb: COPY_VERB[f.key]! } : {}), ...(tail ? { tail } : {}) });
+      continue;
+    }
+    // A public key is not a secret, and what it is for is pasting it into a server's list.
+    if (f.key === "publicKey") {
+      out.push({ field: fieldLabel(f), value: { raw: f.value }, mono: true, copy: { copyText: { text: f.value, what: k("field.publicKey") } } });
       continue;
     }
     out.push({ field: fieldLabel(f), value: { raw: f.value }, mono: f.mono, ...(f.secret ? { copy: f.key && COPY_VERB[f.key] ? { verb: COPY_VERB[f.key]! } : { copy: f.secret } } : {}) });
@@ -716,7 +735,12 @@ function item(ctx: DocContext, n: Node): DocSpec {
     hero: { lead: nodeLead(n.id), title: n.name, place: n.home.slice(0, -1), what: k(`kind.${it.kind}` as Key), state, primary, more: [...more, act("more", "doc.more", { menu: true })] },
     sections: [
       ...(body && body.blocks.length ? [body] : body ? [{ ...body, blocks: [] }] : []),
-      sec(k(it.kind === ItemKind.SshKey ? "doc.opens" : "doc.security"), security),
+      sec(k(it.kind === ItemKind.SshKey ? "doc.opens" : "doc.security"), [
+        ...security,
+        // Where the hosts of a key are bound and unbound: the ssh plugin's own
+        // place for the routes, not this page.
+        ...(it.kind === ItemKind.SshKey && dir.has(SSH_KEYS_PLACE) ? [{ ref: SSH_KEYS_PLACE, lead: { tile: LeadTile.Plain, icon: "server" }, title: k("doc.manageRoutes"), context: k("doc.manageRoutesSub") } as Block] : []),
+      ]),
       ...(rel.length ? [sec(k("doc.relations"), rel, { count: rel.length, aside: { label: k("map.relations"), act: { map: { kind: MapKind.Relations, anchor: n.id } }, icon: "map" } })] : []),
       ...(it.kind === ItemKind.SshKey && !it.deleted && ctx.detail?.fields.some((f) => f.key === "privateKey")
         ? [

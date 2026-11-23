@@ -329,6 +329,9 @@ pub enum FieldKind {
     Area,
     Number { min: i64, max: i64 },
     Select { options: Vec<(String, Text)> },
+    /// Several words, typed or picked from those offered as they are typed:
+    /// the form sends them joined by commas.
+    Tags { options: Vec<String> },
     /// On or off: the form sends `"true"` or `"false"`.
     Toggle,
     /// One of the vault's items of a kind, picked from what the window

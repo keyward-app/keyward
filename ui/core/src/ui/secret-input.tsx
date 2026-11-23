@@ -17,8 +17,9 @@ export type SecretInputHandle = {
   /// Empties the field without reading it.
   clear(): void;
   /// Puts a value in (a generated password): into the field's `.value`
-  /// only, never through React.
-  set(value: string): void;
+  /// only, never through React. `quiet` is a value put there to be looked at
+  /// (the stored one): the form is not told the field was filled.
+  set(value: string, quiet?: boolean): void;
   focus(): void;
 };
 
@@ -39,9 +40,11 @@ export type SecretInputProps = {
   className?: string;
   "aria-label"?: string;
   placeholder?: string;
+  /// What Esc puts back in this field, for the form's own handler.
+  reset?: string;
 };
 
-export function SecretInput({ ref, onFilled, shown = false, multiline = false, rows, autoComplete = "off", inputMode, autoFocus, disabled, className, placeholder, ...aria }: SecretInputProps) {
+export function SecretInput({ ref, onFilled, shown = false, multiline = false, rows, autoComplete = "off", inputMode, autoFocus, disabled, className, placeholder, reset, ...aria }: SecretInputProps) {
   const el = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const filled = useRef(onFilled);
   filled.current = onFilled;
@@ -65,11 +68,11 @@ export function SecretInput({ ref, onFilled, shown = false, multiline = false, r
         if (el.current) el.current.value = "";
         filled.current?.(false);
       },
-      set(value: string) {
+      set(value: string, quiet = false) {
         const input = el.current;
         if (!input) throw new Error("a secret field was written after it was gone");
         input.value = value;
-        filled.current?.(value !== "");
+        if (!quiet) filled.current?.(value !== "");
       },
       focus() {
         el.current?.focus();
@@ -96,6 +99,7 @@ export function SecretInput({ ref, onFilled, shown = false, multiline = false, r
     disabled,
     placeholder,
     "aria-label": aria["aria-label"],
+    "data-reset": reset,
   };
   return multiline ? <textarea {...common} rows={rows} /> : <input {...common} type={shown ? "text" : "password"} />;
 }
