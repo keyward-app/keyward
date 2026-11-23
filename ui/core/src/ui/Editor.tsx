@@ -200,6 +200,13 @@ export function NewDocument({
 
 // ---------- the sheet ----------
 
+enum Tab {
+  Main = "main",
+  Fields = "fields",
+  Notes = "notes",
+  Where = "where",
+}
+
 function FormSheet({
   formKey,
   form,
@@ -225,8 +232,23 @@ function FormSheet({
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLInputElement>(null);
   const [gen, setGen] = useState<string | null>(null);
-  // The header's end the ssh key block puts its icons in.
-  const [keyAside, setKeyAside] = useState<HTMLElement | null>(null);
+  // The sheet is read in tabs; every tab stays drawn (a secret typed in one is read at the save).
+  const [tab, setTab] = useState<Tab>(Tab.Main);
+  // A field just added takes the focus on its name.
+  const [newField, setNewField] = useState(0);
+  const customSec = useRef<HTMLElement>(null);
+  const tabs: { id: Tab; label: Key }[] = [
+    { id: Tab.Main, label: SECTION[form.kind] },
+    { id: Tab.Fields, label: "edit.customFields" },
+    ...(form.kind === ItemKind.SecureNote ? [] : [{ id: Tab.Notes, label: "edit.notes" as Key }]),
+    { id: Tab.Where, label: "edit.where" },
+  ];
+  useEffect(() => {
+    if (newField) setTab(Tab.Fields);
+  }, [newField]);
+  useEffect(() => {
+    if (newField) [...(customSec.current?.querySelectorAll<HTMLInputElement>("input.name") ?? [])].at(-1)?.focus();
+  }, [newField]);
   const busy = w.saving === formKey;
   const wrong = problems(form);
   const set = useCallback(
@@ -397,11 +419,17 @@ function FormSheet({
               </div>
             </div>
           </header>
+          <div className="tabs" role="tablist">
+            {tabs.map((x) => (
+              <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={`tab${tab === x.id ? " on" : ""}`} onClick={() => setTab(x.id)}>
+                {t(x.label)}
+              </button>
+            ))}
+          </div>
 
-          <section className="sec">
+          <section hidden={tab !== Tab.Main} className="sec">
             <div className="sec-h">
               <h2 className="h2">{t(SECTION[form.kind])}</h2>
-              {form.ssh && <span className="aside" ref={setKeyAside} />}
             </div>
             {fields.map((f) => (
               <FieldRow
@@ -418,28 +446,40 @@ function FormSheet({
               <SshKeyBlock
                 ssh={form.ssh}
                 fresh={fresh}
-                aside={keyAside}
                 {...(itemId ? { itemId } : {})}
                 onKey={(d) => set({ ssh: { publicKey: d.publicKey, fingerprint: d.fingerprint, draft: d.id } })}
               />
             )}
-            {form.ssh && (
-              // The hosts the key opens: the `kw-host` tag the ssh plugin routes by.
-              <Row label={t("field.hosts")}>
-                <input
-                  className="in mono"
-                  value={form.tags["kw-host"] ?? ""}
-                  placeholder="git.example.com, *.corp"
-                  spellCheck={false}
-                  autoComplete="off"
-                  aria-label={t("field.hosts")}
-                  onChange={(e) => {
-                    const { "kw-host": _, ...rest } = form.tags;
-                    set({ tags: e.target.value ? { ...rest, "kw-host": e.target.value } : rest });
-                  }}
-                />
-              </Row>
-            )}
+            {form.ssh && (() => {
+              // The tags the ssh plugin routes by: where the key opens, as whom, on which port.
+              const tagRow = (tag: "kw-host" | "kw-user" | "kw-port", label: Key, hint: string) => (
+                <Row key={tag} label={t(label)}>
+                  <input
+                    className="in mono"
+                    value={form.tags[tag] ?? ""}
+                    placeholder={hint}
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-label={t(label)}
+                    {...(tag === "kw-port" ? { inputMode: "numeric" as const } : {})}
+                    onChange={(e) => {
+                      const { [tag]: _, ...rest } = form.tags;
+                      set({ tags: e.target.value ? { ...rest, [tag]: e.target.value } : rest });
+                    }}
+                  />
+                </Row>
+              );
+              return (
+                <>
+                  {tagRow("kw-host", "field.hosts", "git.example.com, *.corp")}
+                  <details className="fold" open={!!(form.tags["kw-user"] || form.tags["kw-port"])}>
+                    <summary>{t("edit.ssh.more")}</summary>
+                    {tagRow("kw-user", "field.sshUser", "git")}
+                    {tagRow("kw-port", "field.sshPort", "22")}
+                  </details>
+                </>
+              );
+            })()}
             {form.kind === ItemKind.SecureNote && (
               <SecretRow
                 slotId="notes"
@@ -501,9 +541,25 @@ function FormSheet({
             )}
           </section>
           {(
-            <section className="sec">
+            <section hidden={tab !== Tab.Fields} className="sec" ref={customSec}>
               <div className="sec-h">
                 <h2 className="h2">{t("edit.customFields")}</h2>
+                <span className="aside">
+                  {[false, true].map((hidden) => (
+                    <button
+                      key={String(hidden)}
+                      type="button"
+                      className="btn add"
+                      onClick={() => {
+                        set({ custom: [...form.custom, { id: customId(), name: "", was: null, hidden, value: "", secret: hidden ? { stored: false, input: { set: "" } } : { stored: false, input: null } }] });
+                        setNewField((n) => n + 1);
+                      }}
+                    >
+                      <Icon name={hidden ? "lock" : "plus"} />
+                      {t(hidden ? "edit.addHiddenField" : "edit.addField")}
+                    </button>
+                  ))}
+                </span>
               </div>
               {form.custom.map((c, i) => {
                 const patch = (x: Partial<CustomField>) =>
@@ -546,26 +602,11 @@ function FormSheet({
                   </Row>
                 );
               })}
-              <Row label="">
-                <span>
-                  {[false, true].map((hidden) => (
-                    <button
-                      key={String(hidden)}
-                      type="button"
-                      className="btn add"
-                      onClick={() => set({ custom: [...form.custom, { id: customId(), name: "", was: null, hidden, value: "", secret: hidden ? { stored: false, input: { set: "" } } : { stored: false, input: null } }] })}
-                    >
-                      <Icon name="plus" />
-                      {t(hidden ? "edit.addHiddenField" : "edit.addField")}
-                    </button>
-                  ))}
-                </span>
-              </Row>
             </section>
           )}
 
           {form.kind !== ItemKind.SecureNote && (
-            <section className="sec">
+            <section hidden={tab !== Tab.Notes} className="sec">
               <div className="sec-h">
                 <h2 className="h2">{t("edit.notes")}</h2>
               </div>
@@ -598,7 +639,7 @@ function FormSheet({
             </section>
           )}
 
-          <section className="sec">
+          <section hidden={tab !== Tab.Where} className="sec">
             <div className="sec-h">
               <h2 className="h2">{t("edit.where")}</h2>
             </div>

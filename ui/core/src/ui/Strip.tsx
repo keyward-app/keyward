@@ -60,17 +60,20 @@ function AccountMenu({ name, onClose }: { name: string; onClose: () => void }) {
     onClose();
     fn().catch(core.report);
   };
-  const langRow = (code: Lang, label: string) => (
-    <div className="mrow" onClick={() => chooseLang(code)}>
+  // One row: the language, and RU | EN on its right, the lit one the language now.
+  const langRow = (
+    <div className="mrow">
       <span className="ic">
         <Icon name="lang" />
       </span>
-      <span className="lb">{label}</span>
-      {lang === code && (
-        <span className="ck">
-          <Icon name="check" />
-        </span>
-      )}
+      <span className="lb">{t("lang")}</span>
+      <span className="seg" role="radiogroup" aria-label={t("lang")}>
+        {([[Lang.Ru, "RU", t("ui.lang.ru")], [Lang.En, "EN", t("ui.lang.en")]] as const).map(([code, short, name]) => (
+          <button key={code} type="button" role="radio" aria-checked={lang === code} title={name} aria-label={name} className={lang === code ? "on" : undefined} onClick={() => chooseLang(code)}>
+            {short}
+          </button>
+        ))}
+      </span>
     </div>
   );
   return (
@@ -115,9 +118,7 @@ function AccountMenu({ name, onClose }: { name: string; onClose: () => void }) {
             <Kbd>⌘,</Kbd>
           </div>
         )}
-        <div className="mh">{t("lang")}</div>
-        {langRow(Lang.Ru, t("ui.lang.ru"))}
-        {langRow(Lang.En, t("ui.lang.en"))}
+        {langRow}
         <div className="mh">{t("account")}</div>
         {several && accounts === null && (
           <div className="mrow sk-mrow sk-late" role="status" aria-label={t("load.accounts")}>

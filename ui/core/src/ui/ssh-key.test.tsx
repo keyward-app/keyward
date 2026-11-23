@@ -76,7 +76,7 @@ describe("an ssh key in the editor", () => {
   });
   const line = "personal › ssh-ключи › id-ed25519-production > edit";
   const button = (words: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.includes(words));
-  const shown = () => host.querySelector(".keypub")?.textContent ?? "";
+  const shown = () => (host.querySelector(".keypub") as HTMLInputElement | null)?.value ?? "";
 
   it("shows a generated key's public half at once, and saves it as the daemon's draft", async () => {
     const b = new DemoBackend();

@@ -14,6 +14,7 @@ import "./theme.css";
 import "./base.css";
 import "./window.css";
 import "./columns.css";
+import "./spotlight.css";
 import "./inspector.css";
 import "./map.css";
 import { type Backend, type Session, SessionState } from "../backend";
