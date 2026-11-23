@@ -15,3 +15,24 @@ gui/stand/
 
 # Python bytecode from the probe fixtures.
 __pycache__/
+
+# Other AI agents' working dirs and their configs.
+.manus/
+manus-webdev.json
+.zai/
+.cursor/
+.windsurf/
+.aider*
+.continue/
+.cline/
+.roo/
+.gemini/
+.codex/
+.kilocode/
+.trae/
+.qwen/
+.crush/
+.opencode/
+.junie/
+.playwright-mcp/
+/website/manus-routes.json
