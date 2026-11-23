@@ -183,35 +183,39 @@ export function VerbPreview({ run, onRun, secretForm }: { run: RunState; onRun: 
       {p.fingerprint && <Fingerprint shown={print} compare={p.fingerprint.compare} />}
       {p.form && <VerbForm form={p.form} onEnter={() => !p.blocked && !held && run.phase !== RunPhase.Running && onRun(p.effect)} />}
       {p.secrets && run.phase !== RunPhase.Done && <SecretForm ref={secretForm} asks={p.secrets} onFilled={setTyped} onEnter={() => !p.blocked && typed && run.phase !== RunPhase.Running && onRun(p.effect)} />}
-      {!p.form && steps}
-      {p.now && (
-        <Section title={t("ui.now")}>
-          <Lines lines={p.now} />
-        </Section>
-      )}
-      {p.changes && p.changes.rows.length > 0 && (
-        <Section title={t("ui.whatChanges")} count={p.changes.count}>
-          {p.changes.rows.map((d, i) => (
-            <div key={i} className="delta">
-              <span className="nm">
-                <Tile lead={d.lead} />
-                <span className={d.mono ? "mono" : undefined}>{say(d.name)}</span>
-              </span>
-              <Side s={d.from} />
-              <span className="arrow">→</span>
-              <Side s={d.to} />
-            </div>
-          ))}
-        </Section>
-      )}
-      {/* With controls, what they lead to stands next to them; how it
-          goes comes after. */}
-      {p.form && p.steps.length > 0 && <Section title={t("ui.howItGoes")}>{steps}</Section>}
-      {p.stays && p.stays.length > 0 && (
-        <Section title={t("ui.whatStays")}>
-          <Lines lines={p.stays} />
-        </Section>
-      )}
+      {/* the details are one fold; a dangerous verb shows them open */}
+      <details className="fold" open={!!p.danger}>
+        <summary>{t("ui.details")}</summary>
+        {!p.form && steps}
+        {p.now && (
+          <Section title={t("ui.now")}>
+            <Lines lines={p.now} />
+          </Section>
+        )}
+        {p.changes && p.changes.rows.length > 0 && (
+          <Section title={t("ui.whatChanges")} count={p.changes.count}>
+            {p.changes.rows.map((d, i) => (
+              <div key={i} className="delta">
+                <span className="nm">
+                  <Tile lead={d.lead} />
+                  <span className={d.mono ? "mono" : undefined}>{say(d.name)}</span>
+                </span>
+                <Side s={d.from} />
+                <span className="arrow">→</span>
+                <Side s={d.to} />
+              </div>
+            ))}
+          </Section>
+        )}
+        {/* With controls, what they lead to stands next to them; how it
+            goes comes after. */}
+        {p.form && p.steps.length > 0 && <Section title={t("ui.howItGoes")}>{steps}</Section>}
+        {p.stays && p.stays.length > 0 && (
+          <Section title={t("ui.whatStays")}>
+            <Lines lines={p.stays} />
+          </Section>
+        )}
+      </details>
       {run.phase === RunPhase.Done ? (
         <div className="vbar resolved" role="status">
           <Mark level={Level.Healthy} words={t("ui.done")} />

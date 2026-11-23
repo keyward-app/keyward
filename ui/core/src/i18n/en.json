@@ -270,7 +270,7 @@
   "doc.owners": "Owners",
   "doc.passwordAge": "Password age",
   "doc.pending": "Pending",
-  "doc.privateKey": "Never leaves the daemon; sign-in is signed with your fingerprint",
+  "doc.privateKey": "Stays in the daemon; copying is in the danger zone",
   "doc.reachClosed": {
     "one": "{n} closed",
     "other": "{n} closed"
@@ -624,6 +624,7 @@
   "ui.pickFirst": "Pick an object in the columns first.",
   "ui.now": "Now",
   "ui.whatChanges": "What changes",
+  "ui.details": "Details",
   "ui.whatStays": "What stays",
   "ui.done": "Done",
   "ui.doneChanged": "It is done",

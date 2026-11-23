@@ -213,7 +213,15 @@
   .frow, .frow-t { grid-template-columns: minmax(0, 1fr); row-gap: var(--half); }
   .frow-t > :last-child { justify-self: start; }
   .set-acts { flex-wrap: wrap; }
+  /* narrow: name and role only, the rest is in the member's own page */
+  .mt-h, .mt-r { grid-template-columns: var(--tile) minmax(0, 1fr) calc(var(--u) * 14); }
+  .mt-h > :nth-child(n + 4), .mt-r > :nth-child(n + 4) { display: none; }
 }
 @container (max-width: 420px) {
   .hero .tile { display: none; }
 }
+
+/* a long value is one line until it is opened */
+.f .lng { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f .lng.open { white-space: pre-wrap; word-break: break-all; line-height: var(--lh-s); }
+.f .fa .up svg { transform: rotate(180deg); }

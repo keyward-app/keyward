@@ -266,6 +266,23 @@ function SecretField({ b }: { b: Extract<Block, { secret: unknown }> }) {
 /// hide, when the window loses focus, when the field leaves the page, and
 /// after thirty seconds. An item that asks for the master password again
 /// asks it before the code.
+/// A long monospace value (a public key): one line with an ellipsis, all of it on the chevron.
+function LongField({ b }: { b: Extract<Block, { field: unknown }> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`f${open ? " long" : ""}`}>
+      <span className="k">{say(b.field)}</span>
+      <span className="v">
+        <span className={`mono lng${open ? " open" : ""}`}>{say(b.value)}</span>
+      </span>
+      <span className="fa held">
+        <IconButton icon="chev" className={open ? "up" : undefined} tip={open ? t("ui.hide") : t("ui.reveal")} onClick={() => setOpen(!open)} />
+        {b.copy && <ActIconButton icon="copy" tip={copyTip()} act={b.copy as Act} />}
+      </span>
+    </div>
+  );
+}
+
 function TotpField({ b }: { b: Extract<Block, { totp: unknown }> }) {
   const { backend, reprompt } = useCore();
   const fail = useReportUnlessLocked();
@@ -460,6 +477,7 @@ function BlockView({ b }: { b: Block }) {
       </div>
     );
   if ("fingerprint" in b) return <FingerprintRow sha256={b.fingerprint.sha256} publicKey={b.fingerprint.publicKey} copy={(text) => <ActIconButton icon="copy" tip={copyTip()} act={{ copyText: { text, what: { key: "field.fingerprint" } } }} />} />;
+  if ("field" in b && b.mono && say(b.value).length > 64) return <LongField b={b} />;
   if ("field" in b)
     return (
       <div className={`f${say(b.value).length > 48 ? " long" : ""}`}>

@@ -23,7 +23,7 @@ enum PopMode {
 }
 type Pop = { mode: PopMode.Q } | { mode: PopMode.Places } | { mode: PopMode.Hidden; left: number };
 
-/// The cheat sheet of the line's language, apart from the suggestions: ⇧? opens it, Esc closes.
+/// The cheat sheet of the line's language, apart from the suggestions: ⌘? opens it, Esc closes.
 function CribSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -81,11 +81,10 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
   const [typing, setTyping] = useState(false);
   const [pop, setPop] = useState<Pop | null>(null);
   const [crib, setCrib] = useState(false);
-  // ⇧? outside a field opens the cheat sheet.
+  // ⌘? (Ctrl+? off the Mac) opens the cheat sheet, in a field too.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
-      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key !== "?" || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       e.preventDefault();
       setCrib(true);
     };
