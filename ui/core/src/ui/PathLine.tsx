@@ -23,6 +23,47 @@ enum PopMode {
 }
 type Pop = { mode: PopMode.Q } | { mode: PopMode.Places } | { mode: PopMode.Hidden; left: number };
 
+/// The cheat sheet of the line's language, apart from the suggestions: ⇧? opens it, Esc closes.
+function CribSheet({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [onClose]);
+  return (
+    <div className="reprompt-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="reprompt cribsheet" role="dialog" aria-modal="true" aria-label={t("ui.crib")}>
+        <div className="crib">
+          <h6>{t("ui.crib")}</h6>
+          <div className="gram">
+            <code>acme › members</code>
+            <span>{t("ui.cr.path")}</span>
+            <code>member:dana</code>
+            <span>{t("ui.cr.member")}</span>
+            <code>state:critical</code>
+            <span>{t("ui.cr.state")}</span>
+            <code>aws</code>
+            <span>{t("ui.cr.word")}</span>
+            <code>host:*.prod.*</code>
+            <span>{t("ui.cr.hosts")}</span>
+            <code>map:acme-access</code>
+            <span>{t("ui.cr.map")}</span>
+            <code>&gt; rotate</code>
+            <span>{t("ui.cr.verb")}</span>
+          </div>
+          <p>{t("ui.cribNote")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CrumbIcon({ c }: { c: Crumb }) {
   if (c.level) return <Glyph level={c.level} />;
   return <Icon name={c.icon} />;
@@ -39,6 +80,18 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
   const [value, setValue] = useState("");
   const [typing, setTyping] = useState(false);
   const [pop, setPop] = useState<Pop | null>(null);
+  const [crib, setCrib] = useState(false);
+  // ⇧? outside a field opens the cheat sheet.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      setCrib(true);
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, []);
   const [sel, setSel] = useState<{ i: number; moved: boolean; for: string }>({ i: 0, moved: false, for: "" });
 
   const cs = crumbs(query, st);
@@ -278,7 +331,7 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
         <Kbd>⌘K</Kbd>
       </div>
       {pop?.mode === PopMode.Q && opts.length > 0 && (
-        <div className="pop" onMouseDown={(e) => e.preventDefault()}>
+        <div className="pop q" onMouseDown={(e) => e.preventDefault()}>
           <div>
             {opts.map((o, n) => {
               const g = text(o.group);
@@ -297,28 +350,9 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
               );
             })}
           </div>
-          <div className="crib">
-            <h6>{t("ui.crib")}</h6>
-            <div className="gram">
-              <code>acme › members</code>
-              <span>{t("ui.cr.path")}</span>
-              <code>member:dana</code>
-              <span>{t("ui.cr.member")}</span>
-              <code>state:critical</code>
-              <span>{t("ui.cr.state")}</span>
-              <code>aws</code>
-              <span>{t("ui.cr.word")}</span>
-              <code>host:*.prod.*</code>
-              <span>{t("ui.cr.hosts")}</span>
-              <code>map:acme-access</code>
-              <span>{t("ui.cr.map")}</span>
-              <code>&gt; rotate</code>
-              <span>{t("ui.cr.verb")}</span>
-            </div>
-            <p>{t("ui.cribNote")}</p>
-          </div>
         </div>
       )}
+      {crib && <CribSheet onClose={() => setCrib(false)} />}
       {pop?.mode === PopMode.Places && (
         <div className="pop one" onMouseDown={(e) => e.preventDefault()}>
           <div>
