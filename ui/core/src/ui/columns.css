@@ -23,6 +23,11 @@
   margin: 0 calc(var(--gutter) - var(--pad)); height: var(--row-1); padding: 0 var(--pad); border-radius: var(--r-ctl); display: flex; align-items: center;
   gap: var(--lead-gap); color: var(--text); cursor: default; position: relative; z-index: 1; transition: background-color var(--dur-fast) var(--ease-out);
 }
+/* hairline between rows: starts after the lead slot, like the chooser */
+.row + .row::before {
+  content: ""; position: absolute; top: 0; left: 56px; right: 0; height: 1px;
+  background: var(--edge); opacity: 0.5; pointer-events: none;
+}
 .row.two { height: var(--row-2); }
 .row:hover, .row.lit { background: var(--hover); }
 .row .lead { flex: none; color: var(--dim); display: grid; place-items: center; width: var(--tile); height: var(--tile); }
@@ -40,7 +45,9 @@
 .row.sel, .row.sel:hover { background: transparent; margin-right: 0; padding-right: var(--gutter); border-radius: var(--r-ctl) 0 0 var(--r-ctl); }
 .row.sel .lead { color: var(--text); }
 .tabsel { position: absolute; top: 0; left: calc(var(--gutter) - var(--pad)); right: 0; height: var(--row-1); z-index: 0; pointer-events: none;
-  background: var(--tab); border-radius: var(--r-ctl) 0 0 var(--r-ctl); opacity: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--blue) 22%, transparent), color-mix(in srgb, var(--blue) 14%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.15);
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl); opacity: 0;
   transition: transform var(--dur) var(--ease-out), height var(--dur) var(--ease-out), opacity var(--dur-fast) var(--ease-out), background-color var(--dur-slow) var(--ease-out); }
 .tabsel::before, .lrow.on::before { content: ""; position: absolute; left: 0; top: calc(50% - var(--ic-h) / 2); height: var(--ic-h); width: var(--bar-w); border-radius: var(--bar-w);
   background: var(--bar-c); }

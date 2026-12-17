@@ -12,7 +12,8 @@
 // What it leaves to the browser: anything but a passkey request, the
 // autofill-style "conditional" requests (they fire on page load; a Touch ID
 // prompt for them would come out of nowhere), a site that insists on a
-// security key, and every case where keyward has nothing to offer or the
+// security key, a site that requests PRF via evalByCredential only (no
+// top-level eval), and every case where keyward has nothing to offer or the
 // person chooses "Another way".
 (() => {
   "use strict";
@@ -101,14 +102,20 @@
   // would throw on an object the browser did not make).
   const value = (v) => ({ value: v, enumerable: true });
 
-  const assertion = (signed) => {
+  const assertion = (signed, hasPrf) => {
     const a = signed.assertion;
+    const prfExt = hasPrf && a.prf
+      ? { prf: { results: { first: a.prf.first, ...(a.prf.second ? { second: a.prf.second } : {}) } } }
+      : {};
+    const prfLive = hasPrf && a.prf
+      ? { prf: { results: { first: buffer(a.prf.first), ...(a.prf.second ? { second: buffer(a.prf.second) } : {}) } } }
+      : {};
     const json = freeze({
       id: a.credential_id,
       rawId: a.credential_id,
       type: "public-key",
       authenticatorAttachment: "platform",
-      clientExtensionResults: {},
+      clientExtensionResults: { ...prfExt },
       response: {
         clientDataJSON: signed.client_data_json,
         authenticatorData: a.authenticator_data,
@@ -128,7 +135,7 @@
       type: value("public-key"),
       authenticatorAttachment: value("platform"),
       response: value(response),
-      getClientExtensionResults: { value: () => ({}) },
+      getClientExtensionResults: { value: () => ({ ...prfLive }) },
       toJSON: { value: () => json },
     });
   };
@@ -136,7 +143,28 @@
   const attestation = (registered, wantsCredProps) => {
     const a = registered.attestation;
     const transports = ["hybrid", "internal"];
-    const extensions = wantsCredProps ? { credProps: { rk: true } } : {};
+    const extensions = {};
+    if (wantsCredProps) extensions.credProps = { rk: true };
+    if (a.prf_enabled) {
+      extensions.prf = { enabled: true };
+      if (a.prf) {
+        extensions.prf.results = {
+          first: a.prf.first,
+          ...(a.prf.second ? { second: a.prf.second } : {}),
+        };
+      }
+    }
+    const extensionsLive = {};
+    if (wantsCredProps) extensionsLive.credProps = { rk: true };
+    if (a.prf_enabled) {
+      extensionsLive.prf = { enabled: true };
+      if (a.prf) {
+        extensionsLive.prf.results = {
+          first: buffer(a.prf.first),
+          ...(a.prf.second ? { second: buffer(a.prf.second) } : {}),
+        };
+      }
+    }
     const json = freeze({
       id: a.credential_id,
       rawId: a.credential_id,
@@ -166,14 +194,18 @@
       type: value("public-key"),
       authenticatorAttachment: value("platform"),
       response: value(response),
-      getClientExtensionResults: { value: () => ({ ...extensions }) },
+      getClientExtensionResults: { value: () => ({ ...extensionsLive }) },
       toJSON: { value: () => json },
     });
   };
 
   const get = function get(options) {
     const pk = options && options.publicKey;
+    // Fall back when there is no top-level eval and only evalByCredential is
+    // given: keyward cannot match per-credential salts without knowing which
+    // credential will be chosen first.
     if (!pk || options.mediation === "conditional") return nativeGet(options);
+    if (pk.extensions?.prf && !pk.extensions.prf.eval) return nativeGet(options);
     let request;
     try {
       request = {
@@ -181,12 +213,17 @@
         challenge: b64u(pk.challenge),
         allow_credentials: (pk.allowCredentials || []).map((c) => b64u(c.id)),
       };
+      if (pk.extensions?.prf?.eval) {
+        const ev = pk.extensions.prf.eval;
+        request.prf = { first: b64u(ev.first) };
+        if (ev.second) request.prf.second = b64u(ev.second);
+      }
     } catch {
       return nativeGet(options);
     }
     return ask("get", request, options.signal).then((answer) => {
       if (answer.fallback) return nativeGet(options);
-      if (answer.signed) return assertion(answer.signed);
+      if (answer.signed) return assertion(answer.signed, !!request.prf);
       throw refusal(answer);
     });
   };
@@ -210,6 +247,11 @@
         exclude_credentials: (pk.excludeCredentials || []).map((c) => b64u(c.id)),
         discoverable: selection.residentKey !== "discouraged" || selection.requireResidentKey === true,
       };
+      if (pk.extensions?.prf?.eval) {
+        const ev = pk.extensions.prf.eval;
+        request.prf = { first: b64u(ev.first) };
+        if (ev.second) request.prf.second = b64u(ev.second);
+      }
     } catch {
       return nativeCreate(options);
     }

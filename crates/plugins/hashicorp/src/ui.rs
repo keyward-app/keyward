@@ -206,56 +206,73 @@ pub fn not_in_use(l: &Link) -> Page {
 pub fn console(l: &Link, health: Result<&Health, Text>, seal: Option<&SealStatus>) -> Page {
     let mut chips = Vec::new();
     let mut body = Vec::new();
+    let sealed = seal.map(|s| s.sealed).unwrap_or(false);
     match health {
         Ok(h) => {
             chips.push(if h.sealed { Chip::state(k("vault.sealed"), Tone::Bad) } else { Chip::state(k("hc.unsealed"), Tone::Ok) });
-            if h.standby {
-                chips.push(Chip::new(k("hc.standby")));
-            }
-            if let Some(v) = &h.version {
-                chips.push(Chip::new(Text::raw(v)));
-            }
+            if h.standby { chips.push(Chip::new(k("hc.standby"))); }
+            if let Some(v) = &h.version { chips.push(Chip::new(Text::raw(v))); }
         }
         Err(why) => body.push(Node::Alert { text: why, tone: Tone::Bad }),
     }
-    if let Some(s) = seal.filter(|s| s.sealed) {
-        let unseal = if l.unseal_fields.is_empty() { Action::op("unseal_stored") } else { Action::op("ui_unseal").filled(&l.entry_id, l.unseal_fields.clone(), "shares") };
-        body.push(Node::Section {
-            title: k("vault.sealedTitle"),
-            icon: "lock".into(),
-            tone: Tone::Bad,
-            count: None,
-            folded: false,
-            hint: Some(kw("vault.threshold", json!({ "t": s.t, "n": s.n }))),
-            body: vec![
-                Node::Alert { text: kw("vault.sealedBody", json!({ "p": s.progress, "t": s.t })), tone: Tone::Warn },
-                Node::Actions { buttons: vec![Button::labelled(k("hc.unseal"), unseal).with_icon("lock")] },
+    let actions = if sealed {
+        // Vault is sealed: the one job is to unseal it.
+        // Unseal button lives in the state card body; hero actions are
+        // edit and refresh only (no issue — nothing to issue yet).
+        if let Some(s) = seal.filter(|s| s.sealed) {
+            let unseal = if l.unseal_fields.is_empty() {
+                Action::op("unseal_stored")
+            } else {
+                Action::op("ui_unseal").filled(&l.entry_id, l.unseal_fields.clone(), "shares")
+            };
+            body.push(Node::Section {
+                title: k("vault.sealedTitle"),
+                icon: "lock".into(),
+                tone: Tone::Bad,
+                count: None,
+                folded: false,
+                hint: Some(kw("vault.threshold", json!({ "t": s.t, "n": s.n }))),
+                body: vec![
+                    Node::Alert { text: kw("vault.sealedBody", json!({ "p": s.progress, "t": s.t })), tone: Tone::Warn },
+                    Node::Actions { buttons: vec![Button::labelled(k("hc.unseal"), unseal).with_icon("lock").primary()] },
+                ],
+            });
+        }
+        // No tabs when sealed — content is inaccessible.
+        vec![
+            Button::icon("edit", k("secret.edit"), Action::op("edit_dialog")),
+            Button::icon("refresh", k("hc.refresh"), Action::op("refresh")),
+        ]
+    } else {
+        // Vault is open: show tabs and the primary issue action.
+        let tab = |id: &str, title: &str, icon: &str, load: &str| Tab {
+            id: id.into(), title: k(title), icon: Some(icon.into()),
+            load: Some(Action::op(load)), refresh_ms: None, body: Vec::new()
+        };
+        body.push(Node::Tabs {
+            id: "hashicorp|parts".into(),
+            icons_only: false,
+            on: None,
+            tabs: vec![
+                tab("issued", "vault.tab.issued", "clock", "issued_body"),
+                tab("secrets", "vault.tab.secrets", "key", "mounts_body"),
+                tab("engines", "vault.tab.engines", "stack", "engines_body"),
+                tab("policies", "vault.tab.policies", "policy", "policies_body"),
+                tab("root", "vault.tab.root", "shield", "roots_body"),
             ],
         });
-    }
-    let tab = |id: &str, title: &str, icon: &str, load: &str| Tab { id: id.into(), title: k(title), icon: Some(icon.into()), load: Some(Action::op(load)), refresh_ms: None, body: Vec::new() };
-    body.push(Node::Tabs {
-        id: "hashicorp|parts".into(),
-        icons_only: false,
-        on: None,
-        tabs: vec![
-            tab("issued", "vault.tab.issued", "clock", "issued_body"),
-            tab("secrets", "vault.tab.secrets", "key", "mounts_body"),
-            tab("engines", "vault.tab.engines", "stack", "engines_body"),
-            tab("policies", "vault.tab.policies", "policy", "policies_body"),
-            tab("root", "vault.tab.root", "shield", "roots_body"),
-        ],
-    });
+        vec![
+            Button::labelled(k("vault.issue"), Action::op("issue_dialog")).with_icon("plus").primary(),
+            Button::icon("edit", k("secret.edit"), Action::op("edit_dialog")),
+            Button::icon("refresh", k("hc.refresh"), Action::op("refresh")),
+        ]
+    };
     Page {
         title: Some(Text::raw(if l.entry_name.is_empty() { &l.addr } else { &l.entry_name })),
         icon: Some("vault".into()),
         subtitle: Some(Text::raw(&l.addr)),
         chips,
-        actions: vec![
-            Button::labelled(k("vault.issue"), Action::op("issue_dialog")).with_icon("plus").primary(),
-            Button::icon("edit", k("secret.edit"), Action::op("edit_dialog")),
-            Button::icon("refresh", k("hc.refresh"), Action::op("refresh")),
-        ],
+        actions,
         body,
         ..Page::default()
     }
@@ -652,7 +669,7 @@ fn secs_field(id: &str, label: &str, secs: u64) -> Field {
 
 /// An engine's drawer: what it is, its leases, kv v2's own settings,
 /// upgrading kv v1, disabling it.
-pub fn mount_page(m: &Mount, cfg: Option<&KvConfig>) -> Page {
+pub fn mount_page(m: &Mount, cfg: Option<&KvConfig>, roles: &[String], static_roles: &[String]) -> Page {
     let at = json!({ "path": m.path, "auth": m.auth });
     let mut body = vec![Node::Section {
         title: k("engine.tune"),
@@ -687,6 +704,12 @@ pub fn mount_page(m: &Mount, cfg: Option<&KvConfig>) -> Page {
                 submit: Button::labelled(k("hc.save"), Action::with("kv_config_write", json!({ "mount": m.path }))).with_icon("check"),
             }],
         });
+    }
+    if supports_roles(m) {
+        body.push(roles_section(m, roles, false));
+        if !m.auth && m.kind == "database" {
+            body.push(roles_section(m, static_roles, true));
+        }
     }
     if m.kind == "kv" && !m.kv2 && !m.auth {
         body.push(Node::Danger { title: k("engine.upgradeTitle"), hint: k("engine.upgradeConfirm"), button: Button::labelled(k("engine.upgrade"), Action::with("mount_upgrade", json!({ "path": m.path })).confirmed_by(&m.path)).with_icon("undo").tone(Tone::Bad) });
@@ -769,6 +792,72 @@ pub fn policy_new() -> Page {
         body: vec![Node::Form {
             fields: vec![Field { id: "name".into(), label: k("hc.policy"), kind: FieldKind::Text, hint: Some(k("hc.policyNameHint")), value: None }],
             submit: Button::labelled(k("step.next"), Action::op("policy_create")).with_icon("chev").primary(),
+        }],
+        ..Page::default()
+    }
+}
+
+// -- Roles -----------------------------------------------------------------------------------
+
+/// Which mounts carry roles. Listing a mount with none costs a cheap 404, but
+/// a KV or transit engine has no concept of a role, so the section is only
+/// offered where it means something.
+pub fn supports_roles(m: &Mount) -> bool {
+    if m.auth {
+        matches!(m.kind.as_str(), "approle" | "kubernetes" | "jwt" | "oidc" | "ldap" | "aws" | "azure" | "gcp" | "cert" | "token" | "okta" | "radius")
+    } else {
+        matches!(m.kind.as_str(), "pki" | "ssh" | "database" | "aws" | "azure" | "gcp" | "consul" | "nomad" | "terraform" | "kubernetes")
+    }
+}
+
+pub fn roles_section(m: &Mount, names: &[String], static_role: bool) -> Node {
+    let scope = json!({ "mount": m.path, "auth": m.auth, "static_role": static_role });
+    let add = Button::labelled(k(if static_role { "role.addStatic" } else { "role.add" }), Action::with("role_new", scope)).with_icon("plus");
+    let rows = names
+        .iter()
+        .map(|n| {
+            TableRow::new(n.clone())
+                .cell("name", Cell::Text { text: Text::raw(n) })
+                .open(Action::with("role", json!({ "mount": m.path, "auth": m.auth, "static_role": static_role, "name": n })))
+        })
+        .collect();
+    Node::Section {
+        title: k(if static_role { "role.static" } else { "role.roles" }),
+        icon: "key".into(),
+        tone: Tone::Plain,
+        count: None,
+        folded: false,
+        hint: None,
+        body: vec![
+            Node::Actions { buttons: vec![add] },
+            Node::Table {
+                id: format!("hashicorp|roles|{}|{static_role}", m.path),
+                columns: vec![Column { id: "name".into(), title: k("role.name"), sortable: true, mono: true }],
+                facets: Vec::new(),
+                rows,
+                empty: Some(k("role.empty")),
+            },
+        ],
+    }
+}
+
+/// A role in the checked editor: its body is raw JSON, since every engine type
+/// has its own schema; deleting it in the danger zone, by its name.
+pub fn role_page(mount: &str, auth: bool, static_role: bool, name: &str, body_json: &str, exists: bool) -> Page {
+    let at = json!({ "mount": mount, "auth": auth, "static_role": static_role, "name": name });
+    let mut body = vec![Node::Editor { text: body_json.to_string(), check: Action::with("role_check", at.clone()), apply: Action::with("role_apply", at.clone()) }];
+    if exists {
+        body.push(Node::Danger { title: kw("role.deleteTitle", json!({ "name": name })), hint: k("role.deleteConfirm"), button: Button::labelled(k("role.delete"), Action::with("role_delete", at).confirmed_by(name)).with_icon("trash").tone(Tone::Bad) });
+    }
+    Page { title: Some(kw("role.editTitle", json!({ "name": name }))), body, ..Page::default() }
+}
+
+pub fn role_new(mount: &str, auth: bool, static_role: bool) -> Page {
+    Page {
+        title: k(if static_role { "role.addStatic" } else { "role.add" }).into(),
+        body: vec![Node::Form {
+            fields: vec![Field { id: "name".into(), label: k("role.name"), kind: FieldKind::Text, hint: Some(k("role.nameHint")), value: None }],
+            submit: Button::labelled(k("step.next"), Action::with("role_create", json!({ "mount": mount, "auth": auth, "static_role": static_role }))).with_icon("chev").primary(),
         }],
         ..Page::default()
     }
@@ -959,6 +1048,25 @@ struct MountAt {
 
 #[derive(Deserialize)]
 struct Named {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct RolesAt {
+    mount: String,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    static_role: bool,
+}
+
+#[derive(Deserialize)]
+struct RoleAt {
+    mount: String,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    static_role: bool,
     name: String,
 }
 
@@ -1212,7 +1320,14 @@ impl keyward_ui::Ui for HashicorpPlugin {
                 let list = if a.auth { broker::auth_mounts(host).await? } else { broker::mounts(host).await? };
                 let m = list.into_iter().find(|m| m.path == a.path).ok_or_else(|| anyhow::anyhow!("err.noSuchMount"))?;
                 let cfg = if m.kv2 && !m.auth { Some(broker::kv_config(host, &m.path).await?) } else { None };
-                Ok(Reply::drawer(mount_page(&m, cfg.as_ref())))
+                let (roles, static_roles) = if supports_roles(&m) {
+                    let roles = broker::role_names(host, &m.path, m.auth, false).await.unwrap_or_default();
+                    let static_roles = if !m.auth && m.kind == "database" { broker::role_names(host, &m.path, m.auth, true).await.unwrap_or_default() } else { Vec::new() };
+                    (roles, static_roles)
+                } else {
+                    (Vec::new(), Vec::new())
+                };
+                Ok(Reply::drawer(mount_page(&m, cfg.as_ref(), &roles, &static_roles)))
             }
             "enable_dialog" => Ok(Reply::dialog(enable_dialog(payload.get("auth").and_then(Value::as_bool).unwrap_or(false)))),
             "mount_enable" => {
@@ -1283,6 +1398,47 @@ impl keyward_ui::Ui for HashicorpPlugin {
             "ensure_policy_admin" => {
                 broker::put_policy(host, POLICY_ADMIN, crate::model::POLICY_ADMIN_RULES).await?;
                 Ok(toast("hc.saved"))
+            }
+            // -- roles --
+            "role" => {
+                let a: RoleAt = arg(payload)?;
+                let r = broker::role(host, &a.mount, a.auth, a.static_role, &a.name).await?;
+                let text = serde_json::to_string_pretty(&r.data).unwrap_or_else(|_| "{}".into());
+                Ok(Reply::dialog(role_page(&a.mount, a.auth, a.static_role, &r.name, &text, true)))
+            }
+            "role_new" => {
+                let a: RolesAt = arg(payload)?;
+                Ok(Reply::dialog(role_new(&a.mount, a.auth, a.static_role)))
+            }
+            "role_create" => {
+                let a: RolesAt = arg(payload.clone())?;
+                let name = field("name");
+                anyhow::ensure!(!name.is_empty(), "err.roleNeedsName");
+                anyhow::ensure!(!broker::role_names(host, &a.mount, a.auth, a.static_role).await?.contains(&name), crate::model::key("err.roleExists", &[("name", &name)]));
+                Ok(Reply::dialog(role_page(&a.mount, a.auth, a.static_role, &name, "{}", false)))
+            }
+            "role_check" => {
+                let a: RoleAt = arg(payload.clone())?;
+                let text = payload.get("text").and_then(Value::as_str).unwrap_or_default();
+                let before = if broker::role_names(host, &a.mount, a.auth, a.static_role).await?.contains(&a.name) {
+                    Some(serde_json::to_string_pretty(&broker::role(host, &a.mount, a.auth, a.static_role, &a.name).await?.data).unwrap_or_default())
+                } else {
+                    None
+                };
+                Reply::data(json!({ "before": before, "after": text }))
+            }
+            "role_apply" => {
+                let a: RoleAt = arg(payload.clone())?;
+                let text = payload.get("text").and_then(Value::as_str).unwrap_or_default();
+                let body: Value = serde_json::from_str(text.trim()).map_err(|_| anyhow::anyhow!("err.roleBodyInvalidJson"))?;
+                anyhow::ensure!(body.is_object(), "err.roleBodyInvalidJson");
+                broker::put_role(host, &a.mount, a.auth, a.static_role, &a.name, &body).await?;
+                Ok(Reply { close_dialog: true, ..toast("hc.saved") })
+            }
+            "role_delete" => {
+                let a: RoleAt = arg(payload)?;
+                broker::delete_role(host, &a.mount, a.auth, a.static_role, &a.name).await?;
+                Ok(Reply { close_dialog: true, ..toast("hc.deleted") })
             }
             // -- root --
             "roots_body" => body(roots_body(&in_use(host).await?, &broker::root_tokens(host).await?)),

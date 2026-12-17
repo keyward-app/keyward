@@ -13,7 +13,7 @@ use keyward_plugin::Host;
 use crate::api::Client;
 use crate::model::{
     IssueRequest, IssueResult, IssueState, Issued, KvConfig, Mount, MountForm, MountTune, Policy,
-    RootProgress, RootToken, SealStatus, Secret, SecretMeta, SecretMetaPatch, POLICY_ADMIN,
+    Role, RootProgress, RootToken, SealStatus, Secret, SecretMeta, SecretMetaPatch, POLICY_ADMIN,
 };
 use crate::store;
 
@@ -433,6 +433,45 @@ pub async fn delete_policy(host: &dyn Host, name: &str) -> anyhow::Result<()> {
     client(host).await?.delete_policy(name).await
 }
 
+// --- roles ---
+
+// A role name may hold slashes (a database static role can be a nested path),
+// so unlike a policy name only empty, traversal and over-long names are
+// refused.
+fn check_role_name(name: &str) -> anyhow::Result<&str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(anyhow::anyhow!("err.roleNeedsName"));
+    }
+    if name.len() > 256 {
+        return Err(anyhow::anyhow!("err.roleNameTooLong"));
+    }
+    if name.starts_with('/') || name.contains('\\') || name.split('/').any(|part| part.is_empty() || part == ".." || part == ".") {
+        return Err(anyhow::anyhow!("err.roleNameSegments"));
+    }
+    Ok(name)
+}
+
+pub async fn role_names(host: &dyn Host, mount: &str, auth: bool, static_role: bool) -> anyhow::Result<Vec<String>> {
+    client(host).await?.role_names(mount, auth, static_role).await
+}
+
+pub async fn role(host: &dyn Host, mount: &str, auth: bool, static_role: bool, name: &str) -> anyhow::Result<Role> {
+    let name = check_role_name(name)?;
+    let data = client(host).await?.role(mount, auth, static_role, name).await?;
+    Ok(Role { name: name.to_string(), mount: mount.to_string(), auth, static_role, data })
+}
+
+pub async fn put_role(host: &dyn Host, mount: &str, auth: bool, static_role: bool, name: &str, body: &serde_json::Value) -> anyhow::Result<()> {
+    let name = check_role_name(name)?;
+    client(host).await?.put_role(mount, auth, static_role, name, body).await
+}
+
+pub async fn delete_role(host: &dyn Host, mount: &str, auth: bool, static_role: bool, name: &str) -> anyhow::Result<()> {
+    let name = check_role_name(name)?;
+    client(host).await?.delete_role(mount, auth, static_role, name).await
+}
+
 pub async fn mounts(host: &dyn Host) -> anyhow::Result<Vec<Mount>> {
     client(host).await?.mounts().await
 }
@@ -666,6 +705,20 @@ mod tests {
         assert!(check_policy_name("ro-dev").is_ok());
         // Spaces at the edges are an ordinary typo, not a reason to refuse.
         assert_eq!(check_policy_name(" ro.dev_1 ").unwrap(), "ro.dev_1");
+    }
+
+    #[test]
+    fn a_role_name_may_nest_but_not_escape() {
+        assert!(check_role_name("").is_err());
+        assert!(check_role_name(" ").is_err());
+        assert!(check_role_name("..").is_err());
+        assert!(check_role_name("a/../b").is_err());
+        assert!(check_role_name("/leading").is_err());
+        assert!(check_role_name("a\\b").is_err());
+        assert!(check_role_name(&"x".repeat(257)).is_err());
+        // A database static role can legitimately be a nested path.
+        assert_eq!(check_role_name(" app/ro ").unwrap(), "app/ro");
+        assert_eq!(check_role_name("deploy").unwrap(), "deploy");
     }
 
     #[test]

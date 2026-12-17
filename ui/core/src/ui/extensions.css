@@ -6,4 +6,4 @@
 .ext .set-t b .set-h { font-size: var(--fs-s); }
 .pair .ext-words { margin: var(--half) 0; }
 .pair-timer { display: flex; align-items: center; gap: var(--half); }
-.pair-timer.expired { color: var(--orange); }
+.pair-timer.expired { color: var(--rose); }

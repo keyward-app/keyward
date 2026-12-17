@@ -40,6 +40,21 @@ pub struct Policy {
     pub rules: String,
 }
 
+/// A Vault role read back from a mount, kept as raw JSON because every engine
+/// type has its own schema.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Role {
+    pub name: String,
+    /// The mount the role lives on (an auth method carries its `auth/` prefix).
+    pub mount: String,
+    pub auth: bool,
+    /// A database static role rather than a dynamic one.
+    #[serde(default)]
+    pub static_role: bool,
+    /// The body straight from Vault's `data` envelope.
+    pub data: serde_json::Value,
+}
+
 /// A mounted secrets engine. A policy is built out of its path: writing the
 /// path by hand is a sure way to grant rights to something that is not
 /// there.

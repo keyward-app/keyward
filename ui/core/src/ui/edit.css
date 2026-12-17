@@ -81,6 +81,34 @@ span.sel { position: relative; display: block; min-width: 0; }
 .sel select.in { appearance: none; -webkit-appearance: none; padding-right: var(--u4); cursor: default; }
 .sel .sel-ic { position: absolute; right: var(--u); top: 50%; transform: translateY(-50%) rotate(90deg); color: var(--faint); pointer-events: none; }
 
+/* custom dropdown (DropdownSelect / PlaceSelect) */
+.dsel, .psel { position: relative; display: block; min-width: 0; }
+.dsel-btn, .psel-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--u); width: 100%; text-align: left; cursor: default; }
+.dsel-ic, .psel-ic { flex: none; transform: rotate(90deg); color: var(--faint); }
+.dsel-pop, .psel-pop {
+  position: absolute; left: 0; top: calc(100% + var(--half)); min-width: 100%; z-index: 40;
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-radius: var(--r-panel); box-shadow: var(--glass-inset), var(--sh-pop);
+  display: flex; flex-direction: column; padding: var(--half); animation: pop-in var(--dur) var(--ease-out);
+  max-height: 240px; overflow-y: auto;
+}
+.dsel-pop.dsel-pop-up { top: auto; bottom: calc(100% + var(--half)); }
+.dsel-search {
+  flex: none; height: var(--ctl); margin-bottom: var(--half); padding: 0 var(--u);
+  background: var(--field); border: 0; border-radius: var(--r-in); color: var(--text);
+  font: var(--w-text) var(--fs-s)/var(--lh-s) var(--sans); outline: none; width: 100%;
+  box-shadow: inset 0 0 0 1px var(--edge-soft);
+}
+.dsel-search:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sky) 45%, var(--edge)), var(--ring); }
+.dsel-pop button, .psel-pop button {
+  display: flex; align-items: center; gap: var(--u); min-height: var(--ctl); padding: 0 var(--u);
+  border: 0; background: none; color: var(--dim); border-radius: var(--r-in); text-align: left; white-space: nowrap; cursor: default;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.dsel-pop button:hover, .psel-pop button:hover { background: var(--hover); color: var(--text); }
+.dsel-pop button.on, .psel-pop button.on { color: var(--text); }
+.dsel-pop button .icon, .psel-pop button .icon { flex: none; width: var(--ic); }
+
 /* a switch: a pill and a knob, the accent when on */
 .switch {
   width: calc(var(--u4) + var(--half)); height: calc(var(--u2) + var(--half)); border: 0; border-radius: var(--r-pill); flex: none; position: relative;
@@ -102,7 +130,8 @@ span.sel { position: relative; display: block; min-width: 0; }
 .gen-at { position: relative; display: inline-flex; }
 .gen {
   position: absolute; right: var(--pad); top: calc(100% + var(--u)); width: calc(var(--u) * 44); padding: var(--u2); z-index: 30;
-  background: var(--surface); border-radius: var(--r-panel); box-shadow: var(--sh-pop), inset 0 0 0 1px var(--edge);
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-radius: var(--r-panel); box-shadow: var(--glass-inset), var(--sh-pop);
   display: flex; flex-direction: column; gap: var(--u); animation: pop-in var(--dur) var(--ease-out); cursor: default;
 }
 .seg2 { display: grid; grid-template-columns: 1fr 1fr; padding: var(--half); border-radius: var(--r-ctl); background: var(--field); box-shadow: inset 0 0 0 1px var(--edge-soft); margin-bottom: var(--half); }
@@ -137,13 +166,85 @@ span.sel { position: relative; display: block; min-width: 0; }
 /* ---------- the editor as a window over the page ---------- */
 .edit-veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--u2);
   background: color-mix(in srgb, var(--shade) 35%, transparent); }
-.edit-modal { width: min(720px, 100%); max-height: 100%; overflow: auto; border-radius: var(--r-win); background: var(--surface);
-  color: var(--text); box-shadow: var(--sh-win), inset 0 0 0 1px var(--edge); animation: pop-in var(--dur) var(--ease-out); }
-.edit-modal .doc { max-width: none; padding: var(--u3) var(--u3) var(--u3); animation: none; }
+.edit-modal { width: min(720px, 100%); height: auto; max-height: min(84vh, 760px); display: flex; flex-direction: column; border-radius: var(--r-win);
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  color: var(--text); box-shadow: var(--glass-inset), var(--sh-win); animation: pop-in var(--dur) var(--ease-out); }
+.edit-modal .doc { max-width: none; padding: 0; animation: none; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.edit-modal .form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.edit-modal fieldset { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* header fixed; body holds tabs + scrolling section */
+.edit-header { padding: var(--u3) var(--u3) 0; flex: none; }
+.edit-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.edit-body .tabs { flex: none; padding: 0 var(--u3); }
+/* active section scrolls, hidden ones are gone — no height jump on tab switch */
+.edit-body .sec { overflow-y: auto; flex: 1; min-height: 240px; padding: var(--u2) var(--u3) var(--u3); margin-top: 0; }
+.edit-body .sec[hidden] { display: none !important; }
 
-/* a denser form: the window is for editing, not for reading */
-.edit-modal .sec { margin-top: calc(var(--u) * 3); }
-.edit-modal .sec:first-of-type { margin-top: var(--u2); }
+/* cancel: quiet text, no badge */
+.btn-cancel { border: 0; background: none; color: var(--dim); font: var(--w-text) var(--fs-s)/var(--lh-s) var(--sans); padding: 0 var(--u); height: var(--ctl); border-radius: var(--r-ctl); cursor: default; white-space: nowrap; }
+.btn-cancel:hover { color: var(--text); background: var(--hover); }
+
+/* single-column form rows: label above, input full-width, gap between fields */
+.edit-modal .f.fe { grid-template-columns: 1fr; gap: var(--half) 0; margin-bottom: var(--u); }
+.edit-modal .f.fe:last-child { margin-bottom: 0; }
+.edit-modal .f.fe > .k { color: var(--dim); font-size: var(--fs-xs, 11px); font-weight: var(--w-name); }
+.edit-modal .f.fe > .in { margin-left: 0; width: 100%; grid-column: 1; }
+.edit-modal .f.fe > .in:last-child { grid-column: 1; }
+.edit-modal .f.fe > .sel { grid-column: 1; }
+/* actions: pinned to the input, vertically centered */
+.edit-modal .f.fe .fa { right: var(--half); top: auto; bottom: 0; height: var(--ctl); display: flex; align-items: center; }
+
+/* custom fields (has-name): [name label] [value——————] [actions] in one flex row */
+.edit-modal .f.fe.has-name {
+  display: flex; flex-direction: row; align-items: center;
+  gap: var(--half); margin-bottom: var(--u); position: static;
+}
+.edit-modal .f.fe.has-name > .in.name {
+  flex: none; width: auto; min-width: 60px; max-width: 140px;
+  height: var(--ctl); padding: 0 var(--u); margin: 0;
+  background: transparent; box-shadow: none;
+  border-radius: var(--r-ctl); color: var(--dim); font-size: var(--fs-s);
+  font-weight: var(--w-name); cursor: text;
+}
+.edit-modal .f.fe.has-name > .in.name::placeholder { color: var(--faint); }
+.edit-modal .f.fe.has-name > .in.name:hover { background: var(--hover); color: var(--text); }
+.edit-modal .f.fe.has-name > .in.name:focus {
+  background: var(--field-focus); color: var(--text); outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sky) 45%, var(--edge)), var(--ring);
+}
+/* value input stretches to fill */
+.edit-modal .f.fe.has-name > .in:not(.name),
+.edit-modal .f.fe.has-name > .gen-at { flex: 1; min-width: 0; width: auto; margin: 0; }
+/* actions: regular flex child, not absolute, centered */
+.edit-modal .f.fe.has-name .fa {
+  position: static; display: flex; align-items: center;
+  gap: 0; height: var(--ctl); flex: none;
+}
+/* custom field name: tiny editable label, not a full input */
+.edit-modal .f.fe > .in.name {
+  color: var(--dim); background: transparent; box-shadow: none;
+  height: 20px; font-size: 11px; font-weight: var(--w-name);
+  width: auto; min-width: 80px; max-width: 50%; margin: 0 0 2px 2px; padding: 0 4px;
+  border-radius: 4px;
+}
+.edit-modal .f.fe > .in.name:hover { background: var(--hover); color: var(--text); }
+.edit-modal .f.fe > .in.name:focus { background: var(--field-focus); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge); outline: none; }
+/* action buttons align to the value input row */
+.edit-modal .f.fe.has-name .fa { top: auto; bottom: 0; height: var(--ctl); }
+/* notes tab: hide the "Текст" label, textarea goes full-width */
+.edit-modal .notes-sec .f.fe > .k { display: none; }
+.edit-modal .notes-sec .f.fe { gap: 0; }
+.edit-modal .notes-sec textarea.in { min-height: 180px; }
+
+/* edit header: icon hidden, title + save/cancel in one row */
+.edit-header .tile { display: none; }
+.edit-header { display: block; }
+.edit-header .hero-t { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0 var(--u2); }
+.edit-modal .in-title { grid-column: 1; }
+.edit-header .hero-t .acts { grid-column: 2; grid-row: 1; margin-top: var(--u); white-space: nowrap; }
+.edit-header .hero-t .kinds { grid-column: 1 / 3; }
+/* place (breadcrumb) and warning span both columns, sit below title */
+.edit-header .hero-t > *:not(.in-title):not(.acts):not(.kinds) { grid-column: 1 / 3; }
 /* a long public key is two lines; the copy is on the page */
 .edit-modal .keypub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .sec-h .aside .btn.add { height: var(--chip); }
@@ -156,6 +257,34 @@ span.sel { position: relative; display: block; min-width: 0; }
 .tab.on::after { content: ""; position: absolute; left: var(--u); right: var(--u); bottom: 0; height: var(--bar-w); border-radius: var(--bar-w); background: var(--bar-c); }
 .keyacts { gap: var(--u); }
 .f .in.keypub { color: var(--dim); text-overflow: ellipsis; }
+
+/* persistent footer: place + toggles */
+.edit-footer {
+  flex: none; display: flex; align-items: center; gap: var(--u2);
+  padding: var(--u) var(--u3); border-top: 1px solid var(--edge-soft);
+  flex-wrap: wrap;
+}
+.edit-footer-place { display: flex; align-items: center; gap: var(--u); flex: 1; min-width: 160px; }
+.edit-footer-label { color: var(--dim); font-size: var(--fs-s); white-space: nowrap; }
+.edit-footer-place .dsel { flex: 1; min-width: 0; }
+.edit-footer-place .dsel-btn { height: var(--chip); font-size: var(--fs-s); }
+.edit-footer-toggle { display: flex; align-items: center; gap: var(--half); color: var(--dim); font-size: var(--fs-s); cursor: default; white-space: nowrap; }
+
+/* min-height on scrollable section so modal doesn't shrink below main tab */
+.edit-body .sec { min-height: 320px; }
+
+/* custom field wizard */
+.field-wiz { display: flex; flex-direction: column; gap: var(--u); }
+.field-wiz-foot { display: flex; align-items: center; gap: var(--u); margin-top: var(--half); }
+
+/* custom field list row */
+.custom-row { display: flex; align-items: center; gap: var(--u); min-height: var(--ctl); padding: var(--half) 0; border-bottom: 1px solid var(--edge-soft); }
+.custom-row:last-of-type { border-bottom: 0; }
+.custom-row-name { flex: none; min-width: 100px; max-width: 160px; font-weight: var(--w-name); color: var(--dim); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-row-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-s); }
+.custom-row-acts { flex: none; display: flex; align-items: center; gap: 0; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.custom-row:hover .custom-row-acts { opacity: 1; }
+.field-add-row { display: flex; gap: var(--u); margin-top: var(--u2); }
 
 /* a fold: one line that opens what is rarely needed */
 .fold { margin: var(--half) 0; }

@@ -15,25 +15,26 @@
 
 /* ================= the palette ================= */
 :root {
-  --ink: #101016;
-  --rail: #14141d;
-  --surface: #1a1a25;
-  --panel: #171720;
-  --block: #20202c;
-  --field: #232330;
-  --field-focus: #2a2939;
-  --raise: #292837;
-  --edge: #343343;
-  --edge-soft: #292837;
+  --ink: #0a0d14;
+  --rail: #0f1520;
+  --surface: #141d2c;
+  --panel: #111826;
+  --block: #1a2436;
+  --field: #1e2840;
+  --field-focus: #232f4a;
+  --raise: #222e46;
+  --edge: #2c3a56;
+  --edge-soft: #222e46;
 
-  /* The accent is a sea turquoise on graphite. Bitwarden's blue and the indigo
-     that replaced it are gone: indigo read as violet on a dark ground. The
-     fifth colour of the semantics (identities, keys, transit) is a saturated
-     orange rather than lilac or a pastel; the amber is shifted towards gold to
-     tell it apart. */
-  --blue: #7865f5;
-  --blue-hi: #8d7cff;
-  --sky: #b4a8ff;
+  /* One blue family, ~212deg, shared with the passkey chooser and the design
+     system (docs/design-system.md): the app's chrome carries no second accent.
+     Status is told by weight and opacity, not by a hue; the only coloured
+     exception is danger (--rose). The mint/amber/orange/cyan tokens below stay
+     only because the terminal paints real ANSI green/yellow/cyan/red from them
+     and the window buttons keep the traffic-light metaphor. */
+  --blue: #2f7bf6;
+  --blue-hi: #4d90ff;
+  --sky: #7fb0ff;
   --mint: #42d6a4;
   /* Cyan for what a terminal paints cyan: no accent stands in for it. */
   --cyan: #4fc8d8;
@@ -47,14 +48,13 @@
   --hi: #fff;
   --shade: #000;
   --amber: #f2c14e;
-  --rose: #ff6f7d;
+  --rose: #ff6b7a;
   --orange: #ff9560;
-  /* The tones of the blocks and the marks — decoration, not meaning. They
-     start as the three colours above, and a palette turns them into shades of
-     its own colour; "done", "mind this" and "dangerous" keep theirs. */
-  --tone-1: var(--mint);
-  --tone-2: var(--amber);
-  --tone-3: var(--orange);
+  /* The tones of the blocks and the marks are decoration, not meaning, so they
+     all sit in the one blue family and differ by strength, not hue. */
+  --tone-1: var(--sky);
+  --tone-2: var(--blue);
+  --tone-3: var(--blue-hi);
 
   --text: #f0eff8;
   /* The measurement showed 3.39:1 on the tallies and the sections' headings —
@@ -79,7 +79,7 @@
      tokens. The eye catches that as carelessness even where it cannot name
      the reason. */
   --r-in: 6px;    /* small things inside a control: a mark, an icon, a kbd */
-  --r-ctl: 10px;  /* everything that is pressed: a button, a field, a list cell */
+  --r-ctl: 12px;  /* everything that is pressed: a button, a field, a list cell */
   --r-panel: 16px; /* a panel, a card, an empty state */
   --r-win: 20px;  /* a window over a window: a dialogue, a palette, a drop-down */
   --r-pill: 999px; /* only what is not a button: a pill mark, a switch */
@@ -118,13 +118,13 @@
     --raise: #ebeaf3;
     --edge: #dedce8;
     --edge-soft: #e9e7f0;
-    --blue: #6250dc;
-    --blue-hi: #725fff;
-    --sky: #5544c7;
+    --blue: #1f6feb;
+    --blue-hi: #3b82f6;
+    --sky: #1a65e0;
     --mint: #158f6d;
     --cyan: #0f7f8f;
     --amber: #946d0c;
-    --rose: #d4475a;
+    --rose: #d93c4a;
     --orange: #c45b26;
     --text: #1d1c28;
     --dim: #625f72;
@@ -134,19 +134,19 @@
 }
 
 :root[data-theme="dark"] {
-  --ink: #101016; --rail: #14141d; --surface: #1a1a25; --raise: #292837;
-  --edge: #343343; --edge-soft: #292837; --sky: #b4a8ff; --mint: #42d6a4;
-  --amber: #f2c14e; --rose: #ff6f7d; --text: #f0eff8; --dim: #a6a4b6; --faint: #777587;
-  --panel: #171720; --block: #20202c; --field: #232330; --field-focus: #2a2939; --orange: #ff9560; --blue: #7865f5; --blue-hi: #8d7cff;
+  --ink: #0a0d14; --rail: #0f1520; --surface: #141d2c; --raise: #222e46;
+  --edge: #2c3a56; --edge-soft: #222e46; --sky: #7fb0ff; --mint: #42d6a4;
+  --amber: #f2c14e; --rose: #ff6b7a; --text: #f0eff8; --dim: #a6a4b6; --faint: #777587;
+  --panel: #111826; --block: #1a2436; --field: #1e2840; --field-focus: #232f4a; --orange: #ff9560; --blue: #2f7bf6; --blue-hi: #4d90ff;
   --cyan: #4fc8d8;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
   --ink: #f7f6fb; --rail: #eeedf5; --surface: #fff; --raise: #ebeaf3;
-  --edge: #dedce8; --edge-soft: #e9e7f0; --sky: #5544c7; --mint: #158f6d;
-  --amber: #946d0c; --rose: #d4475a; --text: #1d1c28; --dim: #625f72; --faint: #908ca0;
-  --panel: #fbfaff; --block: #f2f1f8; --field: #fff; --field-focus: #fff; --orange: #c45b26; --blue: #6250dc; --blue-hi: #725fff;
+  --edge: #dedce8; --edge-soft: #e9e7f0; --sky: #1a65e0; --mint: #158f6d;
+  --amber: #946d0c; --rose: #d93c4a; --text: #1d1c28; --dim: #625f72; --faint: #908ca0;
+  --panel: #fbfaff; --block: #f2f1f8; --field: #fff; --field-focus: #fff; --orange: #c45b26; --blue: #1f6feb; --blue-hi: #3b82f6;
   --cyan: #0f7f8f;
   color-scheme: light;
 }
@@ -217,7 +217,7 @@
   --dur-slow: 320ms;
   --dur-spin: 700ms;
   --dur-loop: 1200ms;
-  --stagger: 20ms;
+  --stagger: 45ms;
   --travel: var(--u2);
   --nudge: var(--half);
 }
@@ -239,7 +239,9 @@
   --line-edge: transparent;
   --bar-c: var(--blue-hi);
   --dot: color-mix(in srgb, var(--edge) 90%, transparent);
-  --m-crit: var(--rose); --m-act: var(--orange); --m-warn: var(--amber); --m-ok: var(--mint); --m-unk: var(--faint);
+  /* One family: action is the accent, success a calmer sky, "mind this" the
+     brightest blue; only danger keeps its own hue, and the unknown stays grey. */
+  --m-crit: var(--rose); --m-act: var(--blue); --m-warn: var(--blue-hi); --m-ok: var(--sky); --m-unk: var(--faint);
   /* the window's own buttons: the palette's rose, amber and mint; in the
      light theme lighter than the text's, which are darkened to be read */
   --win-close: var(--rose); --win-min: var(--amber); --win-full: var(--mint);
@@ -289,6 +291,51 @@
   --line-edge: transparent;
   --bar-c: var(--blue-hi);
   --dot: color-mix(in srgb, var(--edge) 90%, transparent);
+}
+
+/* ============ glass material (docs/design-system.md, from the chooser) ============
+   A surface is glass over a ground: a two-stop gradient plus two soft blue
+   glows, and a panel is a dark tint in dark / a white tint in light, never
+   white at low alpha over a dark ground. Used by floating surfaces (drawers,
+   dialogs, popovers) and the primary button; dense tables stay solid. */
+:root {
+  --glow-a: color-mix(in srgb, var(--blue) 22%, transparent);
+  --glow-b: color-mix(in srgb, var(--blue) 10%, transparent);
+  --ground: linear-gradient(180deg, #121724 0%, #0a0d14 100%);
+  --glass: rgb(16 22 36 / 0.55);
+  --glass-hi: rgb(26 34 52 / 0.6);
+  --glass-edge: rgb(140 170 230 / 0.14);
+  --glass-shine: rgb(170 200 255 / 0.1);
+  --glass-shadow: rgb(0 0 0 / 0.55);
+  /* The recipe every floating surface shares (drawers, dialogs, menus,
+     popovers, spotlight, toasts): a two-stop glass gradient, a blur, and the
+     inset hairline/shine/floor. The drop shadow is added per surface
+     (--sh-pop beside a control, --sh-win over the screen). */
+  --glass-bg: linear-gradient(to bottom, var(--glass-hi), var(--glass));
+  --glass-blur: blur(24px) saturate(140%);
+  --glass-inset: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 rgb(0 0 0 / 0.25);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --glow-a: color-mix(in srgb, var(--blue) 10%, transparent);
+    --glow-b: color-mix(in srgb, var(--blue) 6%, transparent);
+    --ground: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%);
+    --glass: rgb(255 255 255 / 0.66);
+    --glass-hi: rgb(255 255 255 / 0.88);
+    --glass-edge: rgb(255 255 255 / 0.9);
+    --glass-shine: rgb(255 255 255 / 1);
+    --glass-shadow: rgb(20 30 60 / 0.18);
+  }
+}
+:root[data-theme="light"] {
+  --glow-a: color-mix(in srgb, var(--blue) 10%, transparent);
+  --glow-b: color-mix(in srgb, var(--blue) 6%, transparent);
+  --ground: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%);
+  --glass: rgb(255 255 255 / 0.66);
+  --glass-hi: rgb(255 255 255 / 0.88);
+  --glass-edge: rgb(255 255 255 / 0.9);
+  --glass-shine: rgb(255 255 255 / 1);
+  --glass-shadow: rgb(20 30 60 / 0.18);
 }
 
 /* ================= the base ================= */

@@ -1257,5 +1257,7 @@
   "doc.copyPrivateKey": "Скопировать закрытый ключ",
   "doc.copyPrivateKeySub": "Ключ выйдет из демона в буфер обмена — после Touch ID, и буфер очистится сам. Кто получит ключ, войдёт везде, куда входит он.",
   "doc.copyPrivateKeyGo": "Скопировать ключ",
-  "edit.key.fromStored": "Пересчитать из закрытого"
+  "edit.key.fromStored": "Пересчитать из закрытого",
+  "edit.fieldValue": "Значение",
+  "edit.editField": "Редактировать поле"
 }

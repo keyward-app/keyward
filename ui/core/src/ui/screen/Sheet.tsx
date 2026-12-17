@@ -104,9 +104,14 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
   return (
     <ScreenContext.Provider value={ctx}>
       <header className="hero shero">
-        <Tile lead={{ tile: LeadTile.Node, id: node }} xl />
+        <Tile lead={{ tile: LeadTile.Node, id: node }} />
         <div className="hero-t">
-          <h1 className={`h1${n.mono && !page?.title ? " mono" : ""}`}>{text(title)}</h1>
+          <div className="shero-row">
+            <h1 className={`h1${n.mono && !page?.title ? " mono" : ""}`}>{text(title)}</h1>
+            {page && page.chips.length > 0 && page.chips.map((c, i) => (
+              <ChipView key={i} chip={c} />
+            ))}
+          </div>
           <div className="place">
             <a onClick={close}>{text(n.name)}</a>
             {page?.subtitle && (
@@ -116,13 +121,6 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
               </>
             )}
           </div>
-          {page && page.chips.length > 0 && (
-            <div className="state">
-              {page.chips.map((c, i) => (
-                <ChipView key={i} chip={c} />
-              ))}
-            </div>
-          )}
           <div className="acts">
             {primary && <ButtonView b={primary} />}
             {page?.crumb && <IconButton icon="back" tip={text(page.crumb.label)} onClick={() => void ctx.run(page.crumb!.action)} />}

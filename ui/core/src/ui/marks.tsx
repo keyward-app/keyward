@@ -1,6 +1,6 @@
 // Marks and tiles: a state's glyph and words, and the lead slot of a row or a
 // hero. A state is never said by colour alone; a tile's colour is decoration.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { currentLang, onLang, text, type Lang, type Text } from "../i18n";
 import { LEVEL_MARK } from "../model/signals";
 import { Level, ItemKind } from "../model/types";
@@ -202,6 +202,89 @@ export function BtnIcon({ icon, phase }: { icon: string; phase: Phase }) {
 }
 
 /// A loader the size of an icon: a ring that turns.
+/// A styled dropdown replacing native <select>. For uncontrolled forms pass
+/// `selectRef` — a hidden <select> is kept in sync so the ref reads `.value`
+/// the same way as before.
+export function DropdownSelect({
+  value,
+  options,
+  onChange,
+  selectRef,
+  ariaLabel,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  selectRef?: (el: HTMLSelectElement | null) => void;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [popUp, setPopUp] = useState(false);
+  const [query, setQuery] = useState("");
+  const box = useRef<HTMLSpanElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as globalThis.Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); setOpen(false); }
+    };
+    document.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [open]);
+  const current = options.find((o) => o.value === value);
+  return (
+    <span className="dsel" ref={box}>
+      {selectRef && (
+        <select ref={selectRef} value={value} onChange={() => {}} aria-hidden="true" tabIndex={-1} style={{ display: "none" }}>
+          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      )}
+      <button type="button" className="dsel-btn in" onClick={() => {
+        if (!open && box.current) {
+          const r = box.current.getBoundingClientRect();
+          setPopUp(r.bottom > window.innerHeight / 2);
+        }
+        setOpen((v) => { if (v) setQuery(""); return !v; });
+      }}
+        aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}>
+        <span>{current?.label ?? value}</span>
+        <Icon name="chev" className="dsel-ic" />
+      </button>
+      {open && (
+        <span className={`dsel-pop${popUp ? " dsel-pop-up" : ""}`} role="listbox" aria-label={ariaLabel}>
+          {options.length > 5 && (
+            <input
+              ref={searchRef}
+              className="dsel-search"
+              value={query}
+              placeholder="Поиск…"
+              autoFocus
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+            />
+          )}
+          {options.filter((o) => !query || o.label.toLowerCase().includes(query.toLowerCase())).map((o) => (
+            <button key={o.value} type="button" role="option" aria-selected={o.value === value}
+              className={o.value === value ? "on" : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { onChange(o.value); setOpen(false); }}>
+              {o.value === value && <Icon name="check" />}
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Spinner() {
   return (
     <svg className="icon spin" viewBox="0 0 16 16" aria-hidden="true">

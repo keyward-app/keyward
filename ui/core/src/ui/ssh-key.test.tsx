@@ -44,19 +44,20 @@ describe("an ssh key's form", () => {
 });
 
 describe("an ssh key's page", () => {
-  it("copies the private key from the danger zone only", async () => {
+  it("copies the private key inline, not from a danger zone", async () => {
     const dir = new Directory(DEMO, demoContributions(), { places: DEMO_PLACES });
     const detail = await new DemoBackend().item("key-prod");
     const doc = buildDoc({ dir, detail, server: "s", places: DEMO_PLACES }, "item:key-prod");
-    const danger = doc.sections.filter((s) => s.danger);
-    expect(danger).toHaveLength(1);
-    expect(danger[0]!.blocks).toEqual([expect.objectContaining({ danger: expect.objectContaining({ action: expect.objectContaining({ act: { copy: { itemId: "key-prod", field: SecretField.PrivateKey } } }) }) })]);
-    const elsewhere = doc.sections.filter((s) => !s.danger).flatMap((s) => s.blocks);
-    expect(JSON.stringify(elsewhere)).not.toContain(SecretField.PrivateKey + '"}}');
-    const fields = doc.sections.flatMap((s) => s.blocks).flatMap((b) => ("field" in b && "key" in b.field ? [b.field.key] : []));
+    // No danger section for the private key anymore.
+    expect(doc.sections.filter((s) => s.danger)).toHaveLength(0);
+    // The private key appears as a secret block in the main sections.
+    const allBlocks = doc.sections.flatMap((s) => s.blocks);
+    const privateKeyBlock = allBlocks.find((b) => "secret" in b && b.secret?.secret?.field === SecretField.PrivateKey);
+    expect(privateKeyBlock).toBeDefined();
+    const fields = allBlocks.flatMap((b) => ("field" in b && "key" in b.field ? [b.field.key] : []));
     expect(fields).toEqual(expect.arrayContaining(["field.publicKey"]));
     // The fingerprint is a block of its own: the page offers it in several formats.
-    expect(doc.sections.flatMap((s) => s.blocks).some((b) => "fingerprint" in b)).toBe(true);
+    expect(allBlocks.some((b) => "fingerprint" in b)).toBe(true);
   });
 });
 

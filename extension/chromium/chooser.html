@@ -8,25 +8,37 @@
   </head>
   <body>
     <header class="head">
-      <img class="logo" src="icons/64.png" alt="" width="24" height="24" />
+      <img class="logo" src="icons/64.png" alt="" width="20" height="20" />
       <span class="brand">keyward</span>
-      <span class="site" id="site"></span>
+      <button type="button" class="close" id="other">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
     </header>
     <main class="body">
+      <p class="site" id="site"></p>
       <h1 id="title"></h1>
       <p class="lead" id="lead"></p>
+      <p class="account" id="account" hidden></p>
       <div class="notice" id="notice" hidden>
         <strong id="notice-title"></strong>
         <span id="notice-text"></span>
         <div class="notice-words" id="notice-words" hidden></div>
         <span class="notice-timer" id="notice-timer" hidden></span>
       </div>
+      <p class="group" id="group"></p>
       <ul class="choices" id="choices" role="radiogroup"></ul>
       <p class="error" id="error" role="alert" hidden></p>
+      <button type="button" class="elsewhere" id="elsewhere">
+        <svg class="device" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="13" height="10" rx="2" /><path d="M1.5 17.5h16" /><rect x="18" y="8" width="4.5" height="12" rx="1.2" /></svg>
+        <span class="lines"><b id="elsewhere-title"></b><small id="elsewhere-text"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </button>
     </main>
     <footer class="foot">
-      <button type="button" class="ghost" id="other"></button>
-      <button type="button" class="primary" id="go"></button>
+      <button type="button" class="primary" id="go">
+        <svg class="touch" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7.5 4.6A8 8 0 0 1 20 11.2v1.3"/><path d="M4.2 8.3A8 8 0 0 0 4 10.5v2"/><path d="M8 12.2V10.5a4 4 0 0 1 8 0v2.3c0 2 .4 3.9 1.1 5.6"/><path d="M12 10.5v3.2c0 2.9.9 5.4 2.4 7.3"/><path d="M8.1 15.8c.3 2.1 1.1 4 2.3 5.6"/><path d="M4.4 15.6c.4 1.4 1 2.7 1.8 3.9"/></svg>
+        <span id="go-label"></span>
+      </button>
     </footer>
     <script src="chooser.js" type="module"></script>
   </body>

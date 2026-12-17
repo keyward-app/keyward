@@ -601,9 +601,9 @@ function fieldBlocks(it: NonNullable<Node["item"]>, detail: ItemDetail | null): 
       continue;
     }
     if (f.key === "privateKey") {
-      // The private key is never shown: it signs in the daemon. Copying it
-      // out is the danger zone's, behind the finger.
-      out.push({ field: fieldLabel(f), value: k("doc.privateKey"), dim: true });
+      // The private key is never shown in the UI; copying it goes through
+      // the backend (reprompt + clipboard clear) the same way a password does.
+      out.push({ secret: f, itemId: it.id });
       continue;
     }
     if (f.key === "fingerprint" && f.value) {
@@ -706,7 +706,7 @@ function item(ctx: DocContext, n: Node): DocSpec {
     const host = links[0];
     if (host) primary = act("terminal", "doc.openHost", { go: host.from });
     const publicKey = plainValue(ctx.detail, "publicKey");
-    more = [publicKey ? act("copy", "doc.copyPublicKey", { copyText: { text: publicKey, what: k("field.publicKey") } }) : off("copy", "doc.copyPublicKey", ctx.detail ? "doc.noPublicKey" : "doc.reading"), relMap, verb("edit", "doc.edit", "edit")];
+    more = [publicKey ? act("copy", "doc.copyPublicKey", { copyText: { text: publicKey, what: k("field.publicKey") } }) : off("copy", "doc.copyPublicKey", ctx.detail ? "doc.noPublicKey" : "doc.reading"), verb("refresh", "verb.checkKeys", "check keys"), verb("trash", "verb.trash", "trash"), verb("edit", "doc.edit", "edit")];
     body = sec(k("doc.key"), fields);
     security = links.map((l): Block => {
       const h = dir.node(l.from);
@@ -742,15 +742,7 @@ function item(ctx: DocContext, n: Node): DocSpec {
         ...(it.kind === ItemKind.SshKey && dir.has(SSH_KEYS_PLACE) ? [{ ref: SSH_KEYS_PLACE, lead: { tile: LeadTile.Plain, icon: "server" }, title: k("doc.manageRoutes"), context: k("doc.manageRoutesSub") } as Block] : []),
       ]),
       ...(rel.length ? [sec(k("doc.relations"), rel, { count: rel.length, aside: { label: k("map.relations"), act: { map: { kind: MapKind.Relations, anchor: n.id } }, icon: "map" } })] : []),
-      ...(it.kind === ItemKind.SshKey && !it.deleted && ctx.detail?.fields.some((f) => f.key === "privateKey")
-        ? [
-            {
-              title: k("doc.danger"),
-              danger: true,
-              blocks: [{ danger: { title: k("doc.copyPrivateKey"), sub: k("doc.copyPrivateKeySub"), action: { icon: "copy", label: k("doc.copyPrivateKeyGo"), act: { copy: { itemId: it.id, field: SecretField.PrivateKey as const } } } } }],
-            } satisfies Section,
-          ]
-        : []),
+
     ],
     ...(it.revised ? { history: k("doc.changedAgo", { ago: ago(it.revised, dir.now) }) } : {}),
   };

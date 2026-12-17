@@ -12,10 +12,10 @@
    the layout system's (8-grid, the strip 48, the traffic lights' blank 80, a
    column 288, the tile 32, the hero's 48). */
 .splash {
-  --s-lo: #14141d; /* = --tier-lo */
-  --s-hi: #20202c; /* = --tier-hi */
+  --s-lo: #0f1520; /* = --tier-lo */
+  --s-hi: #1a2436; /* = --tier-hi */
   --s-text: #f0eff8; /* = --text */
-  --s-sky: #b4a8ff; /* = --sky */
+  --s-sky: #7fb0ff; /* = --sky */
   --s-light: #ffffff; /* = --hi */
   --s-shade: #000000; /* = --shade */
   --s-line: color-mix(in srgb, var(--s-text) 6%, transparent);
@@ -32,7 +32,7 @@
     --s-lo: #e2e0eb; /* = --tier-lo */
     --s-hi: #ffffff; /* = --tier-hi */
     --s-text: #1d1c28; /* = --text */
-    --s-sky: #5544c7; /* = --sky */
+    --s-sky: #1a65e0; /* = --sky */
     --s-light: #ffffff; /* = --hi */
     --s-shade: #000000; /* = --shade */
     --s-edge: #c7c4d2; /* = --line-edge */

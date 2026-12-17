@@ -124,7 +124,7 @@ export function VerbPreview({ run, onRun, secretForm }: { run: RunState; onRun: 
   const obj = st.segs.length ? store.object() : null;
   const p = previewOf(dir, query.verbs, verb, obj, st.arg);
   const print = useMemberFingerprint(p.kind === PreviewKind.Ready ? p.fingerprint ?? null : null);
-  const close = () => store.verb(null);
+  const close = () => store.back();
   // A refusal nudges the button it came from, once per refusal.
   const [shake, setShake] = useState(false);
   // Whether every secret field holds something: ↵ waits for it.

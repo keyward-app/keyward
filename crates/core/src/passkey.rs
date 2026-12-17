@@ -26,6 +26,24 @@ pub struct PasskeyOffer {
     pub discoverable: bool,
 }
 
+/// PRF inputs: the salts a site wants fed into the PRF.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrfInputs {
+    #[serde(with = "b64url")]
+    pub first: Vec<u8>,
+    #[serde(default, with = "b64url_opt")]
+    pub second: Option<Vec<u8>>,
+}
+
+/// PRF outputs: the derived secrets the site gets back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrfOutputs {
+    #[serde(with = "b64url")]
+    pub first: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "b64url_opt")]
+    pub second: Option<Vec<u8>>,
+}
+
 /// What a site asks for at a sign-in, after the client has done its part:
 /// the client data is already hashed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +55,9 @@ pub struct AssertionRequest {
     /// site", and then only a discoverable one fits.
     #[serde(default, with = "b64url_list")]
     pub allow_credentials: Vec<Vec<u8>>,
+    /// PRF inputs, when the site requested a PRF extension evaluation.
+    #[serde(default)]
+    pub prf: Option<PrfInputs>,
 }
 
 /// A signed sign-in.
@@ -53,6 +74,9 @@ pub struct Assertion {
     /// without one.
     #[serde(default, with = "b64url_opt")]
     pub user_handle: Option<Vec<u8>>,
+    /// PRF outputs, when inputs were in the request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prf: Option<PrfOutputs>,
 }
 
 /// What a site asks for when it registers a new passkey.
@@ -78,6 +102,9 @@ pub struct CreationRequest {
     /// the flag is recorded as asked.
     #[serde(default = "yes")]
     pub discoverable: bool,
+    /// PRF inputs for the registration ceremony.
+    #[serde(default)]
+    pub prf: Option<PrfInputs>,
 }
 
 fn yes() -> bool {
@@ -109,6 +136,9 @@ pub struct SignIn {
     pub challenge: Vec<u8>,
     #[serde(default, with = "b64url_list")]
     pub allow_credentials: Vec<Vec<u8>>,
+    /// PRF inputs from the browser's extension request.
+    #[serde(default)]
+    pub prf: Option<PrfInputs>,
 }
 
 /// A sign-in with the passkey the person picked.
@@ -144,6 +174,9 @@ pub struct Register {
     #[serde(default = "yes")]
     pub discoverable: bool,
     pub target: PasskeyTarget,
+    /// PRF inputs from the browser's extension request.
+    #[serde(default)]
+    pub prf: Option<PrfInputs>,
 }
 
 /// A finished sign-in: the assertion plus the client data it was made over,
@@ -193,6 +226,12 @@ pub struct Attestation {
     pub algorithm: i64,
     /// The item the passkey went into.
     pub entry_id: Option<String>,
+    /// True when the creation request included PRF inputs.
+    #[serde(default)]
+    pub prf_enabled: bool,
+    /// PRF outputs from the registration ceremony, when inputs were given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prf: Option<PrfOutputs>,
 }
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -322,6 +361,7 @@ mod tests {
             rp_id: "example.com".into(),
             client_data_hash: vec![1, 2, 3],
             allow_credentials: vec![vec![0xff]],
+            prf: None,
         };
         let json = serde_json::to_value(&req).unwrap();
         assert_eq!(json["client_data_hash"], "AQID");

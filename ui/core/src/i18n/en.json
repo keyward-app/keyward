@@ -1194,5 +1194,7 @@
   "doc.copyPrivateKey": "Copy the private key",
   "doc.copyPrivateKeySub": "The key leaves the daemon for the clipboard — after Touch ID, and the clipboard clears itself. Whoever gets the key gets in wherever it does.",
   "doc.copyPrivateKeyGo": "Copy the key",
-  "edit.key.fromStored": "Work out from the private key"
+  "edit.key.fromStored": "Work out from the private key",
+  "edit.fieldValue": "Value",
+  "edit.editField": "Edit field"
 }

@@ -18,12 +18,28 @@ const MAX_TEXT = 2048;
 const text = (v) => (typeof v === "string" && v.length <= MAX_TEXT ? v : null);
 const ids = (v) => (Array.isArray(v) ? v.slice(0, MAX_IDS).map(text).filter(Boolean) : []);
 
+const MAX_PRF_SALT = 256;
+const prfSalt = (v) => (typeof v === "string" && v.length > 0 && v.length <= MAX_PRF_SALT ? v : null);
+
+function sanitizePrf(p) {
+  if (!p || typeof p !== "object") return undefined;
+  const first = prfSalt(p.first);
+  if (!first) return undefined;
+  const second = prfSalt(p.second) ?? undefined;
+  return second !== undefined ? { first, second } : { first };
+}
+
 // Only the fields the daemon takes, each of the type it takes.
 function sanitize(kind, r) {
   r = r && typeof r === "object" ? r : {};
   const base = { rp_id: text(r.rp_id), challenge: text(r.challenge) };
-  if (kind === "get") return { ...base, allow_credentials: ids(r.allow_credentials) };
-  return {
+  const prf = sanitizePrf(r.prf);
+  if (kind === "get") {
+    const out = { ...base, allow_credentials: ids(r.allow_credentials) };
+    if (prf) out.prf = prf;
+    return out;
+  }
+  const out = {
     ...base,
     rp_name: text(r.rp_name),
     user_id: text(r.user_id),
@@ -33,6 +49,8 @@ function sanitize(kind, r) {
     exclude_credentials: ids(r.exclude_credentials),
     discoverable: r.discoverable !== false,
   };
+  if (prf) out.prf = prf;
+  return out;
 }
 
 async function flowsWhere(pred) {
@@ -55,7 +73,7 @@ async function closeFlow(flow, result) {
 
 async function openChooser(id, parentWindowId) {
   const width = 420;
-  const height = 520;
+  const height = 600;
   let left, top;
   try {
     const parent = await chrome.windows.get(parentWindowId);
@@ -101,9 +119,8 @@ async function begin(kind, raw, sender) {
     console.warn("keyward: the daemon refused; the browser handles this request", lookup.code);
     return { fallback: true };
   }
-  // No passkey for the site in keyward: the chooser still opens and says so,
-  // with the browser's own way one press away. Stepping aside silently left
-  // a person unsure whether keyward was there at all.
+  // Nothing of keyward's fits: the browser's own dialog, with no window of ours first.
+  if (kind === "get" && lookup.ok && !lookup.offers?.length) return { fallback: true };
 
   // One flow per tab: a new request ends an older one.
   for (const [, old] of await flowsWhere((f) => f.tabId === sender.tab.id)) {

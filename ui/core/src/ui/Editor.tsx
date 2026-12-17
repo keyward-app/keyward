@@ -42,7 +42,7 @@ import { useAct } from "./act";
 import { type GeneratorOptions, GeneratorKind } from "../writes";
 import { Place } from "./Document";
 import { Icon } from "./Icons";
-import { BtnIcon, IconButton, Kbd, Mark, Tile, hueOf, nodeLead, useCore } from "./marks";
+import { BtnIcon, DropdownSelect, IconButton, Kbd, Mark, Tile, hueOf, nodeLead, useCore } from "./marks";
 import { REVEAL_MS, dotsFor, useReportUnlessLocked } from "./secret";
 import { useWrites, type GenPrefs, type WritesApi } from "./writes-context";
 import "./edit.css";
@@ -234,21 +234,33 @@ function FormSheet({
   const [gen, setGen] = useState<string | null>(null);
   // The sheet is read in tabs; every tab stays drawn (a secret typed in one is read at the save).
   const [tab, setTab] = useState<Tab>(Tab.Main);
-  // A field just added takes the focus on its name.
-  const [newField, setNewField] = useState(0);
+  // Which custom field is being edited/added: index in form.custom, or -1 for new.
+  const [editingField, setEditingField] = useState<number | null>(null);
+  const [fieldDraft, setFieldDraft] = useState<CustomField | null>(null);
   const customSec = useRef<HTMLElement>(null);
   const tabs: { id: Tab; label: Key }[] = [
     { id: Tab.Main, label: SECTION[form.kind] },
     { id: Tab.Fields, label: "edit.customFields" },
     ...(form.kind === ItemKind.SecureNote ? [] : [{ id: Tab.Notes, label: "edit.notes" as Key }]),
-    { id: Tab.Where, label: "edit.where" },
+
   ];
-  useEffect(() => {
-    if (newField) setTab(Tab.Fields);
-  }, [newField]);
-  useEffect(() => {
-    if (newField) [...(customSec.current?.querySelectorAll<HTMLInputElement>("input.name") ?? [])].at(-1)?.focus();
-  }, [newField]);
+  const openFieldEditor = (index: number | null, hidden: boolean) => {
+    const existing = index !== null ? form.custom[index] : null;
+    setFieldDraft(existing ?? { id: customId(), name: "", was: null, hidden, value: "", secret: { stored: false, input: hidden ? { set: "" } : null } });
+    setEditingField(index ?? -1);
+    setTab(Tab.Fields);
+  };
+  const saveFieldDraft = () => {
+    if (!fieldDraft) return;
+    if (editingField === -1) {
+      set({ custom: [...form.custom, fieldDraft] });
+    } else if (editingField !== null) {
+      set({ custom: form.custom.map((c, i) => i === editingField ? fieldDraft : c) });
+    }
+    setEditingField(null);
+    setFieldDraft(null);
+  };
+  const cancelFieldDraft = () => { setEditingField(null); setFieldDraft(null); };
   const busy = w.saving === formKey;
   const wrong = problems(form);
   const set = useCallback(
@@ -341,11 +353,12 @@ function FormSheet({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      // Field wizard: Esc closes the wizard.
+      if (fieldDraft !== null) { cancelFieldDraft(); return; }
       // In a field, Esc leaves the field; the form is left by Esc outside one.
       const at = e.target as HTMLElement;
       if (gen) setGen(null);
       else if (at.matches("input, textarea, select")) {
-        // The field goes back to what it was when it took the focus.
         const id = at.getAttribute("data-reset");
         if (id) reset(id);
         at.blur();
@@ -361,7 +374,7 @@ function FormSheet({
     <SlotsContext.Provider value={slots}>
       <div className="form" ref={root} onKeyDown={onKeyDown} onFocus={() => (initial.current = form)}>
         <fieldset disabled={busy}>
-          <header className="hero">
+          <header className="edit-header">
             <Tile lead={lead} xl />
             <div className="hero-t">
               <input
@@ -409,16 +422,16 @@ function FormSheet({
                 </button>
                 <button
                   type="button"
-                  className="btn quiet"
+                  className="btn-cancel"
                   onClick={cancel}
                 >
                   {t("ui.cancel")}
-                  <Kbd>Esc</Kbd>
                 </button>
                 {wrong[0] && <span className="why">{t(wrong[0])}</span>}
               </div>
             </div>
           </header>
+          <div className="edit-body">
           <div className="tabs" role="tablist">
             {tabs.map((x) => (
               <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={`tab${tab === x.id ? " on" : ""}`} onClick={() => setTab(x.id)}>
@@ -542,71 +555,87 @@ function FormSheet({
           </section>
           {(
             <section hidden={tab !== Tab.Fields} className="sec" ref={customSec}>
-              <div className="sec-h">
-                <h2 className="h2">{t("edit.customFields")}</h2>
-                <span className="aside">
-                  {[false, true].map((hidden) => (
-                    <button
-                      key={String(hidden)}
-                      type="button"
-                      className="btn add"
-                      onClick={() => {
-                        set({ custom: [...form.custom, { id: customId(), name: "", was: null, hidden, value: "", secret: hidden ? { stored: false, input: { set: "" } } : { stored: false, input: null } }] });
-                        setNewField((n) => n + 1);
-                      }}
-                    >
-                      <Icon name={hidden ? "lock" : "plus"} />
-                      {t(hidden ? "edit.addHiddenField" : "edit.addField")}
-                    </button>
-                  ))}
-                </span>
-              </div>
-              {form.custom.map((c, i) => {
-                const patch = (x: Partial<CustomField>) =>
-                  set({ custom: form.custom.map((y, j) => (j === i ? { ...y, ...x } : y)) });
-                const move = (by: -1 | 1) => {
-                  const next = [...form.custom];
-                  [next[i], next[i + by]] = [next[i + by]!, next[i]!];
-                  set({ custom: next });
-                };
-                const actions = (
-                  <>
-                    <IconButton className="reorder" icon="up" tip={t("edit.moveUp")} onClick={() => move(-1)} disabled={i === 0} />
-                    <IconButton className="reorder" icon="down" tip={t("edit.moveDown")} onClick={() => move(1)} disabled={i === form.custom.length - 1} />
-                    <IconButton icon="close" tip={t("edit.removeField")} onClick={() => set({ custom: form.custom.filter((_, j) => j !== i) })} />
-                  </>
-                );
-                return c.hidden ? (
-                  <SecretRow
-                    key={c.id}
-                    slotId={`custom:${c.id}`}
-                    label={c.name}
-                    slot={c.secret}
-                    actions={actions}
-                    {...(itemId && c.was !== null ? { copy: { itemId, field: SecretField.Custom, name: c.was } } : {})}
-                    onLabel={(name) => patch({ name })}
-                    reset={`c:${c.id}:name`}
-                    onSlot={(secret) => patch({ secret })}
+              {fieldDraft !== null ? (
+                // ── mini wizard: add / edit a field ──────────────────────
+                <div className="field-wiz">
+                  <input
+                    className="in"
+                    value={fieldDraft.name}
+                    placeholder={t("edit.fieldName")}
+                    spellCheck={false}
+                    autoComplete="off"
+                    autoFocus
+                    aria-label={t("edit.fieldName")}
+                    onChange={(e) => setFieldDraft({ ...fieldDraft, name: e.target.value })}
                   />
-                ) : (
-                  <Row key={c.id} label={c.name} onLabel={(name) => patch({ name })} actions={actions} reset={`c:${c.id}:name`}>
+                  {fieldDraft.hidden ? (
+                    <SecretRow
+                      slotId={`draft:${fieldDraft.id}`}
+                      label={t("edit.fieldValue")}
+                      slot={fieldDraft.secret}
+                      onSlot={(secret) => setFieldDraft({ ...fieldDraft, secret })}
+                      dots={dotsFor("password")}
+                    />
+                  ) : (
                     <input
-                      className={`in${c.mono ? " mono" : ""}`}
-                      value={c.value}
+                      className="in"
+                      value={fieldDraft.value}
+                      placeholder={t("edit.fieldValue")}
                       spellCheck={false}
                       autoComplete="off"
-                      aria-label={c.name}
-                      data-reset={`c:${c.id}:value`}
-                      onChange={(e) => patch({ value: e.target.value })}
+                      aria-label={t("edit.fieldValue")}
+                      onChange={(e) => setFieldDraft({ ...fieldDraft, value: e.target.value })}
                     />
-                  </Row>
-                );
-              })}
+                  )}
+                  <div className="field-wiz-foot">
+                    <button type="button" className="btn solid" onClick={saveFieldDraft}>
+                      <Icon name="check" />
+                      {t(editingField === -1 ? "edit.addField" : "edit.save")}
+                    </button>
+                    <button type="button" className="btn-cancel" onClick={cancelFieldDraft}>
+                      {t("ui.cancel")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                // ── field list (read-only rows + add buttons) ─────────────
+                <>
+                  {form.custom.map((c, i) => {
+                    const move = (by: -1 | 1) => {
+                      const next = [...form.custom];
+                      [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+                      set({ custom: next });
+                    };
+                    return (
+                      <div key={c.id} className="custom-row">
+                        <span className="custom-row-name">{c.name || <span className="faint">{t("edit.fieldName")}</span>}</span>
+                        <span className="custom-row-val">
+                          {c.hidden ? <span className="dots">{dotsFor("password")}</span> : <span>{c.value}</span>}
+                        </span>
+                        <span className="custom-row-acts">
+                          <IconButton icon="edit" tip={t("edit.editField")} onClick={() => openFieldEditor(i, c.hidden)} />
+                          <IconButton className="reorder" icon="up" tip={t("edit.moveUp")} onClick={() => move(-1)} disabled={i === 0} />
+                          <IconButton className="reorder" icon="down" tip={t("edit.moveDown")} onClick={() => move(1)} disabled={i === form.custom.length - 1} />
+                          <IconButton icon="close" tip={t("edit.removeField")} onClick={() => set({ custom: form.custom.filter((_, j) => j !== i) })} />
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <div className="field-add-row">
+                    {[false, true].map((hidden) => (
+                      <button key={String(hidden)} type="button" className="btn add" onClick={() => openFieldEditor(null, hidden)}>
+                        <Icon name={hidden ? "lock" : "plus"} />
+                        {t(hidden ? "edit.addHiddenField" : "edit.addField")}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </section>
           )}
 
           {form.kind !== ItemKind.SecureNote && (
-            <section hidden={tab !== Tab.Notes} className="sec">
+            <section hidden={tab !== Tab.Notes} className="sec notes-sec">
               <div className="sec-h">
                 <h2 className="h2">{t("edit.notes")}</h2>
               </div>
@@ -621,72 +650,46 @@ function FormSheet({
                   {...(itemId ? { copy: { itemId, field: SecretField.Notes } } : {})}
                 />
               ) : (
-                <Row label="">
-                  <span>
-                    <button
-                      type="button"
-                      className="btn add"
-                      onClick={() =>
-                        set({ notes: { stored: false, input: { set: "" } } })
-                      }
-                    >
-                      <Icon name="plus" />
-                      {t("edit.addNote")}
-                    </button>
-                  </span>
-                </Row>
+                <SecretRow
+                  slotId="notes"
+                  label={t("field.notes")}
+                  slot={{ stored: false, input: { set: "" } }}
+                  onSlot={(notes) => set({ notes })}
+                  multiline
+                  dots={dotsFor("notes")}
+                  {...(itemId ? { copy: { itemId, field: SecretField.Notes } } : {})}
+                />
               )}
             </section>
           )}
 
-          <section hidden={tab !== Tab.Where} className="sec">
-            <div className="sec-h">
-              <h2 className="h2">{t("edit.where")}</h2>
-            </div>
-            <Row label={t("edit.place")}>
-              <span className="sel">
-                <select
-                  className="in"
-                  value={placeValue(form.place)}
-                  aria-label={t("edit.place")}
-                  onChange={(e) => {
-                    const o = places.find((x) => x.value === e.target.value);
-                    if (!o) throw new Error(`no place "${e.target.value}"`);
-                    set({ place: o.place });
-                  }}
-                >
-                  {!places.some((o) => o.value === placeValue(form.place)) && (
-                    <option value={placeValue(form.place)}>
-                      {t("edit.placeHere")}
-                    </option>
-                  )}
-                  {places.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {say(o.label)}
-                    </option>
-                  ))}
-                </select>
-                <Icon name="chev" className="sel-ic" />
-              </span>
-            </Row>
-            <Row label={t("edit.favorite")}>
-              <Switch
-                on={form.favorite}
-                label={t("edit.favorite")}
-                onChange={(favorite) => set({ favorite })}
+          </div>{/* edit-body */}
+          {/* ── persistent footer: place + favorite + reprompt, always visible ── */}
+          <footer className="edit-footer">
+            <div className="edit-footer-place">
+              <span className="edit-footer-label">{t("edit.place")}</span>
+              <DropdownSelect
+                value={placeValue(form.place)}
+                options={[
+                  ...(!places.some((o) => o.value === placeValue(form.place)) ? [{ value: placeValue(form.place), label: t("edit.placeHere") }] : []),
+                  ...places.map((o) => ({ value: o.value, label: text(o.label) })),
+                ]}
+                onChange={(v) => {
+                  const o = places.find((x) => x.value === v);
+                  if (!o) return;
+                  set({ place: o.place });
+                }}
               />
-            </Row>
-            <Row label={t("edit.reprompt")}>
-              <span className="inline">
-                <Switch
-                  on={form.reprompt}
-                  label={t("edit.reprompt")}
-                  onChange={(reprompt) => set({ reprompt })}
-                />
-                <span className="faint">{t("edit.repromptHint")}</span>
-              </span>
-            </Row>
-          </section>
+            </div>
+            <label className="edit-footer-toggle">
+              <Switch on={form.favorite} label={t("edit.favorite")} onChange={(favorite) => set({ favorite })} />
+              <span>{t("edit.favorite")}</span>
+            </label>
+            <label className="edit-footer-toggle">
+              <Switch on={form.reprompt} label={t("edit.reprompt")} onChange={(reprompt) => set({ reprompt })} />
+              <span>{t("edit.reprompt")}</span>
+            </label>
+          </footer>
         </fieldset>
       </div>
     </SlotsContext.Provider>
@@ -694,6 +697,7 @@ function FormSheet({
 }
 
 // ---------- rows ----------
+
 
 /// A row's name: the words, or, for a field the person named, an input.
 function RowName({ label, onLabel, reset }: { label: string; onLabel?: (v: string) => void; reset?: string }) {
@@ -730,7 +734,7 @@ function Row({
   reset?: string;
 }) {
   return (
-    <div className={`f fe${top ? " top" : ""}`}>
+    <div className={`f fe${top ? " top" : ""}${onLabel ? " has-name" : ""}`}>
       <RowName label={label} {...(onLabel ? { onLabel } : {})} {...(reset ? { reset } : {})} />
       {children}
       {actions && <span className="fa">{actions}</span>}
@@ -987,7 +991,7 @@ function SecretRow({
     );
   return (
     <div
-      className={`f fe${multiline && !cleared ? " top" : ""}`}
+      className={`f fe${multiline && !cleared ? " top" : ""}${onLabel ? " has-name" : ""}`}
       {...(madeTurn ? { "data-made": madeTurn % 2 ? "odd" : "even" } : {})}
     >
       <RowName label={label} {...(onLabel ? { onLabel } : {})} {...(reset ? { reset } : {})} />

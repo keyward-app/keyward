@@ -25,17 +25,50 @@
 
 use keyward_bw::model::{Cipher, Login};
 use keyward_bw::Sync;
+use hmac::{Hmac, Mac as _};
 use keyward_core::passkey::{
-    Assertion, AssertionRequest, Attestation, CreationRequest, PasskeyOffer, PasskeyTarget, ES256,
+    Assertion, AssertionRequest, Attestation, CreationRequest, PasskeyOffer, PasskeyTarget,
+    PrfInputs, PrfOutputs, ES256,
 };
 use p256::ecdsa::signature::Signer as _;
 use p256::ecdsa::{Signature, SigningKey};
 use p256::pkcs8::{DecodePrivateKey as _, EncodePrivateKey as _, EncodePublicKey as _};
 use sha2::{Digest as _, Sha256};
+type HmacSha256 = Hmac<Sha256>;
 
 use crate::read::Ring;
 
 pub mod client;
+
+/// Derives a 32-byte PRF master key from the passkey's private scalar with
+/// HKDF-SHA256 (salt=none, info="keyward webauthn prf v1").
+fn prf_key(signing_key: &SigningKey) -> [u8; 32] {
+    let hk = hkdf::Hkdf::<Sha256>::new(None, signing_key.to_bytes().as_slice());
+    let mut out = [0u8; 32];
+    hk.expand(b"keyward webauthn prf v1", &mut out).expect("32 bytes always fits");
+    out
+}
+
+/// Computes one PRF output: HMAC-SHA256(prf_key, SHA-256("WebAuthn PRF" || 0x00 || salt)).
+fn prf_output(prf_k: &[u8; 32], salt: &[u8]) -> Vec<u8> {
+    let hashed = Sha256::new()
+        .chain_update(b"WebAuthn PRF")
+        .chain_update([0x00])
+        .chain_update(salt)
+        .finalize();
+    let mut mac = HmacSha256::new_from_slice(prf_k).expect("HMAC accepts any key");
+    mac.update(&hashed);
+    mac.finalize().into_bytes().to_vec()
+}
+
+/// Evaluates the PRF extension for the given inputs using the passkey's key.
+pub(crate) fn prf_outputs(signing_key: &SigningKey, inputs: &PrfInputs) -> PrfOutputs {
+    let k = prf_key(signing_key);
+    PrfOutputs {
+        first: prf_output(&k, &inputs.first),
+        second: inputs.second.as_ref().map(|s| prf_output(&k, s)),
+    }
+}
 
 /// A sign-in checked and turned into what the authenticator signs: the
 /// origin may speak for the site, the challenge is sane, and the client data
@@ -52,6 +85,7 @@ pub fn prepare_sign_in(
         rp_id,
         client_data_hash: client::hash(&data),
         allow_credentials: s.allow_credentials.clone(),
+        prf: s.prf.clone(),
     };
     Ok((req, data))
 }
@@ -75,6 +109,7 @@ pub fn prepare_register(
         algorithms: r.algorithms.clone(),
         exclude_credentials: r.exclude_credentials.clone(),
         discoverable: r.discoverable,
+        prf: r.prf.clone(),
     };
     Ok((req, data))
 }
@@ -376,11 +411,13 @@ pub fn assert(
     let mut signed = auth_data.clone();
     signed.extend_from_slice(&req.client_data_hash);
     let signature: Signature = key.sign(&signed);
+    let prf = req.prf.as_ref().map(|inputs| prf_outputs(&key, inputs));
     let assertion = Assertion {
         credential_id: raw_id(&stored).ok_or_else(|| keyward_core::fault!("err.passkeyDamaged"))?,
         authenticator_data: auth_data,
         signature: signature.to_der().as_bytes().to_vec(),
         user_handle: field(record, "userHandle", &dec).and_then(|h| keyward_core::passkey::decode(&h)),
+        prf,
     };
     Ok((assertion, next))
 }
@@ -497,6 +534,7 @@ pub fn make(
         .verifying_key()
         .to_public_key_der()
         .map_err(|e| keyward_core::fault!("err.encryptValue", "reason" => e))?;
+    let prf = req.prf.as_ref().map(|inputs| prf_outputs(&key, inputs));
     let attestation = Attestation {
         credential_id: raw.to_vec(),
         attestation_object: attestation_object(&auth_data),
@@ -504,6 +542,8 @@ pub fn make(
         public_key: public_key.as_bytes().to_vec(),
         algorithm: ES256,
         entry_id: None,
+        prf_enabled: req.prf.is_some(),
+        prf,
     };
     Ok((serde_json::Value::Object(record), attestation))
 }
@@ -518,6 +558,7 @@ pub fn check_excluded(snapshot: &Sync, ring: &Ring<'_>, req: &CreationRequest) -
         rp_id: req.rp_id.clone(),
         client_data_hash: Vec::new(),
         allow_credentials: req.exclude_credentials.clone(),
+        prf: None,
     };
     if offers(snapshot, ring, &probe).is_empty() {
         Ok(())
@@ -775,6 +816,7 @@ impl crate::Vault {
                     rp_id: req.rp_id.clone(),
                     client_data_hash: Vec::new(),
                     allow_credentials: vec![attestation.credential_id.clone()],
+                    prf: None,
                 };
                 attestation.entry_id = self
                     .passkey_offers(&probe)
@@ -811,11 +853,153 @@ mod tests {
             algorithms: vec![ES256, -257],
             exclude_credentials: Vec::new(),
             discoverable: true,
+            prf: None,
         }
     }
 
     fn sign_in(rp_id: &str) -> AssertionRequest {
-        AssertionRequest { rp_id: rp_id.into(), client_data_hash: vec![5; 32], allow_credentials: Vec::new() }
+        AssertionRequest {
+            rp_id: rp_id.into(),
+            client_data_hash: vec![5; 32],
+            allow_credentials: Vec::new(),
+            prf: None,
+        }
+    }
+
+    fn fixed_key() -> SigningKey {
+        // Deterministic scalar: all bytes 0x42, clamped to a valid P-256 scalar.
+        // We derive from a known PKCS#8 blob instead to avoid arithmetic.
+        // Use a randomly-generated but fixed key serialized as bytes.
+        SigningKey::random(&mut <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(0xdead_beef_cafe_1234))
+    }
+
+    #[test]
+    fn prf_is_deterministic_for_same_key_and_salt() {
+        let key = fixed_key();
+        let salt = b"test salt";
+        let out1 = prf_output(&prf_key(&key), salt);
+        let out2 = prf_output(&prf_key(&key), salt);
+        assert_eq!(out1, out2);
+        assert_eq!(out1.len(), 32);
+    }
+
+    #[test]
+    fn prf_differs_for_different_salts() {
+        let key = fixed_key();
+        let out1 = prf_output(&prf_key(&key), b"salt one");
+        let out2 = prf_output(&prf_key(&key), b"salt two");
+        assert_ne!(out1, out2);
+    }
+
+    #[test]
+    fn prf_differs_for_different_keys() {
+        let key1 = fixed_key();
+        let key2 = SigningKey::random(&mut <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(0x1111_2222_3333_4444));
+        let salt = b"same salt";
+        let out1 = prf_output(&prf_key(&key1), salt);
+        let out2 = prf_output(&prf_key(&key2), salt);
+        assert_ne!(out1, out2);
+    }
+
+    #[test]
+    fn prf_second_is_independent_of_first() {
+        let key = fixed_key();
+        let k = prf_key(&key);
+        let first = prf_output(&k, b"alpha");
+        let second = prf_output(&k, b"beta");
+        assert_ne!(first, second);
+        // second computed independently (same function, different input)
+        let second2 = prf_output(&k, b"beta");
+        assert_eq!(second, second2);
+    }
+
+    #[test]
+    fn prf_test_vector_matches_manual_hmac_sha256() {
+        // Compute the expected value manually using the same primitives.
+        // prf_key: HKDF-SHA256(ikm=scalar, salt=none, info="keyward webauthn prf v1") -> k
+        // prf_output: HMAC-SHA256(k, SHA-256("WebAuthn PRF" ++ 0x00 ++ salt))
+        let key = fixed_key();
+        let scalar = key.to_bytes();
+        let hk = hkdf::Hkdf::<Sha256>::new(None, scalar.as_slice());
+        let mut k = [0u8; 32];
+        hk.expand(b"keyward webauthn prf v1", &mut k).unwrap();
+
+        let salt = b"vector salt";
+        let preimage = {
+            let mut v = b"WebAuthn PRF\x00".to_vec();
+            v.extend_from_slice(salt);
+            v
+        };
+        let hashed = Sha256::digest(&preimage);
+        let mut mac = HmacSha256::new_from_slice(&k).unwrap();
+        mac.update(&hashed);
+        let expected: Vec<u8> = mac.finalize().into_bytes().to_vec();
+
+        let got = prf_output(&k, salt);
+        assert_eq!(got, expected, "prf_output must match manual HMAC-SHA256 computation");
+    }
+
+    #[test]
+    fn assert_computes_prf_when_requested() {
+        let user = user_keys();
+        let orgs = std::collections::HashMap::new();
+        let ring = Ring { user: &user, orgs: &orgs };
+        let blank = Cipher::default();
+        let seal = |v: &[u8]| crate::read::encrypt_bytes_for(&ring, &blank, v);
+        let (record, attestation) = make(&creation("example.com", b"user-1"), true, &seal, "now").unwrap();
+        let snapshot = with_login(&user, vec![record]);
+
+        let mut req = sign_in("example.com");
+        let inputs = keyward_core::passkey::PrfInputs { first: b"the first salt".to_vec(), second: Some(b"the second salt".to_vec()) };
+        req.prf = Some(inputs.clone());
+
+        let (assertion, _) = assert(&snapshot.ciphers[0], &ring, &attestation.credential_id.iter().map(|b| format!("{b:02x}")).collect::<String>(), &req, true)
+            .unwrap_or_else(|_| {
+                // credential_id as stored (guid format)
+                let stored = crate::passkey::stored_id(&attestation.credential_id);
+                assert(&snapshot.ciphers[0], &ring, &stored, &req, true).unwrap()
+            });
+        let prf_out = assertion.prf.as_ref().expect("prf outputs present");
+        assert_eq!(prf_out.first.len(), 32);
+        assert!(prf_out.second.is_some());
+        assert_eq!(prf_out.second.as_ref().unwrap().len(), 32);
+        // Same key+salt → same output (determinism)
+        let (assertion2, _) = assert(&snapshot.ciphers[0], &ring, &stored_id(&attestation.credential_id), &req, true).unwrap();
+        assert_eq!(assertion.prf, assertion2.prf);
+    }
+
+    #[test]
+    fn assert_no_prf_when_not_requested() {
+        let user = user_keys();
+        let orgs = std::collections::HashMap::new();
+        let ring = Ring { user: &user, orgs: &orgs };
+        let blank = Cipher::default();
+        let seal = |v: &[u8]| crate::read::encrypt_bytes_for(&ring, &blank, v);
+        let (record, attestation) = make(&creation("example.com", b"user-2"), true, &seal, "now").unwrap();
+        let snapshot = with_login(&user, vec![record]);
+        let req = sign_in("example.com");
+        let (assertion, _) = assert(&snapshot.ciphers[0], &ring, &stored_id(&attestation.credential_id), &req, true).unwrap();
+        assert!(assertion.prf.is_none(), "no prf when not requested");
+    }
+
+    #[test]
+    fn make_computes_prf_and_sets_prf_enabled_when_requested() {
+        let inputs = keyward_core::passkey::PrfInputs { first: b"reg salt".to_vec(), second: None };
+        let mut req = creation("example.com", b"user-3");
+        req.prf = Some(inputs);
+        let (_, attestation) = make(&req, true, &|v| Ok(String::from_utf8_lossy(v).into_owned()), "now").unwrap();
+        assert!(attestation.prf_enabled);
+        let prf_out = attestation.prf.as_ref().expect("prf outputs present");
+        assert_eq!(prf_out.first.len(), 32);
+        assert!(prf_out.second.is_none());
+    }
+
+    #[test]
+    fn make_prf_enabled_false_and_no_outputs_when_not_requested() {
+        let req = creation("example.com", b"user-4");
+        let (_, attestation) = make(&req, true, &|v| Ok(String::from_utf8_lossy(v).into_owned()), "now").unwrap();
+        assert!(!attestation.prf_enabled);
+        assert!(attestation.prf.is_none());
     }
 
     /// A snapshot with one login holding the given passkey records.
@@ -1119,6 +1303,7 @@ mod tests {
             exclude_credentials: Vec::new(),
             discoverable: true,
             target: PasskeyTarget::New { name: "Example".into(), uri: None },
+            prf: None,
         };
         let (creation, create_data) = prepare_register(&register).unwrap();
         let (record, attestation) = make(&creation, true, &seal, "now").unwrap();
@@ -1129,6 +1314,7 @@ mod tests {
             rp_id: Some("example.com".into()),
             challenge: vec![0x22; 32],
             allow_credentials: Vec::new(),
+            prf: None,
         };
         let (req, get_data) = prepare_sign_in(&sign_in).unwrap();
         let offer = &offers(&snapshot, &ring, &req)[0];

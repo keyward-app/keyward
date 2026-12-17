@@ -5,7 +5,7 @@
 // with the extension's APIs stubbed and made-up data — no real account, site
 // or item names — and set into extension/store/compose.html at the sizes the
 // store takes: two 1280×800 screenshots and a 440×280 promo tile, dark
-// graphite and sea turquoise, as the app is.
+// graphite and the design system's blue, as the chooser is.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";

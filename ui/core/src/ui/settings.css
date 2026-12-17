@@ -18,7 +18,7 @@
 /* a way to open the vault: its state as a word, then the buttons that change it */
 .set-acts { display: flex; align-items: center; gap: var(--u); justify-self: end; }
 .set-state { color: var(--faint); font-size: var(--fs-s); line-height: var(--lh-s); padding-right: var(--half); }
-.set-state.on { color: var(--mint); }
+.set-state.on { color: var(--sky); }
 /* a row of the danger zone: its button in the danger's colour, quiet until pointed at */
 .btn.danger-q { color: var(--rose); }
 .btn.danger-q:hover { background: color-mix(in srgb, var(--rose) 12%, transparent); }

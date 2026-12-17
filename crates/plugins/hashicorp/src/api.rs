@@ -510,6 +510,87 @@ impl Client {
         Ok(())
     }
 
+    // --- roles ---
+    // The path only depends on whether the mount is an auth method or a
+    // secrets engine: auth methods keep roles under `/role`, secrets engines
+    // under `/roles`, and a database mount keeps static roles under
+    // `/static-roles`. The mount path for an auth method already carries its
+    // `auth/` prefix, so it is used verbatim.
+    fn roles_list_path(mount: &str, auth: bool, static_role: bool) -> String {
+        let m = mount.trim_end_matches('/');
+        let seg = if auth { "role" } else if static_role { "static-roles" } else { "roles" };
+        format!("{m}/{seg}")
+    }
+
+    fn role_item_path(mount: &str, auth: bool, static_role: bool, name: &str) -> String {
+        format!("{}/{}", Self::roles_list_path(mount, auth, static_role), Self::segment(name))
+    }
+
+    pub async fn role_names(&self, mount: &str, auth: bool, static_role: bool) -> anyhow::Result<Vec<String>> {
+        #[derive(Deserialize, Default)]
+        struct Res {
+            #[serde(default)]
+            data: Data,
+        }
+        #[derive(Deserialize, Default)]
+        struct Data {
+            #[serde(default)]
+            keys: Vec<String>,
+        }
+        let list = reqwest::Method::from_bytes(b"LIST").expect("LIST is a valid method name");
+        let res = self
+            .request(list, &Self::roles_list_path(mount, auth, static_role))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("Vault is unreachable: {e}"))?;
+        // A mount with no roles yet answers 404, not an empty list.
+        if res.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(Vec::new());
+        }
+        let parsed: Res = Self::read(res).await?;
+        let mut names = parsed.data.keys;
+        names.sort();
+        Ok(names)
+    }
+
+    /// A role's body, kept as raw JSON: every engine type has its own schema.
+    pub async fn role(&self, mount: &str, auth: bool, static_role: bool, name: &str) -> anyhow::Result<serde_json::Value> {
+        #[derive(Deserialize)]
+        struct Res {
+            #[serde(default)]
+            data: serde_json::Value,
+        }
+        let res = self
+            .request(reqwest::Method::GET, &Self::role_item_path(mount, auth, static_role, name))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("Vault is unreachable: {e}"))?;
+        let parsed: Res = Self::read(res).await?;
+        Ok(parsed.data)
+    }
+
+    /// Creates or replaces a role whole.
+    pub async fn put_role(&self, mount: &str, auth: bool, static_role: bool, name: &str, body: &serde_json::Value) -> anyhow::Result<()> {
+        let res = self
+            .request(reqwest::Method::POST, &Self::role_item_path(mount, auth, static_role, name))
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("Vault is unreachable: {e}"))?;
+        let _: serde_json::Value = Self::read_or_empty(res).await?;
+        Ok(())
+    }
+
+    pub async fn delete_role(&self, mount: &str, auth: bool, static_role: bool, name: &str) -> anyhow::Result<()> {
+        let res = self
+            .request(reqwest::Method::DELETE, &Self::role_item_path(mount, auth, static_role, name))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("Vault is unreachable: {e}"))?;
+        let _: serde_json::Value = Self::read_or_empty(res).await?;
+        Ok(())
+    }
+
     /// The mounted secrets engines: the paths for a new policy are taken from
     /// them, so that nobody has to invent them out of their head.
     /// Everything mounted: the secrets engines and the auth methods

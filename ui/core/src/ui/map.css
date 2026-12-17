@@ -40,7 +40,7 @@
 .ln.p-route { stroke: color-mix(in srgb, var(--cyan) 72%, transparent); stroke-width: 1.5; }
 .ln.p-refused { stroke-dasharray: 4 4; stroke-width: 1.5; }
 .ln.lv-crit { stroke: var(--rose); }
-.ln.lv-warn { stroke: color-mix(in srgb, var(--amber) 85%, transparent); }
+.ln.lv-warn { stroke: color-mix(in srgb, var(--blue-hi) 85%, transparent); }
 .ln.faded { opacity: 0.12; }
 .ln.lit { opacity: 1; }
 .port { fill: var(--tier-hi); stroke: color-mix(in srgb, var(--text) 40%, transparent); stroke-width: 1; transition: opacity var(--dur) var(--ease-out); }
@@ -72,8 +72,8 @@
 .gl svg * { fill: var(--tier-hi); stroke: var(--c); stroke-width: 1.5; }
 .nd.pill .gl svg * { fill: var(--pill); }
 .gl i { position: relative; font: var(--w-head) var(--fs-s)/var(--lh-s) var(--sans); font-style: normal; transform: scale(0.84); }
-.gl.s-crit { --c: var(--rose); } .gl.s-act { --c: var(--orange); } .gl.s-warn { --c: var(--amber); }
-.gl.s-ok { --c: color-mix(in srgb, var(--mint) 80%, var(--dim)); } .gl.s-unk { --c: var(--faint); }
+.gl.s-crit { --c: var(--rose); } .gl.s-act { --c: var(--blue); } .gl.s-warn { --c: var(--blue-hi); }
+.gl.s-ok { --c: color-mix(in srgb, var(--sky) 80%, var(--dim)); } .gl.s-unk { --c: var(--faint); }
 .gl.s-crit svg * { fill: color-mix(in srgb, var(--rose) 16%, var(--tier-hi)); }
 .nd.sel .gl svg * { stroke: var(--bar-c); }
 .av { width: var(--chip); height: var(--chip); border-radius: 50%; display: grid; place-items: center; flex: none;

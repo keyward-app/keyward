@@ -65,11 +65,13 @@ describe("a plugin's screen", () => {
     const rows = [...host.querySelectorAll(".stable tbody tr")].map((r) => r.querySelector("td")?.textContent);
     expect(rows).toContain("worker-5c8d7f9b8-qq4lp");
     // The facets filter in the window: one namespace leaves its pods.
-    const ns = host.querySelector<HTMLSelectElement>('.ssel select[aria-label="Пространство"]')!;
-    await act(async () => {
-      ns.value = "data";
-      ns.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    // Open the custom dropdown for "Пространство" and pick "data".
+    const dsel = [...host.querySelectorAll<HTMLButtonElement>(".dsel-btn")]
+      .find((b) => b.getAttribute("aria-label") === "Пространство")!;
+    await act(async () => { dsel.click(); });
+    const opt = [...host.querySelectorAll<HTMLButtonElement>(".dsel-pop button")]
+      .find((b) => b.textContent?.trim().startsWith("data"))!;
+    await act(async () => { opt.click(); });
     expect(host.querySelectorAll(".stable tbody tr")).toHaveLength(2);
     expect(host.querySelector(".sshown")?.textContent).toBe("2 из 5");
   });

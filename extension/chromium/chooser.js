@@ -16,15 +16,6 @@ let flow = null;
 let choice = null;
 let busy = false;
 
-// A hue for a monogram, away from the violet band the app keeps out of its
-// monograms.
-function hue(name) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  const band = [...Array(360).keys()].filter((d) => d < 195 || d > 310);
-  return band[h % band.length];
-}
-
 function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -32,20 +23,32 @@ function el(tag, cls, text) {
   return n;
 }
 
-function row(key, title, sub, { fresh = false, chip = null } = {}) {
-  const li = el("li", "choice");
+function row(key, title, sub, { fresh = false, warn = null } = {}) {
+  const li = el("li", fresh ? "choice fresh" : "choice");
   li.tabIndex = 0;
   li.setAttribute("role", "radio");
   li.dataset.key = key;
-  const mono = el("span", fresh ? "mono new" : "mono", fresh ? "+" : (title.trim()[0] || "?").toUpperCase());
-  if (!fresh) mono.style.setProperty("--h", String(hue(title)));
+  li.style.setProperty("--i", String($("choices").children.length));
+  const head = title.trim()[0] || "";
+  const avatar = el("span", fresh ? "avatar plus" : "avatar", fresh ? "+" : /\p{L}/u.test(head) ? head.toUpperCase() : "@");
   const lines = el("span", "lines");
   lines.append(el("b", "", title));
-  if (sub) lines.append(el("small", "", sub));
-  li.append(mono, lines);
-  if (chip) li.append(el("span", "chip", chip));
+  const small = el("small", "", sub || "");
+  if (warn) small.append(el("em", "warn", sub ? ` · ${warn}` : warn));
+  if (sub || warn) lines.append(small);
+  const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  check.setAttribute("viewBox", "0 0 24 24");
+  check.setAttribute("class", "check");
+  check.setAttribute("aria-hidden", "true");
+  check.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+  li.append(avatar, lines, check);
   li.addEventListener("click", () => pick(key));
+  li.addEventListener("focus", () => pick(key));
   li.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      (e.key === "ArrowDown" ? li.nextElementSibling : li.previousElementSibling)?.focus();
+    }
     if (e.key === " ") {
       e.preventDefault();
       pick(key);
@@ -71,17 +74,28 @@ function host() {
 function showError(text) {
   $("error").textContent = text;
   $("error").hidden = !text;
+  if (text) $("error").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function setBusy(on) {
   busy = on;
   $("go").disabled = on;
   $("other").disabled = on;
-  $("go").textContent = on ? t("waitTouchId") : flow.kind === "get" ? t("signIn") : t("save");
+  $("elsewhere").disabled = on;
+  $("go").classList.toggle("waiting", on);
+  $("go-label").textContent = on ? t("waitTouchId") : flow.kind === "get" ? t("signIn") : t("save");
 }
 
 async function finish(result) {
   await chrome.storage.session.remove(FLOW + flow.id);
+  // The browser refuses WebAuthn to a page without focus: give it back before
+  // the page hands the request to the browser's own dialog.
+  if (result.fallback) {
+    await chrome.tabs
+      .get(flow.tabId)
+      .then((tab) => chrome.windows.update(tab.windowId, { focused: true }))
+      .catch((e) => console.warn("keyward: the page's window did not take focus", e));
+  }
   await chrome.tabs
     .sendMessage(flow.tabId, { tag: "keyward-result", flow: flow.id, result }, { frameId: 0 })
     .catch((e) => console.error("keyward: the page did not take the answer", e));
@@ -114,11 +128,9 @@ function countdown() {
 function render() {
   const site = host();
   $("site").textContent = site;
-  // Nothing of keyward's fits this sign-in.
-  const none = flow.kind === "get" && !flow.locked && flow.offers.length === 0;
-  $("notice").hidden = !flow.locked && !none;
-  $("notice-title").textContent = flow.unpaired ? t("unpairedTitle") : none ? t("noneTitle", [site]) : t("lockedTitle");
-  $("notice-text").textContent = flow.unpaired ? t("unpairedText") : none ? t("noneText") : t("lockedText");
+  $("notice").hidden = !flow.locked;
+  $("notice-title").textContent = flow.unpaired ? t("unpairedTitle") : t("lockedTitle");
+  $("notice-text").textContent = flow.unpaired ? t("unpairedText") : t("lockedText");
   // The key's five words, big and apart: what the person compares with
   // keyward's window.
   const words = $("notice-words");
@@ -131,7 +143,10 @@ function render() {
   );
   words.hidden = !flow.unpaired?.words?.length;
   countdown();
-  $("other").textContent = t("otherWay");
+  $("other").setAttribute("aria-label", t("cancel"));
+  $("other").title = t("cancel");
+  $("elsewhere-title").textContent = t("systemTitle");
+  $("elsewhere-text").textContent = t(flow.kind === "get" ? "systemSignIn" : "systemSave");
   showError("");
   const list = $("choices");
   list.replaceChildren();
@@ -139,7 +154,9 @@ function render() {
   if (flow.kind === "get") {
     document.title = t("signInTitle");
     $("title").textContent = t("signInTitle");
-    $("lead").textContent = t("signInLead", [site]);
+    $("lead").textContent = t("signInLeadShort");
+    $("account").hidden = true;
+    $("group").textContent = t("groupKeyward");
     for (const o of flow.offers) {
       const user = o.user_name || o.user_display_name || t("noUser");
       list.append(row(`${o.entry_id}\n${o.credential_id}`, user, o.entry_name));
@@ -149,24 +166,32 @@ function render() {
     const user = r.user_name || r.user_display_name;
     document.title = t("createTitle");
     $("title").textContent = t("createTitle");
-    $("lead").textContent = user ? t("createLeadUser", [user, site]) : t("createLead", [site]);
-    for (const h of flow.homes) {
-      list.append(row(h.entry_id, h.entry_name, h.user_name || t("noUser"), { chip: h.has_passkey ? t("replaces") : null }));
-    }
+    $("lead").textContent = user ? t("createFor", [user]) : t("createLeadShort");
+    $("account").hidden = true;
+    $("group").textContent = t("groupKeywardSave");
+    // The new login first; the logins it could go into after, the one for
+    // this very user ahead of the rest. The account name is what tells them
+    // apart — the item's name is usually the site's, the same on every row.
     list.append(row("new", t("newLogin"), r.rp_name || site, { fresh: true }));
+    const mine = (h) => (h.user_name && h.user_name === r.user_name ? 0 : 1);
+    for (const h of [...flow.homes].sort((a, b) => mine(a) - mine(b))) {
+      list.append(row(h.entry_id, h.user_name || t("noUser"), h.entry_name, { warn: h.has_passkey ? t("replaces") : null }));
+    }
   }
 
+  const empty = !list.children.length;
+  if (empty && flow.kind === "get") showError(t("noneText"));
   const first =
     flow.kind === "create"
       ? (flow.homes.find((h) => !h.has_passkey && h.user_name && h.user_name === flow.request.user_name)?.entry_id ?? "new")
       : list.firstElementChild?.dataset.key;
   if (first) pick(first);
-  list.hidden = flow.locked || none;
+  list.hidden = flow.locked;
+  $("group").hidden = flow.locked || !list.children.length;
   setBusy(false);
-  $("go").textContent = flow.locked ? t("tryAgain") : flow.kind === "get" ? t("signIn") : t("save");
-  // One main action: with nothing to offer, it is the browser's own way.
-  $("go").hidden = none;
-  $("other").classList.toggle("primary", none);
+  $("go").disabled = empty && !flow.locked;
+  $("go").classList.toggle("retry", flow.locked);
+  $("go-label").textContent = flow.locked ? t("tryAgain") : flow.kind === "get" ? t("signIn") : t("save");
 }
 
 async function retry() {
@@ -176,6 +201,9 @@ async function retry() {
       ? await native({ op: "offers", sign_in: { ...sign_in, allow_credentials: flow.request.allow_credentials } })
       : await native({ op: "homes", sign_in });
   if (!lookup.ok) {
+    flow.unpaired = null;
+    countdown();
+    $("notice-words").hidden = true;
     showError(lookup.error);
     return;
   }
@@ -209,6 +237,7 @@ async function go() {
           rp_id: r.rp_id,
           challenge: r.challenge,
           allow_credentials: r.allow_credentials,
+          ...(r.prf ? { prf: r.prf } : {}),
           entry_id,
           credential_id,
         },
@@ -237,17 +266,30 @@ async function go() {
   showError(answer.error || t("noKeyward"));
 }
 
+// A sheet is as tall as what it holds: the window follows the content
+// instead of leaving a lit button in an empty field.
+async function fit() {
+  const want = Math.ceil(document.documentElement.scrollHeight + (window.outerHeight - window.innerHeight));
+  const win = await chrome.windows.getCurrent();
+  const height = Math.max(240, Math.min(want, Math.round((screen.availHeight || 900) * 0.9)));
+  if (Math.abs(height - win.height) > 2) await chrome.windows.update(win.id, { height });
+}
+
 async function start() {
   const stored = await chrome.storage.session.get(FLOW + flowId);
   flow = stored[FLOW + flowId];
   if (!flow) return window.close();
   $("go").addEventListener("click", go);
-  $("other").addEventListener("click", () => !busy && finish({ fallback: true }));
+  $("other").addEventListener("click", () => !busy && finish({ error: "NotAllowedError" }));
+  // The browser's own authenticators: keyward cannot list what they hold, so
+  // this hands the request straight to the browser's dialog.
+  $("elsewhere").addEventListener("click", () => !busy && finish({ fallback: true }));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) go();
     if (e.key === "Escape" && !busy) finish({ error: "NotAllowedError" });
   });
   render();
+  fit();
   $("go").focus();
 }
 

@@ -235,6 +235,36 @@ struct PutPolicyArg {
 }
 
 #[derive(Deserialize)]
+struct RolesArg {
+    mount: String,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    static_role: bool,
+}
+
+#[derive(Deserialize)]
+struct RoleArg {
+    mount: String,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    static_role: bool,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct PutRoleArg {
+    mount: String,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    static_role: bool,
+    name: String,
+    body: Value,
+}
+
+#[derive(Deserialize)]
 struct MountFormArg {
     form: MountForm,
 }
@@ -426,6 +456,26 @@ async fn dispatch(host: &dyn Host, op: &str, payload: Value) -> Result<Value> {
             // by hand it returns to its canonical form.
             broker::put_policy(host, POLICY_ADMIN, POLICY_ADMIN_RULES).await?;
             out(broker::policies(host).await?)
+        }
+
+        // -- roles --
+        "role_names" => {
+            let a: RolesArg = arg(payload)?;
+            out(broker::role_names(host, &a.mount, a.auth, a.static_role).await?)
+        }
+        "role" => {
+            let a: RoleArg = arg(payload)?;
+            out(broker::role(host, &a.mount, a.auth, a.static_role, &a.name).await?)
+        }
+        "put_role" => {
+            let a: PutRoleArg = arg(payload)?;
+            broker::put_role(host, &a.mount, a.auth, a.static_role, &a.name, &a.body).await?;
+            out(broker::role_names(host, &a.mount, a.auth, a.static_role).await?)
+        }
+        "delete_role" => {
+            let a: RoleArg = arg(payload)?;
+            broker::delete_role(host, &a.mount, a.auth, a.static_role, &a.name).await?;
+            out(broker::role_names(host, &a.mount, a.auth, a.static_role).await?)
         }
 
         // -- engines --

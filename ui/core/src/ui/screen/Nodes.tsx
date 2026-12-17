@@ -27,7 +27,7 @@ import {
 } from "../../plugin/screen";
 import { ItemKind } from "../../model/types";
 import { Icon } from "../Icons";
-import { BtnIcon, Mark, Spinner, useCore, useLang } from "../marks";
+import { BtnIcon, DropdownSelect, Mark, Spinner, useCore, useLang } from "../marks";
 
 import { Phase } from "../feedback";
 import { SecretInput, type SecretInputHandle } from "../secret-input";
@@ -215,21 +215,16 @@ function TableView({ id, columns, facets, rows, empty }: { id: string; columns: 
           {facets.map((f) => {
             const value = v.selects[f.id];
             return (
-              <label key={f.id} className={`ssel${value !== undefined ? " on" : ""}`} data-tip={say(f.title)}>
-                <Icon name={f.icon} />
-                <select
-                  aria-label={say(f.title)}
-                  value={value ?? ""}
-                  onChange={(e) => set({ ...v, selects: { ...v.selects, [f.id]: e.target.value === "" ? undefined : e.target.value } })}
-                >
-                  <option value="">{t("scr.any", { what: say(f.title) })}</option>
-                  {valuesOf(rows, f.id).map((x) => (
-                    <option key={x.value} value={x.value}>
-                      {x.value} · {x.count}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <DropdownSelect
+                key={f.id}
+                value={value ?? ""}
+                ariaLabel={say(f.title)}
+                options={[
+                  { value: "", label: t("scr.any", { what: say(f.title) }) },
+                  ...valuesOf(rows, f.id).map((x) => ({ value: x.value, label: `${x.value} · ${x.count}` })),
+                ]}
+                onChange={(val) => set({ ...v, selects: { ...v.selects, [f.id]: val === "" ? undefined : val } })}
+              />
             );
           })}
           <span className="sshown">{active ? t("scr.shown", { n: shown.length, total: rows.length }) : rows.length}</span>
@@ -378,16 +373,12 @@ function TabsView({ id, iconsOnly, initial, tabs }: { id: string; iconsOnly: boo
 function SelectView({ node }: { node: Extract<ScreenNode, { type: ScreenNodeType.Select }> }) {
   const { run } = useScreen();
   return (
-    <label className={`ssel${node.value ? " on" : ""}`} data-tip={say(node.title)}>
-      <Icon name={node.icon} />
-      <select aria-label={say(node.title)} value={node.value} onChange={(e) => void run({ ...node.action, payload: { ...((node.action.payload as object | null) ?? {}), value: e.target.value } })}>
-        {node.options.map(([v, label]) => (
-          <option key={v} value={v}>
-            {say(label)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <DropdownSelect
+      value={node.value ?? ""}
+      options={node.options.map(([v, label]) => ({ value: v, label: say(label) }))}
+      ariaLabel={say(node.title)}
+      onChange={(v) => void run({ ...node.action, payload: { ...((node.action.payload as object | null) ?? {}), value: v } })}
+    />
   );
 }
 
@@ -421,16 +412,12 @@ function FieldControl({ f, refs, secrets }: { f: ScreenField; refs: Map<string, 
       return <textarea ref={keep(f.id)} className="sarea" aria-label={label} defaultValue={f.value ?? ""} spellCheck={false} rows={8} />;
     case FieldKind.Select:
       return (
-        <span className="fin ssel-in">
-          <select ref={keep(f.id)} aria-label={label} defaultValue={f.value ?? spec.options[0]![0]}>
-            {spec.options.map(([v, l]) => (
-              <option key={v} value={v}>
-                {say(l)}
-              </option>
-            ))}
-          </select>
-          <Icon name="chev" className="fin-ic down" />
-        </span>
+        <FieldSelectControl
+          initial={f.value ?? spec.options[0]![0]}
+          options={spec.options.map(([v, l]) => ({ value: v, label: say(l) }))}
+          selectRef={keep(f.id)}
+          ariaLabel={label}
+        />
       );
     case FieldKind.Tags:
       return <TagsControl label={label} options={spec.options} initial={f.value} keep={keep(f.id)} />;
@@ -456,27 +443,44 @@ function FieldControl({ f, refs, secrets }: { f: ScreenField; refs: Map<string, 
 /// The kind of item each pick offers.
 const PICKED: Record<ItemPick, ItemKind> = { [ItemPick.Note]: ItemKind.SecureNote };
 
+/// Controlled custom dropdown that keeps a hidden <select> in sync so
+/// uncontrolled form refs (keep) can still read .value at submit time.
+function FieldSelectControl({ initial, options, selectRef, ariaLabel }: {
+  initial: string;
+  options: { value: string; label: string }[];
+  selectRef: (el: HTMLSelectElement | null) => void;
+  ariaLabel: string;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <DropdownSelect
+      value={value}
+      options={options}
+      ariaLabel={ariaLabel}
+      selectRef={selectRef}
+      onChange={(v) => setValue(v)}
+    />
+  );
+}
+
 /// One of the vault's items, from the window's own catalogue: the plugin is
 /// sent the id of the one picked, and never sees the list.
 function ItemControl({ label, pick, initial, keep }: { label: string; pick: ItemPick; initial: string | undefined; keep: (el: HTMLSelectElement | null) => void }) {
   const { dir } = useCore();
   const items = dir.catalog.items.filter((i) => i.kind === PICKED[pick] && !i.deleted).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <span className="fin ssel-in">
-      <select ref={keep} aria-label={label} defaultValue={initial ?? ""}>
-        <option value="" disabled>
-          {t("scr.pickItem")}
-        </option>
-        {items.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </select>
-      <Icon name="chev" className="fin-ic down" />
-    </span>
+    <FieldSelectControl
+      initial={initial ?? ""}
+      options={[
+        { value: "", label: t("scr.pickItem") },
+        ...items.map((i) => ({ value: i.id, label: i.name })),
+      ]}
+      selectRef={keep}
+      ariaLabel={label}
+    />
   );
 }
+
 
 /// Several words: those chosen stand as chips before the input; what is
 /// typed filters the offered ones below it, Enter or a comma takes it as it
@@ -786,9 +790,10 @@ function SectionView({ node }: { node: Extract<ScreenNode, { type: ScreenNodeTyp
       {node.hint && <span className="ssec-hint">{say(node.hint)}</span>}
     </>
   );
+  const tone = TONE_CLASS[node.tone];
   if (node.folded)
     return (
-      <details className="sec ssec">
+      <details className={`sec ssec${tone}`}>
         <summary className="sec-h">
           <Icon name="chev" className="fold" />
           {head}
@@ -797,7 +802,7 @@ function SectionView({ node }: { node: Extract<ScreenNode, { type: ScreenNodeTyp
       </details>
     );
   return (
-    <section className="sec ssec">
+    <section className={`sec ssec${tone}`}>
       <div className="sec-h">{head}</div>
       <Nodes nodes={node.body} />
     </section>

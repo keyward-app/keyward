@@ -87,7 +87,9 @@ fn act(op: &str, p: &Value) -> Option<Value> {
             let all: Vec<Mount> = mounts().into_iter().chain(auth()).collect();
             let m = all.into_iter().find(|m| m.path == s("path"))?;
             let cfg = (m.kv2).then(|| KvConfig { max_versions: 10, cas_required: false, delete_version_after: String::new() });
-            reply(Ok(Reply::drawer(ui::mount_page(&m, cfg.as_ref()))))
+            let roles: Vec<String> = if ui::supports_roles(&m) { vec!["deploy".into(), "reader".into()] } else { Vec::new() };
+            let static_roles: Vec<String> = if !m.auth && m.kind == "database" { vec!["app-ro".into()] } else { Vec::new() };
+            reply(Ok(Reply::drawer(ui::mount_page(&m, cfg.as_ref(), &roles, &static_roles))))
         }
         "enable_dialog" => reply(Ok(Reply::dialog(ui::enable_dialog(p.get("auth").and_then(Value::as_bool).unwrap_or(false))))),
         "policy" => reply(Ok(Reply::dialog(ui::policy_page(&s("name"), "path \"secret/data/dev/*\" {\n  capabilities = [\"read\"]\n}\n", true)))),

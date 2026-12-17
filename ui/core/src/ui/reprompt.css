@@ -1,7 +1,8 @@
 /* the re-prompt: a small sheet over the window asking for the master password once more */
 .reprompt-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--shade) 35%, transparent); }
 .reprompt { width: min(360px, calc(100vw - 2 * var(--u2))); display: grid; gap: var(--u); padding: var(--u2); border-radius: var(--r-win);
-  background: var(--surface); color: var(--text); box-shadow: var(--sh-win), inset 0 0 0 1px var(--edge); animation: pop-in var(--dur) var(--ease-out); }
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  color: var(--text); box-shadow: var(--glass-inset), var(--sh-win); animation: pop-in var(--dur) var(--ease-out); }
 .reprompt-h { display: flex; align-items: center; gap: var(--u); font-weight: var(--w-head); font-size: var(--fs-m); line-height: var(--lh-m); }
 .reprompt p { margin: 0; color: var(--dim); font: var(--w-text) var(--fs-s)/var(--lh-s) var(--sans); }
 .reprompt-in { height: var(--ctl); display: flex; align-items: center; border-radius: var(--r-ctl); background: var(--field);

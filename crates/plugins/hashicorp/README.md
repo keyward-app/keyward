@@ -57,6 +57,12 @@ The console can list/read/write/delete ACL policies and inspect/mount/disable/tu
 
 Mount paths and engine types are validated. Do not disable an auth method or engine casually: access methods, data and dependent policies can be affected. Exact available engine/auth types depend on the Vault server and plugin version.
 
+## Roles
+
+A mount's drawer lists its **roles** where the engine has them: auth-method roles (AppRole `auth/<mount>/role/*`, Kubernetes, JWT/OIDC, LDAP, cert, token, …) and secret-engine roles (PKI `roles/*`, database `roles/*` plus **static-roles/***, SSH, cloud engines). The console can list, read, create/replace and delete roles. Because each engine type has its own role schema, a role is edited as its raw JSON body — the same body Vault returns and accepts; the editor shows the diff before writing. Role names may be nested paths but may not escape their mount (leading slash, empty or `..` segments are refused).
+
+Writing a role grants capabilities to whoever logs in through it; treat it with the same care as a policy. Role-local actions that are not part of a role's configuration — generating an AppRole `secret-id`, issuing a PKI certificate, signing an SSH key — are deliberately out of scope here; use them through their dedicated flows. Exact role fields and which engines have roles depend on the Vault server and plugin version.
+
 ## KV secrets and versions
 
 The plugin browses key/value mounts, lists paths, reads a selected secret, copies individual values, creates/updates records and edits metadata. For KV v2, it can display version history, restore a previous version by writing it as a new current version, undelete a soft-deleted version, permanently destroy a version, and alter per-secret metadata. Writes use Check-And-Set where available to reduce lost updates.
