@@ -45,6 +45,28 @@ import Testing
         #expect(body["name"].text.flatMap(key.open) == "GitHub work")
     }
 
+    @Test func aNewItemGetsAKeyOfItsOwn() throws {
+        var draft = ItemDraft(new: .login)
+        draft.name = "New"
+        draft.values = ["password": "p"]
+        var raw = try draft.body(ring: ring, ownKey: true)
+        raw["id"] = "new"
+        #expect(raw["name"].text.flatMap(key.open) == nil, "not the owner's key")
+        let item = try #require(Item(raw: raw, ring: ring))
+        #expect(item.value("password") == "p")
+        var edit = ItemDraft(editing: item)
+        edit.name = "Edited"
+        let edited = try edit.body(ring: ring, ownKey: true)
+        #expect(edited["key"] == raw["key"] && Item(raw: edited, ring: ring)?.name == "Edited")
+        #expect(try draft.body(ring: ring)["key"].isNull)
+    }
+
+    @Test(arguments: [("2024.2.0", true), ("2026.6.0", true), ("2024.1.9", false), ("2023.12.1", false), ("", false), (nil, false)])
+    func onlyAServerThatKeepsItemKeysGetsThem(version: String?, keeps: Bool) async {
+        #expect(await BitwardenContents.keepsItemKeys { _, _, _ in ["version": JSON(version)] } == keeps)
+        #expect(await !BitwardenContents.keepsItemKeys { _, _, _ in throw APIError.status(404) })
+    }
+
     @Test func aChangedPasswordGoesToHistory() throws {
         let raw = try login()
         var draft = ItemDraft(editing: try #require(Item(raw: raw, ring: ring)))

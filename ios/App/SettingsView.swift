@@ -55,6 +55,7 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
+                NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }

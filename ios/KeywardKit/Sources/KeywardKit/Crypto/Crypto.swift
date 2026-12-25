@@ -120,7 +120,10 @@ public struct MasterKey: Sendable {
     let bytes: SecretBytes
 
     public static func derive(password: String, email: String, kdf: Kdf) throws -> MasterKey {
-        let salt = Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8)
+        try derive(password: password, salt: Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8), kdf: kdf)
+    }
+
+    static func derive(password: String, salt: Data, kdf: Kdf) throws -> MasterKey {
         let password = SecretBytes(Data(password.utf8))
         switch try kdf.checked() {
         case .pbkdf2(let iterations):

@@ -113,10 +113,14 @@ struct KeywardContents: VaultContents {
     func restore(_ id: String, _ call: Call) async throws { _ = try await call("POST", ["items", id, "restore"], nil) }
     func deleteForever(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["items", id, "hard"], nil) }
 
-    func createFolder(_ name: String, _ call: Call) async throws {
+    func createFolder(_ name: String, _ call: Call) async throws -> String {
         let vault = try vault(nil)
-        _ = try await call("POST", ["folders"], ["vault_id": .string(vault.id), "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: vault.key))])
+        let made = try await call("POST", ["folders"], ["vault_id": .string(vault.id), "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: vault.key))])
+        guard let id = made["id"].text else { throw APIError.unreadable }
+        return id
     }
+
+    func add(_ entries: [VaultFile.Entry], _ call: Call) async throws { try await addEach(entries, call) }
 
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws {
         guard let folder = raw["folders"].array.first(where: { $0["id"].text == id }) else { throw VaultError.notFound }

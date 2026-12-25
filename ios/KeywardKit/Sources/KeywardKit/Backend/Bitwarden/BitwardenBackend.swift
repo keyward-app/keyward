@@ -80,7 +80,8 @@ struct BitwardenContents: VaultContents {
     }
 
     func save(_ draft: ItemDraft, _ call: Call) async throws -> String {
-        let body = try draft.body(ring: ring)
+        let ownKey = draft.original == nil ? await Self.keepsItemKeys(call) : false
+        let body = try draft.body(ring: ring, ownKey: ownKey)
         let collections = JSON.array(draft.collectionIDs.map(JSON.string))
         if let original = draft.original {
             _ = try await call("PUT", ["ciphers", original.id], body)
@@ -98,6 +99,12 @@ struct BitwardenContents: VaultContents {
         return id
     }
 
+    /// Since 2024.2.0. An older server drops the key without a word, and the item could never be opened again.
+    static func keepsItemKeys(_ call: Call) async -> Bool {
+        guard let version = try? await call("GET", ["config"], nil)["version"].text else { return false }
+        return version.split(separator: ".").compactMap { Int($0) }.lexicographicallyPrecedes([2024, 2]) == false
+    }
+
     func save(_ passkey: Passkey, in item: Item, _ call: Call) async throws {
         _ = try await call("PUT", ["ciphers", item.id], item.body(adding: passkey))
     }
@@ -106,8 +113,25 @@ struct BitwardenContents: VaultContents {
     func restore(_ id: String, _ call: Call) async throws { _ = try await call("PUT", ["ciphers", id, "restore"], nil) }
     func deleteForever(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["ciphers", id], nil) }
 
-    func createFolder(_ name: String, _ call: Call) async throws {
-        _ = try await call("POST", ["folders"], ["name": .string(ring.user.seal(name))])
+    func createFolder(_ name: String, _ call: Call) async throws -> String {
+        guard let id = try await call("POST", ["folders"], ["name": .string(ring.user.seal(name))])["id"].text else { throw APIError.unreadable }
+        return id
+    }
+
+    /// All or nothing, in one request.
+    func add(_ entries: [VaultFile.Entry], _ call: Call) async throws {
+        let ownKey = await Self.keepsItemKeys(call)
+        let names = Array(Set(entries.compactMap(\.folder))), places = personalFolders
+        let folders = try names.map { JSON.object(["id": JSON(places[$0]), "name": .string(try ring.user.seal($0))]) }
+        let relations = entries.enumerated().compactMap { at, entry in
+            entry.folder.flatMap(names.firstIndex).map { JSON.object(["key": .int(Int64(at)), "value": .int(Int64($0))]) }
+        }
+        do {
+            _ = try await call("POST", ["ciphers", "import"], [
+                "folders": .array(folders), "folderRelationships": .array(relations),
+                "ciphers": .array(try entries.map { try $0.draft.body(ring: ring, ownKey: ownKey) }),
+            ])
+        } catch APIError.status(404) { try await addEach(entries, call) }
     }
 
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws {

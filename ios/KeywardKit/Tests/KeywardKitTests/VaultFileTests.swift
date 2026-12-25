@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import KeywardKit
+
+@Suite struct VaultFileTests {
+    private func snapshot() throws -> Snapshot {
+        let ring = KeyRing(user: try .generate(), profile: [:])
+        var login = ItemDraft(new: .login)
+        login.name = "GitHub"
+        login.notes = "a \"note\"\nof two lines"
+        login.values = ["username": "me", "password": "p,w", "totp": "GEZDGNBV"]
+        login.uris = ["https://github.com", "https://gist.github.com"]
+        login.fields = [CustomField(kind: .hidden, name: "pin", value: "1")]
+        login.favorite = true
+        login.folderID = "f"
+        login.passwordHistory = [("before", "2026-01-01T00:00:00.000Z")]
+        login.passkeys = [try #require(Passkey(record: ["credentialId": "c", "rpId": "github.com", "keyValue": "AQID", "counter": "0", "discoverable": "true"]) { $0 })]
+        var card = ItemDraft(new: .card)
+        card.name = "Card"
+        card.values = ["number": "4242", "code": "123"]
+        let items = try [login, card].enumerated().map { at, draft in
+            var raw = try draft.body(ring: ring, ownKey: true)
+            raw["id"] = .string("i\(at)")
+            return try #require(Item(raw: raw, ring: ring))
+        }
+        return Snapshot(items: items, folders: [.init(id: "f", name: "Work", organizationID: nil, readOnly: false)], collections: [], organizations: [], unreadable: 0, foldersAreShared: false)
+    }
+
+    @Test(arguments: [nil, "file password"]) func whatIsWrittenIsReadBack(password: String?) throws {
+        let vault = try snapshot(), data = try VaultFile.write(vault, password: password)
+        if password != nil { #expect(!String(decoding: data, as: UTF8.self).contains("GitHub"), "nothing in the clear") }
+        let read = try VaultFile.read(data, password: password)
+        let login = try #require(read.first { $0.draft.kind == .login })
+        #expect(read.count == 2 && login.folder == "Work" && login.draft.favorite)
+        #expect(login.draft.values == ["username": "me", "password": "p,w", "totp": "GEZDGNBV"])
+        #expect(login.draft.uris.count == 2 && login.draft.notes.contains("two lines"))
+        #expect(login.draft.fields.map(\.value) == ["1"] && login.draft.passkeys.map(\.rpID) == ["github.com"])
+        #expect(login.draft.passwordHistory.map(\.password) == ["before"])
+        #expect(VaultFile.new(read, in: vault).isEmpty, "the same file again adds nothing")
+    }
+
+    @Test func aLockedFileSaysWhatItNeeds() throws {
+        let data = try VaultFile.write(snapshot(), password: "right")
+        #expect(throws: VaultFile.Problem.needsPassword) { try VaultFile.read(data) }
+        #expect(throws: VaultFile.Problem.wrongPassword) { try VaultFile.read(data, password: "wrong") }
+        #expect(throws: VaultFile.Problem.lockedToAccount) { try VaultFile.read(Data(#"{"encrypted":true,"items":[]}"#.utf8)) }
+        for text in ["", "hello", "[]", "{}", "a,b\n1,2"] { #expect(throws: VaultFile.Problem.unknown) { try VaultFile.read(Data(text.utf8)) } }
+    }
+
+    @Test func tablesOfOtherManagersAreRead() throws {
+        let chrome = "name,url,username,password,note\r\nexample.com,https://example.com/login,me,\"a,\"\"b\",hi\r\n"
+        let one = try #require(VaultFile.read(Data(chrome.utf8)).first?.draft)
+        #expect(one.name == "example.com" && one.values["password"] == "a,\"b" && one.uris == ["https://example.com/login"] && one.notes == "hi")
+        let apple = "Title,URL,Username,Password,Notes,OTPAuth\nSite (me),https://site.com/,me,pw,,otpauth://totp/x?secret=ABC\n"
+        #expect(try VaultFile.read(Data(apple.utf8)).first?.draft.values["totp"] == "otpauth://totp/x?secret=ABC")
+        let own = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\nWork,1,note,N,\"x\ny\",,0,,,,\n"
+        let note = try #require(VaultFile.read(Data(own.utf8)).first)
+        #expect(note.draft.kind == .note && note.folder == "Work" && note.draft.notes == "x\ny" && note.draft.favorite)
+    }
+}

@@ -23,7 +23,19 @@ import Testing
         draft.name = "Kept"
         draft.values = ["password": "s3cret"]
         let item = try await vault.save(draft)
+        if server.kind == .bitwarden {
+            #expect((try await vault.item(item).record as? BitwardenRecord)?.raw["key"].text != nil, "a key of its own")
+        }
         func opens(_ why: Comment) async throws { #expect(try await vault.item(item).value("password") == "s3cret", why) }
+
+        do {
+            var brought = try VaultFile.read(VaultFile.write(await vault.snapshot(), password: "file"), password: "file").filter { $0.draft.name == "Kept" }
+            brought[0].draft.name = "Brought"
+            brought[0].folder = "From a file"
+            try await vault.add(brought)
+            let now = try await vault.snapshot(), made = try #require(now.items.first { $0.name == "Brought" })
+            #expect(made.value("password") == "s3cret" && now.folders.first { $0.id == made.folderID }?.name == "From a file")
+        }
 
         await #expect(throws: APIError.badPassword) { try await vault.changePassword(current: "wrong-password-1", new: second) }
         try await opens("a wrong password changes nothing")

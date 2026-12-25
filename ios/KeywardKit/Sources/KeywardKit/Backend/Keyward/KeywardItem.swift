@@ -153,6 +153,13 @@ extension ItemDraft {
             if uris.count > 1 || !payload["urls"].array.isEmpty { payload["urls"] = .array(uris.dropFirst().map(JSON.string)) }
         }
 
+        if original == nil, kind == .login {
+            if !passkeys.isEmpty { payload["passkeys"] = .array(try passkeys.map { try $0.record { $0 } }) }
+            if !passwordHistory.isEmpty {
+                payload["password_history"] = .array(passwordHistory.map { ["password": .string($0.password), "replaced_at": .string($0.date)] })
+            }
+        }
+
         let known = original?.fields ?? []
         // Fields that sit in the payload under their own name stay there unless renamed or removed.
         let inPlace = fields.filter { $0.raw?["key"].text == $0.name }

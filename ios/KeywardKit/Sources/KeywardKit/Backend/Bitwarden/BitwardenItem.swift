@@ -88,15 +88,18 @@ extension Item {
 extension ItemDraft {
     /// Only what changed is sealed again; everything else goes back as the very
     /// ciphertext the server holds.
-    func body(ring: KeyRing, now: Date = .now) throws -> JSON {
+    /// `ownKey`: a new item gets a key of its own, sealed with its owner's.
+    func body(ring: KeyRing, ownKey: Bool = false, now: Date = .now) throws -> JSON {
         let name = try checkedName()
         let stored = try original?.cipher()
         let raw = stored?.raw
-        let key = try stored?.key ?? ring.base(organizationID: organizationID)
+        let own = ownKey && original == nil ? try SymmetricKeyPair.generate() : nil
+        let key = try stored?.key ?? own ?? ring.base(organizationID: organizationID)
         let date = now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true))
         func seal(_ value: String) throws -> JSON { value.isEmpty ? .null : .string(try key.seal(value)) }
 
         var body = raw ?? ["type": .int(Int64(kind.rawValue)), "organizationId": JSON(organizationID), "key": nil]
+        if let own { body["key"] = .string(try EncString.encrypt(own.rawData(), with: ring.base(organizationID: organizationID)).description) }
         if original == nil || original?.name != name { body["name"] = try seal(name) }
         if original == nil || (original?.notes ?? "") != notes { body["notes"] = try seal(notes) }
         body["favorite"] = .bool(favorite)
@@ -123,6 +126,12 @@ extension ItemDraft {
                 let checksum = Data(SHA256.hash(data: Data(uri.utf8))).base64EncodedString()
                 return ["uri": try seal(uri), "uriChecksum": try seal(checksum), "match": nil]
             })
+        }
+        if original == nil, kind == .login {
+            part["fido2Credentials"] = .array(try passkeys.map { try $0.record(encrypt: key.seal) })
+            if !passwordHistory.isEmpty {
+                body["passwordHistory"] = .array(try passwordHistory.map { ["password": try seal($0.password), "lastUsedDate": .string($0.date)] })
+            }
         }
         body[kind.part] = part
 

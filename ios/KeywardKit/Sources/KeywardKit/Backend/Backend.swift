@@ -58,7 +58,29 @@ protocol VaultContents: Sendable {
     func trash(_ id: String, _ call: Call) async throws
     func restore(_ id: String, _ call: Call) async throws
     func deleteForever(_ id: String, _ call: Call) async throws
-    func createFolder(_ name: String, _ call: Call) async throws
+    /// Returns the folder's id.
+    @discardableResult func createFolder(_ name: String, _ call: Call) async throws -> String
+    /// Many new personal items at once. A folder is found by name or made.
+    func add(_ entries: [VaultFile.Entry], _ call: Call) async throws
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws
     func deleteFolder(_ id: String, _ call: Call) async throws
+}
+
+extension VaultContents {
+    /// One by one: for a server without an import of its own.
+    func addEach(_ entries: [VaultFile.Entry], _ call: Call) async throws {
+        var places = personalFolders
+        for entry in entries {
+            var draft = entry.draft
+            if let name = entry.folder {
+                if places[name] == nil { places[name] = try await createFolder(name, call) }
+                draft.folderID = places[name]
+            }
+            _ = try await save(draft, call)
+        }
+    }
+
+    var personalFolders: [String: String] {
+        Dictionary(snapshot.folders.filter { $0.organizationID == nil }.map { ($0.name, $0.id) }) { a, _ in a }
+    }
 }

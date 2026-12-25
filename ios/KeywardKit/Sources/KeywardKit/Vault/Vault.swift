@@ -418,7 +418,8 @@ public actor Vault {
     public func trash(_ id: String) async throws { try await write { try await $0.trash(id, $1) } }
     public func restore(_ id: String) async throws { try await write { try await $0.restore(id, $1) } }
     public func deleteForever(_ id: String) async throws { try await write { try await $0.deleteForever(id, $1) } }
-    public func createFolder(_ name: String) async throws { try await write { try await $0.createFolder(name, $1) } }
+    public func add(_ entries: [VaultFile.Entry]) async throws { try await write { try await $0.add(entries, $1) } }
+    public func createFolder(_ name: String) async throws { try await write { _ = try await $0.createFolder(name, $1) } }
     public func renameFolder(_ id: String, to name: String) async throws { try await write { try await $0.renameFolder(id, to: name, $1) } }
     public func deleteFolder(_ id: String) async throws { try await write { try await $0.deleteFolder(id, $1) } }
 

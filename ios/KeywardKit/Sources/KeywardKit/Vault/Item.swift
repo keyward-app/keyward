@@ -104,6 +104,9 @@ public struct ItemDraft: Sendable {
     public let organizationID: String?
     public var collectionIDs: [String]
     public let original: Item?
+    /// Of a new item only, as an import brings them.
+    public var passkeys: [Passkey] = []
+    public var passwordHistory: [(password: String, date: String)] = []
 
     public init(new kind: ItemKind, organizationID: String? = nil, collectionIDs: [String] = []) {
         self.kind = kind
