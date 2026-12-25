@@ -54,6 +54,9 @@ struct SettingsView: View {
                 if let at = model.syncedAt { Text("Last sync: \(Text(at, format: .dateTime.day().month().hour().minute()))") }
             }
             Section {
+                NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
+            }
+            Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }
                 NavigationLink { LookSettings() } label: { Label("Look and language", systemImage: "paintbrush") }
                 NavigationLink { ClipboardSettings() } label: { Label("Clipboard", systemImage: "doc.on.clipboard") }

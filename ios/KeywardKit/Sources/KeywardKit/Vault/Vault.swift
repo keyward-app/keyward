@@ -110,13 +110,13 @@ public struct VaultStorage: Sendable {
 }
 
 public actor Vault {
-    private let storage: VaultStorage
-    private var account: Account
-    private var key: SymmetricKeyPair?
+    let storage: VaultStorage
+    var account: Account
+    var key: SymmetricKeyPair?
     private var contents: (any VaultContents)?
     /// No server knows this vault. Learnt from the sealed copy when it opens.
-    private var local = false
-    private let backend: any Backend
+    private(set) var local = false
+    let backend: any Backend
     private var refreshing: Task<Tokens, Error>?
     /// Pulls are numbered as they start: a slow one must not bring back what a later one replaced.
     private var pulls = 0
@@ -335,7 +335,7 @@ public actor Vault {
 
     public var hasPIN: Bool { (try? storage.keychain.get("pin")) != nil }
 
-    private func unlocked<T>(_ value: T?) throws -> T {
+    func unlocked<T>(_ value: T?) throws -> T {
         guard let value else { throw VaultError.locked }
         return value
     }
@@ -448,7 +448,7 @@ public actor Vault {
 
     // MARK: Tokens
 
-    private func authorized<T: Sendable>(_ work: @Sendable (any Backend, String) async throws -> T) async throws -> T {
+    func authorized<T: Sendable>(_ work: @Sendable (any Backend, String) async throws -> T) async throws -> T {
         let tokens = try await freshTokens(after: nil)
         do { return try await work(backend, tokens.access) } catch APIError.unauthorized {
             return try await work(backend, freshTokens(after: tokens).access)
@@ -456,7 +456,7 @@ public actor Vault {
     }
 
     /// One refresh at a time: a rotated refresh token works once.
-    private func freshTokens(after rejected: Tokens?) async throws -> Tokens {
+    func freshTokens(after rejected: Tokens?) async throws -> Tokens {
         if let refreshing { return try await refreshing.value }
         guard let data = try storage.keychain.get("tokens") else { throw APIError.sessionEnded }
         let stored = try JSONDecoder().decode(Tokens.self, from: data)

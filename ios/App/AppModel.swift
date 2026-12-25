@@ -432,6 +432,13 @@ final class AppModel {
         Shared.defaults.set(on, forKey: Shared.key("biometric"))
     }
 
+    /// A new key on the account: the PIN and the face opened the old one.
+    func keyChanged() {
+        hasPIN = false
+        biometricOn = false
+        Shared.defaults.set(false, forKey: Shared.key("biometric"))
+    }
+
     func setPIN(_ pin: String?) async {
         do {
             if let pin, try await Wipe.isCode(pin) { problem = String(spoken: "This is your erase code. Choose another PIN."); return }

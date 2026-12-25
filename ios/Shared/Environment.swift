@@ -42,7 +42,7 @@ enum Shared {
 
     static func forget(_ slot: String) throws {
         try storage(slot).forget()
-        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt"] { defaults.removeObject(forKey: key(name, slot)) }
+        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations"] { defaults.removeObject(forKey: key(name, slot)) }
     }
 
     /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.
@@ -136,6 +136,7 @@ func describe(_ error: any Error) -> String {
     case VaultError.pinWiped: String(spoken: "The PIN is erased. Use your master password.")
     case VaultError.keychain(errSecAuthFailed): String(spoken: "You were not recognised. Use your password or PIN.")
     case VaultError.nameEmpty: String(spoken: "Give the item a name.")
+    case VaultError.onlyOwner: String(spoken: "You are the only owner of an organization. Hand it over to someone else first, then delete the account.")
     case VaultError.noKeyForItem: String(spoken: "There is no key for this organisation.")
     case PasskeyError.wrongSite: String(spoken: "This passkey belongs to another site.")
     default: error.localizedDescription

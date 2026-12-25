@@ -101,6 +101,16 @@
         }
       }
     },
+    "6-digit code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код из 6 цифр"
+          }
+        }
+      }
+    },
     "A PIN needs at least 6 digits.": {
       "localizations": {
         "ru": {
@@ -117,6 +127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скопированный пароль можно будет вставить на Mac или iPad с тем же аккаунтом Apple."
+          }
+        }
+      }
+    },
+    "Account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт"
           }
         }
       }
@@ -221,6 +241,16 @@
         }
       }
     },
+    "Algorithm": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алгоритм"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "ru": {
@@ -291,12 +321,32 @@
         }
       }
     },
+    "Argon2id, %lld iter. · %lld MiB · %lld threads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argon2id: %lld итер. · %lld МиБ · %lld пот."
+          }
+        }
+      }
+    },
     "Ask for the master password": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Спрашивать мастер-пароль"
+          }
+        }
+      }
+    },
+    "At least 12 characters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не меньше 12 символов."
           }
         }
       }
@@ -327,6 +377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вложения"
+          }
+        }
+      }
+    },
+    "Authenticator app": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение с кодами"
           }
         }
       }
@@ -391,6 +451,16 @@
         }
       }
     },
+    "Browser": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Браузер"
+          }
+        }
+      }
+    },
     "By a gesture": {
       "localizations": {
         "ru": {
@@ -441,12 +511,52 @@
         }
       }
     },
+    "Change the KDF": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить KDF"
+          }
+        }
+      }
+    },
     "Change the erase code": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сменить код очистки"
+          }
+        }
+      }
+    },
+    "Change the master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить мастер-пароль"
+          }
+        }
+      }
+    },
+    "Change the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить пароль"
+          }
+        }
+      }
+    },
+    "Check your email for the code.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код придёт на почту."
           }
         }
       }
@@ -511,6 +621,16 @@
         }
       }
     },
+    "Code from the email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код из письма"
+          }
+        }
+      }
+    },
     "Codes": {
       "localizations": {
         "ru": {
@@ -521,12 +641,32 @@
         }
       }
     },
+    "Command line": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Командная строка"
+          }
+        }
+      }
+    },
     "Company": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Компания"
+          }
+        }
+      }
+    },
+    "Computer": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Компьютер"
           }
         }
       }
@@ -651,6 +791,16 @@
         }
       }
     },
+    "Current password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий пароль"
+          }
+        }
+      }
+    },
     "Dark": {
       "localizations": {
         "ru": {
@@ -681,6 +831,16 @@
         }
       }
     },
+    "Delete for good": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить навсегда"
+          }
+        }
+      }
+    },
     "Delete forever": {
       "localizations": {
         "ru": {
@@ -701,6 +861,16 @@
         }
       }
     },
+    "Delete the account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить аккаунт"
+          }
+        }
+      }
+    },
     "Delete this folder?": {
       "localizations": {
         "ru": {
@@ -717,6 +887,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подробности"
+          }
+        }
+      }
+    },
+    "Devices": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройства"
           }
         }
       }
@@ -767,6 +947,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Почта"
+          }
+        }
+      }
+    },
+    "Email for codes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почта для кодов"
           }
         }
       }
@@ -857,6 +1047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все аккаунты, ключи и настройки сразу исчезнут с телефона. Хранилища останутся на серверах. Чтобы вернуться, нужны мастер-пароль и второй шаг входа, поэтому храните их и вне keyward."
+          }
+        }
+      }
+    },
+    "Every session ends, including this one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закроются все сеансы, включая этот."
           }
         }
       }
@@ -1281,6 +1481,46 @@
         }
       }
     },
+    "Iterations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Итерации"
+          }
+        }
+      }
+    },
+    "Iterations 2…10, memory 16…1024 MiB, threads 1…16": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Итерации 2…10, память 16…1024 МиБ, потоки 1…16"
+          }
+        }
+      }
+    },
+    "KDF": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KDF"
+          }
+        }
+      }
+    },
+    "KDF changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KDF изменён"
+          }
+        }
+      }
+    },
     "Keep holding…": {
       "localizations": {
         "ru": {
@@ -1461,6 +1701,16 @@
         }
       }
     },
+    "Memory, MiB": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Память, МиБ"
+          }
+        }
+      }
+    },
     "Method": {
       "localizations": {
         "ru": {
@@ -1621,6 +1871,26 @@
         }
       }
     },
+    "New password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пароль"
+          }
+        }
+      }
+    },
+    "New password again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пароль ещё раз"
+          }
+        }
+      }
+    },
     "No folder": {
       "localizations": {
         "ru": {
@@ -1761,6 +2031,26 @@
         }
       }
     },
+    "Off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
+          }
+        }
+      }
+    },
     "Once more": {
       "localizations": {
         "ru": {
@@ -1881,6 +2171,26 @@
         }
       }
     },
+    "Other": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие"
+          }
+        }
+      }
+    },
+    "Other device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое устройство"
+          }
+        }
+      }
+    },
     "Other logins": {
       "localizations": {
         "ru": {
@@ -1897,6 +2207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свой сервер"
+          }
+        }
+      }
+    },
+    "PBKDF2, %lld iterations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PBKDF2, итераций: %lld"
           }
         }
       }
@@ -1941,6 +2261,16 @@
         }
       }
     },
+    "Password changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль изменён"
+          }
+        }
+      }
+    },
     "Password history": {
       "localizations": {
         "ru": {
@@ -1957,6 +2287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "История паролей: %lld"
+          }
+        }
+      }
+    },
+    "Password stretching (KDF)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усиление пароля (KDF)"
           }
         }
       }
@@ -2031,12 +2371,32 @@
         }
       }
     },
+    "QR code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-код"
+          }
+        }
+      }
+    },
     "Recent": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Недавние"
+          }
+        }
+      }
+    },
+    "Recovery code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код восстановления"
           }
         }
       }
@@ -2171,6 +2531,16 @@
         }
       }
     },
+    "Save this code somewhere safe. It is the only way to get in if you lose all your two-step devices.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраните код в надёжном месте. Без устройств второго шага войти можно только с ним."
+          }
+        }
+      }
+    },
     "Saved, but the new version did not load. Pull down to refresh.": {
       "localizations": {
         "ru": {
@@ -2197,6 +2567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отсканируйте QR-код сайта или экспорт из Google Authenticator."
+          }
+        }
+      }
+    },
+    "Scan the QR code or copy the secret into your authenticator app.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсканируйте QR-код или скопируйте секрет в приложение с кодами."
           }
         }
       }
@@ -2241,6 +2621,16 @@
         }
       }
     },
+    "Send code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить код"
+          }
+        }
+      }
+    },
     "Send the email": {
       "localizations": {
         "ru": {
@@ -2267,6 +2657,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Адрес сервера"
+          }
+        }
+      }
+    },
+    "Set up": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настроить"
           }
         }
       }
@@ -2311,6 +2711,16 @@
         }
       }
     },
+    "Show recovery code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать код восстановления"
+          }
+        }
+      }
+    },
     "Sign in": {
       "localizations": {
         "ru": {
@@ -2347,6 +2757,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти и стереть хранилище с этого телефона?"
+          }
+        }
+      }
+    },
+    "Sign out everywhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти везде"
+          }
+        }
+      }
+    },
+    "Sign out of all devices?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти на всех устройствах?"
           }
         }
       }
@@ -2491,6 +2921,16 @@
         }
       }
     },
+    "The KDF was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KDF изменён."
+          }
+        }
+      }
+    },
     "The PIN is erased": {
       "localizations": {
         "ru": {
@@ -2507,6 +2947,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN-код стёрт. Введите мастер-пароль."
+          }
+        }
+      }
+    },
+    "The account and all its personal items are deleted from the server for good. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт и все личные записи удалятся с сервера навсегда. Отменить это нельзя."
           }
         }
       }
@@ -2617,6 +3067,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Записи из неё останутся в хранилище."
+          }
+        }
+      }
+    },
+    "The master password takes at least 12 characters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В мастер-пароле должно быть не меньше 12 символов"
+          }
+        }
+      }
+    },
+    "The new password is the current one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пароль совпадает с текущим"
+          }
+        }
+      }
+    },
+    "The password is checked before the secret is shown.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед показом секрета проверяется пароль."
+          }
+        }
+      }
+    },
+    "The password was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль изменён."
+          }
+        }
+      }
+    },
+    "The passwords do not match": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароли не совпадают"
           }
         }
       }
@@ -2741,6 +3241,26 @@
         }
       }
     },
+    "The session has ended. Sign in with the new password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс завершён. Войдите с новым паролем."
+          }
+        }
+      }
+    },
+    "The session has ended. Sign in with the new settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс завершён. Войдите заново."
+          }
+        }
+      }
+    },
     "The vault is empty": {
       "localizations": {
         "ru": {
@@ -2807,6 +3327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это уже открывает хранилище. Выберите другой код."
+          }
+        }
+      }
+    },
+    "This device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это устройство"
           }
         }
       }
@@ -2931,6 +3461,16 @@
         }
       }
     },
+    "Threads": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потоки"
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "ru": {
@@ -3001,6 +3541,26 @@
         }
       }
     },
+    "Turn off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить"
+          }
+        }
+      }
+    },
+    "Turn off two-step login?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить двухэтапный вход?"
+          }
+        }
+      }
+    },
     "Turn on": {
       "localizations": {
         "ru": {
@@ -3047,6 +3607,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Двухэтапный вход"
+          }
+        }
+      }
+    },
+    "Two-step login is on": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Двухэтапный вход включён"
+          }
+        }
+      }
+    },
+    "Type DELETE in capital letters.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите DELETE заглавными буквами."
+          }
+        }
+      }
+    },
+    "Type DELETE to confirm": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите DELETE для подтверждения"
           }
         }
       }
@@ -3351,12 +3941,32 @@
         }
       }
     },
+    "You are the only owner of an organization. Hand it over to someone else first, then delete the account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы единственный владелец организации. Сначала передайте её кому-нибудь, затем удаляйте аккаунт."
+          }
+        }
+      }
+    },
     "You were not recognised. Use your password or PIN.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Вас не удалось распознать. Введите пароль или PIN-код."
+          }
+        }
+      }
+    },
+    "Your account will be less protected.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт будет защищён слабее."
           }
         }
       }
