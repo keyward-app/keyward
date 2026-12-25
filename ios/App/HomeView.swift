@@ -68,13 +68,14 @@ extension ItemKind {
     }
 }
 
-/// Whose items: the title. How to look for one: frequent logins, folders or types, each on the whole screen.
+/// Whose items: the title. How to look for one: frequent logins, folders or types, each a tab of its own.
 struct HomeView: View {
-    private enum Layer { case frequent, folders, types }
+    enum Layer { case frequent, folders, types }
+
+    let layer: Layer
 
     @Environment(AppModel.self) private var model
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
-    @State private var layer = Layer.frequent
     @State private var new: EditorSeed?
     @State private var page = 0
     @State private var edit: FolderEdit?
@@ -96,12 +97,6 @@ struct HomeView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            Picker("View", selection: $layer) {
-                Text("Frequent").tag(Layer.frequent)
-                Text("Folders").tag(Layer.folders)
-                Text("Types").tag(Layer.types)
-            }
-            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
             switch layer {
             case .frequent: springboard(model.byUse(Place.kind(.login).items(model)))
             case .folders: FolderList(edit: $edit).listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent).refreshable { await model.sync() }
@@ -121,6 +116,9 @@ struct HomeView: View {
                         ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
                     }
                 }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel(Text("Settings"))
             }
             ToolbarItem(placement: .primaryAction) { NewItemMenu(place: .all, new: $new) { generating = true } }
         }

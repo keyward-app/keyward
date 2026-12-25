@@ -3251,16 +3251,6 @@
         }
       }
     },
-    "View": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вид"
-          }
-        }
-      }
-    },
     "We sent a code to %@.": {
       "localizations": {
         "ru": {
