@@ -65,6 +65,10 @@ pub struct Authenticator {
     pub enabled: bool,
     #[serde(default, alias = "Key", deserialize_with = "crate::model::null_as_default")]
     pub key: String,
+    /// Proves the password was checked for this very secret. Vaultwarden takes
+    /// a new secret only together with it; older servers do not send it.
+    #[serde(default)]
+    pub user_verification_token: Option<String>,
 }
 
 impl std::fmt::Debug for Authenticator {
@@ -84,6 +88,8 @@ pub struct EmailTwoFactor {
     pub email: Option<String>,
     #[serde(default, alias = "Enabled", deserialize_with = "bool_or_string")]
     pub enabled: bool,
+    #[serde(default)]
+    pub user_verification_token: Option<String>,
 }
 
 fn bool_or_string<'de, D>(d: D) -> Result<bool, D::Error>
@@ -159,7 +165,7 @@ pub fn parse_devices(body: &str) -> anyhow::Result<Vec<Device>> {
 }
 
 fn parse_authenticator(body: &str) -> anyhow::Result<Authenticator> {
-    let a: Authenticator = object(body, "the authenticator secret")?;
+    let a: Authenticator = second_factor(body, "authenticator", "the authenticator secret")?;
     if a.key.trim().is_empty() {
         anyhow::bail!("the server returned no authenticator secret");
     }
@@ -167,7 +173,20 @@ fn parse_authenticator(body: &str) -> anyhow::Result<Authenticator> {
 }
 
 fn parse_email_two_factor(body: &str) -> anyhow::Result<EmailTwoFactor> {
-    object(body, "the second factor email")
+    second_factor(body, "email", "the second factor email")
+}
+
+/// Vaultwarden puts the method under its own name with the verification token
+/// beside it; older servers and the official one keep everything on one level.
+fn second_factor<T: serde::de::DeserializeOwned>(body: &str, name: &str, what: &str) -> anyhow::Result<T> {
+    let mut all: serde_json::Map<String, serde_json::Value> = object(body, what)?;
+    if let Some(serde_json::Value::Object(mut inner)) = all.get(name).cloned() {
+        if let Some(token) = all.remove("userVerificationToken") {
+            inner.insert("userVerificationToken".into(), token);
+        }
+        all = inner;
+    }
+    object(&serde_json::Value::Object(all).to_string(), what)
 }
 
 fn parse_recovery_code(body: &str) -> anyhow::Result<Option<String>> {
@@ -378,8 +397,11 @@ pub async fn enable_authenticator(
     hash: &str,
     key: &str,
     token: &str,
+    verification: Option<&str>,
 ) -> anyhow::Result<()> {
-    let body = serde_json::json!({ "key": key, "token": token, "masterPasswordHash": hash });
+    let body = serde_json::json!({
+        "key": key, "token": token, "masterPasswordHash": hash, "userVerificationToken": verification,
+    });
     send(base_url, access_token, reqwest::Method::PUT, "api/two-factor/authenticator", Some(body)).await?;
     Ok(())
 }
@@ -396,7 +418,8 @@ pub async fn send_email_two_factor(
     hash: &str,
     email: &str,
 ) -> anyhow::Result<()> {
-    let body = serde_json::json!({ "email": email, "masterPasswordHash": hash });
+    let verification = email_two_factor(base_url, access_token, hash).await?.user_verification_token;
+    let body = serde_json::json!({ "email": email, "masterPasswordHash": hash, "userVerificationToken": verification });
     send(base_url, access_token, reqwest::Method::POST, "api/two-factor/send-email", Some(body)).await?;
     Ok(())
 }
@@ -408,7 +431,10 @@ pub async fn enable_email_two_factor(
     email: &str,
     token: &str,
 ) -> anyhow::Result<()> {
-    let body = serde_json::json!({ "email": email, "token": token, "masterPasswordHash": hash });
+    let verification = email_two_factor(base_url, access_token, hash).await?.user_verification_token;
+    let body = serde_json::json!({
+        "email": email, "token": token, "masterPasswordHash": hash, "userVerificationToken": verification,
+    });
     send(base_url, access_token, reqwest::Method::PUT, "api/two-factor/email", Some(body)).await?;
     Ok(())
 }
@@ -419,6 +445,32 @@ pub async fn disable_two_factor(
     hash: &str,
     provider: u8,
 ) -> anyhow::Result<()> {
+    let method = match provider {
+        0 => Some(("get-authenticator", "authenticator")),
+        1 => Some(("get-email", "email")),
+        2 => Some(("get-duo", "duo")),
+        3 => Some(("get-yubikey", "yubikey")),
+        7 => Some(("get-webauthn", "webauthn/all")),
+        _ => None,
+    };
+    if let Some((read, remove)) = method {
+        let body = serde_json::json!({ "masterPasswordHash": hash });
+        let text = send(base_url, access_token, reqwest::Method::POST, &format!("api/two-factor/{read}"), Some(body)).await?;
+        let now: serde_json::Value = object(&text, "the second factor")?;
+        let key = now.pointer("/authenticator/key").or_else(|| now.get("key"));
+        let body = serde_json::json!({
+            "type": provider, "masterPasswordHash": hash, "key": key, "userVerificationToken": now.get("userVerificationToken"),
+        });
+        let (status, text) =
+            exchange(base_url, access_token, reqwest::Method::DELETE, &format!("api/two-factor/{remove}"), Some(body)).await?;
+        if status.is_success() {
+            return Ok(());
+        }
+        // Servers from before these routes have one for every method, below.
+        if status != reqwest::StatusCode::NOT_FOUND {
+            return Err(explain(status, &text));
+        }
+    }
     let body = serde_json::json!({ "type": provider, "masterPasswordHash": hash });
     send(base_url, access_token, reqwest::Method::PUT, "api/two-factor/disable", Some(body)).await?;
     Ok(())
@@ -470,6 +522,21 @@ async fn send(
     path: &str,
     body: Option<serde_json::Value>,
 ) -> anyhow::Result<String> {
+    let (status, text) = exchange(base_url, access_token, method, path, body).await?;
+    if !status.is_success() {
+        return Err(explain(status, &text));
+    }
+    Ok(text)
+}
+
+/// The answer as it came: only a session that ended is an error here.
+async fn exchange(
+    base_url: &str,
+    access_token: &str,
+    method: reqwest::Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> anyhow::Result<(reqwest::StatusCode, String)> {
     let http = crate::client::build(TIMEOUT)?;
     let url = format!("{}/{path}", base_url.trim_end_matches('/'));
     let mut req = http.request(method, url).bearer_auth(access_token);
@@ -482,10 +549,7 @@ async fn send(
     if status == reqwest::StatusCode::UNAUTHORIZED {
         anyhow::bail!("err.sessionExpired");
     }
-    if !status.is_success() {
-        return Err(explain(status, &text));
-    }
-    Ok(text)
+    Ok((status, text))
 }
 
 #[cfg(test)]
@@ -553,6 +617,10 @@ mod tests {
         assert!(!a.enabled);
         assert!(parse_authenticator(r#"{"enabled":false,"key":""}"#).is_err(), "an empty secret is a refusal");
         assert!(!format!("{a:?}").contains("JBSWY3DPEHPK3PXP"), "the secret leaked into Debug");
+        let nested = parse_authenticator(r#"{"authenticator":{"enabled":true,"key":"JBSWY3DPEHPK3PXP"},"userVerificationToken":"t"}"#)
+            .expect("parses");
+        assert!(nested.enabled && nested.key == a.key);
+        assert_eq!(nested.user_verification_token.as_deref(), Some("t"));
     }
 
     #[test]
@@ -566,6 +634,10 @@ mod tests {
         assert!(enabled.enabled);
         let off = parse_email_two_factor(r#"{"email":null,"enabled":false}"#).expect("parses");
         assert!(!off.enabled && off.email.is_none());
+        let nested = parse_email_two_factor(r#"{"email":{"enabled":true,"email":"k@example.com"},"userVerificationToken":"t"}"#)
+            .expect("parses");
+        assert!(nested.enabled && nested.email.as_deref() == Some("k@example.com"));
+        assert_eq!(nested.user_verification_token.as_deref(), Some("t"));
     }
 
     #[test]

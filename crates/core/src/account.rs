@@ -59,6 +59,9 @@ pub struct AuthenticatorSetup {
     /// `otpauth://totp/...`, for the QR code.
     pub otpauth: String,
     pub enabled: bool,
+    /// Goes back with the code: the server takes this secret only with it.
+    #[serde(default)]
+    pub verification: Option<String>,
 }
 
 impl std::fmt::Debug for AuthenticatorSetup {

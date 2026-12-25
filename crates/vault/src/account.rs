@@ -613,6 +613,7 @@ impl Vault {
             otpauth: otpauth_url(&self.account.email, &raw.key),
             key: raw.key,
             enabled: raw.enabled,
+            verification: raw.user_verification_token,
         })
     }
 
@@ -621,6 +622,7 @@ impl Vault {
         password: &str,
         key: &str,
         token: &str,
+        verification: Option<&str>,
     ) -> anyhow::Result<TwoFactorStatus> {
         let token: String = token.chars().filter(|c| !c.is_whitespace()).collect();
         if token.is_empty() {
@@ -629,7 +631,7 @@ impl Vault {
         let hash = self.master_key_checked(password)?.password_hash(password);
         self.with_token(|s, t| {
             let (hash, key, token) = (hash.clone(), key.to_string(), token.clone());
-            async move { api::enable_authenticator(&s, &t, &hash, &key, &token).await }
+            async move { api::enable_authenticator(&s, &t, &hash, &key, &token, verification).await }
         })
         .await?;
         tracing::info!("the authenticator was turned on");

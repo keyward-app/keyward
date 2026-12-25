@@ -279,7 +279,13 @@ pub enum Request {
     /// The secret for an authenticator app (a new one or the current one).
     TwoFactorAuthenticatorSetup { master_password: Secret },
     /// Turn the authenticator on, confirming with a code.
-    TwoFactorAuthenticatorEnable { master_password: Secret, key: Secret, token: Secret },
+    TwoFactorAuthenticatorEnable {
+        master_password: Secret,
+        key: Secret,
+        token: Secret,
+        #[serde(default)]
+        verification: Option<Secret>,
+    },
     TwoFactorEmailSetup { master_password: Secret },
     /// Send a check code to the second factor's email.
     TwoFactorEmailSend { master_password: Secret, email: String },

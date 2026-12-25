@@ -945,13 +945,16 @@ export class DaemonBackend implements Backend {
   async twoFactorStatus(): Promise<CoreTwoFactorStatus> {
     return twoFactorOf(await invoke<DaemonTwoFactor>("two_factor_status"));
   }
+  /// The server ties the secret it gave to this token and wants both back.
+  private authenticatorVerification: string | null = null;
   async authenticatorSetup(password: string): Promise<{ key: Revealed; otpauth: Revealed }> {
     const s = await invoke<DaemonAuthenticator>("two_factor_authenticator_setup", { masterPassword: password });
     if (typeof s.key !== "string" || typeof s.otpauth !== "string" || !s.otpauth.startsWith("otpauth://")) throw new Error("the daemon's authenticator secret does not read");
+    this.authenticatorVerification = s.verification;
     return { key: held(s.key), otpauth: held(s.otpauth) };
   }
   async authenticatorEnable(password: string, key: string, code: string): Promise<CoreTwoFactorStatus> {
-    return twoFactorOf(await invoke<DaemonTwoFactor>("two_factor_authenticator_enable", { masterPassword: password, key, token: code }));
+    return twoFactorOf(await invoke<DaemonTwoFactor>("two_factor_authenticator_enable", { masterPassword: password, key, token: code, verification: this.authenticatorVerification }));
   }
   async emailTwoFactorSetup(password: string): Promise<{ email: string }> {
     const s = await invoke<DaemonEmailSetup>("two_factor_email_setup", { masterPassword: password });

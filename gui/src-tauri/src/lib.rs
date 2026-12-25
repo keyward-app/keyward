@@ -433,8 +433,13 @@ async fn two_factor_authenticator_setup(master_password: Secret) -> Result<Authe
 }
 
 #[tauri::command]
-async fn two_factor_authenticator_enable(master_password: Secret, key: Secret, token: Secret) -> Result<TwoFactorStatus, String> {
-    two_factor_op(Request::TwoFactorAuthenticatorEnable { master_password, key, token }).await
+async fn two_factor_authenticator_enable(
+    master_password: Secret,
+    key: Secret,
+    token: Secret,
+    verification: Option<Secret>,
+) -> Result<TwoFactorStatus, String> {
+    two_factor_op(Request::TwoFactorAuthenticatorEnable { master_password, key, token, verification }).await
 }
 
 #[tauri::command]

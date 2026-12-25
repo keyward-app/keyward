@@ -293,7 +293,7 @@ export type AccountProfile = {
 
 export type TwoFactorOther = { provider: number; name: string };
 export type TwoFactorStatus = { authenticator: boolean; email: boolean; others: TwoFactorOther[] };
-export type AuthenticatorSetup = { key: string; otpauth: string; enabled: boolean };
+export type AuthenticatorSetup = { key: string; otpauth: string; enabled: boolean; verification: string | null };
 export type EmailTwoFactorSetup = { email: string; enabled: boolean };
 
 export type Device = {

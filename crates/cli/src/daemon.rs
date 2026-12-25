@@ -2347,11 +2347,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             }
         }
 
-        Request::TwoFactorAuthenticatorEnable { master_password, key, token } => {
+        Request::TwoFactorAuthenticatorEnable { master_password, key, token, verification } => {
             let Some(vault) = shared.lock().await.active().cloned() else {
                 return Response::error(keyward_core::fault!("err.noAccount"));
             };
-            match vault.authenticator_enable(&master_password, &key, &token).await {
+            match vault.authenticator_enable(&master_password, &key, &token, verification.as_ref().map(|v| v.as_str())).await {
                 Ok(status) => Response::TwoFactorStatus { status },
                 Err(e) => Response::error(e),
             }
