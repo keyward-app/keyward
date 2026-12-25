@@ -1,0 +1,73 @@
+name: Keyward
+options:
+  bundleIdPrefix: app.keyward
+  deploymentTarget: { iOS: "18.0" }
+  developmentLanguage: en
+packages:
+  KeywardKit: { path: KeywardKit }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  Keyward:
+    type: application
+    platform: iOS
+    sources: [App, Shared, Resources]
+    dependencies:
+      - package: KeywardKit
+      - target: KeywardAutoFill
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.keyward.ios } }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: keyward
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        UILaunchScreen: {}
+        NSFaceIDUsageDescription: Face ID unlocks your vault.
+        NSCameraUsageDescription: The camera reads QR codes for one-time codes and passkey sign-in.
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: App/Keyward.entitlements
+      properties: &entitlements
+        com.apple.security.application-groups: [group.app.keyward.ios]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+  KeywardAutoFill:
+    type: app-extension
+    platform: iOS
+    sources: [AutoFill, Shared, Resources]
+    dependencies:
+      - package: KeywardKit
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.keyward.ios.autofill } }
+    info:
+      path: AutoFill/Info.plist
+      properties:
+        CFBundleDisplayName: keyward
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        NSFaceIDUsageDescription: Face ID unlocks your vault.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              ProvidesPasskeys: true
+              ProvidesOneTimeCodes: true
+              ProvidesTextToInsert: true
+              SupportsSavePasswordCredentials: true
+              SupportsGeneratePasswordCredentials: true
+    entitlements:
+      path: AutoFill/KeywardAutoFill.entitlements
+      properties: *entitlements
+schemes:
+  Keyward:
+    build: { targets: { Keyward: all } }
+    run: { config: Debug }

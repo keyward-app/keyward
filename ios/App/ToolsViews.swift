@@ -1,0 +1,155 @@
+import AuthenticationServices
+import KeywardKit
+import PhotosUI
+import SwiftUI
+import VisionKit
+
+struct GeneratorView: View {
+    var use: ((String) -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var options = Generator.Password()
+    @State private var password = Generator.password()
+    @Environment(\.isSceneCaptured) private var captured
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(verbatim: captured ? "••••••••••" : password).font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
+                .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
+            VStack(spacing: 6) {
+                HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.title3.weight(.semibold)).monospacedDigit() }
+                Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).accessibilityLabel(Text("Length"))
+            }
+            .padding(18).card()
+            HStack(spacing: 10) {
+                chip("ABC", "Capital letters", $options.upper)
+                chip("abc", "Small letters", $options.lower)
+                chip("123", "Digits", $options.digits)
+                chip("#$&", "Symbols", $options.symbols)
+            }
+            Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
+            HStack(spacing: 10) {
+                Button { password = Generator.password(options) } label: {
+                    Image(systemName: "arrow.clockwise").font(.title3).frame(width: 32, height: 38)
+                }
+                .glassButton().foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
+                PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
+                    if let use { use(password); dismiss() } else { Shared.copy(password) }
+                }
+            }
+        }
+        .padding(16).fitted().page().spokenTitle("Generator")
+        .onChange(of: options) { password = Generator.password(options) }
+    }
+
+    private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
+        Button { on.wrappedValue.toggle() } label: {
+            Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? .white : .primary)
+                .frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
+                .background(on.wrappedValue ? Theme.accent : Theme.cell, in: .rect(cornerRadius: Theme.control))
+        }
+        .buttonStyle(Press()).accessibilityLabel(Text(title)).accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
+    }
+}
+
+/// Reads a one-time code's QR, and hands a site's passkey QR (`FIDO:/`) to iOS,
+/// which talks to the computer and then asks keyward for the passkey.
+struct ScannerView: View {
+    /// Set where a Google Authenticator export is welcome.
+    var imported: (([GoogleExport.Entry]) -> Void)?
+    let found: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var note: LocalizedStringKey?
+    @State private var parts: [Int: GoogleExport] = [:]
+    @State private var pictures: [PhotosPickerItem] = []
+    @State private var done = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
+                    Scanner(read: read).ignoresSafeArea(edges: .bottom)
+                } else {
+                    ContentUnavailableView("The camera is not available", systemImage: "camera", description: Text("Allow the camera in Settings, or paste the code."))
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if let note { Text(note).font(.kwSmall) }
+                    if !parts.isEmpty { Button("Import what is read") { finish() } }
+                    HStack(spacing: 12) {
+                        PhotosPicker(selection: $pictures, maxSelectionCount: 10, matching: .images) { Label("From a picture", systemImage: "photo") }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        PasteButton(payloadType: String.self) { strings in Task { @MainActor in strings.first.map(read) } }
+                            .buttonBorderShape(.capsule)
+                    }
+                }
+                .padding(16)
+            }
+            .spokenTitle("Scan a QR code").navigationBarTitleDisplayMode(.inline)
+            .onChange(of: pictures) { _, picked in
+                guard !picked.isEmpty else { return }
+                pictures = []
+                Task { await read(picked) }
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+
+    private func read(_ picked: [PhotosPickerItem]) async {
+        for picture in picked {
+            guard let data = try? await picture.loadTransferable(type: Data.self) else { note = "The picture could not be opened."; continue }
+            let texts = await QRPicture.read(data)
+            if texts.isEmpty { note = "There is no QR code in the picture." }
+            texts.forEach(read)
+        }
+    }
+
+    private func finish() {
+        done = true
+        imported?(parts.sorted { $0.key < $1.key }.flatMap(\.value.entries))
+        dismiss()
+    }
+
+    private func read(_ text: String) {
+        guard !done else { return }
+        if let export = GoogleExport(text) {
+            guard imported != nil else { note = "This is a Google Authenticator export. Scan it on the Codes screen."; return }
+            if parts.values.first?.batch != export.batch { parts = [:] }
+            parts[export.part] = export
+            if parts.count == export.parts { finish() } else { note = "\(parts.count) of \(export.parts) codes read. Show the next one." }
+        } else if text.uppercased().hasPrefix("FIDO:/"), let url = URL(string: text) {
+            openURL(url) { if $0 { dismiss() } else { note = "Open the Camera app and point it at this code." } }
+        } else if TOTP(text) != nil {
+            done = true
+            found(text)
+            dismiss()
+        } else {
+            note = "This is not a one-time code or a passkey."
+        }
+    }
+}
+
+private struct Scanner: UIViewControllerRepresentable {
+    let read: (String) -> Void
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], isHighlightingEnabled: true)
+        scanner.delegate = context.coordinator
+        try? scanner.startScanning()
+        return scanner
+    }
+
+    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) { context.coordinator.read = read }
+    func makeCoordinator() -> Coordinator { Coordinator(read) }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        var read: (String) -> Void
+        init(_ read: @escaping (String) -> Void) { self.read = read }
+
+        func dataScanner(_ scanner: DataScannerViewController, didAdd added: [RecognizedItem], allItems: [RecognizedItem]) {
+            for case .barcode(let code) in added { if let text = code.payloadStringValue { read(text); return } }
+        }
+    }
+}

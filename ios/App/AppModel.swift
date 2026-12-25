@@ -1,0 +1,510 @@
+import KeywardKit
+import LocalAuthentication
+import SwiftUI
+
+@MainActor @Observable
+final class AppModel {
+    enum Phase: Equatable { case signedOut, locked, unlocked }
+
+    struct Profile: Identifiable {
+        let slot: String
+        let account: Account
+        var id: String { slot }
+    }
+
+    /// The place for an account that is being added.
+    struct NewAccount: Identifiable { let id: String }
+
+    private(set) var profiles: [Profile] = []
+    private(set) var slot = Shared.slot
+    var adding: NewAccount?
+    /// Those already opened switch without a password; `lock` closes them all.
+    private var vaults: [String: Vault] = [:]
+
+    private(set) var phase = Phase.signedOut {
+        didSet { if phase != .unlocked { AttachmentTempStore.shared.cleanup() } }
+    }
+    private(set) var account: Account?
+    private(set) var snapshot: Snapshot?
+    private var running: Task<Void, Never>?
+    var syncing: Bool { running != nil }
+    private(set) var hasPIN = false
+    private(set) var syncedAt: Date?
+    private(set) var biometricOn = false
+    /// Opening the app asks for a face at once; locking it by hand does not.
+    private(set) var asksOnOpen = true
+    var offersBiometric = false
+    var problem: String?
+
+    private(set) var vault: Vault?
+    private var leftAt: Date?
+    /// The last touch or typed letter.
+    private var usedAt = Date.now
+    var joined: String?
+    /// The account to come back to from the false vault.
+    private var homeSlot = Shared.slot
+
+    var items: [Item] { snapshot?.items.filter { !$0.isTrashed } ?? [] }
+    /// Ids only, newest first.
+    private var recent: [String] = []
+
+    func noteOpened(_ id: String) {
+        recent = Array(([id] + recent.filter { $0 != id }).prefix(48))
+        Shared.defaults.set(recent, forKey: Shared.key("opened"))
+    }
+
+    /// Folders and collections picked last, by id.
+    private var picked: [String] = []
+
+    func notePicked(_ id: String) {
+        picked = Array(([id] + picked.filter { $0 != id }).prefix(8))
+        Shared.defaults.set(picked, forKey: Shared.key("places"))
+    }
+
+    var placeCounts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for item in items { for id in item.collectionIDs + [item.folderID].compactMap({ $0 }) { counts[id, default: 0] += 1 } }
+        return counts
+    }
+
+    /// Picked last first, then the fullest.
+    func byUse(_ places: [Place]) -> [Place] {
+        let counts = placeCounts
+        func rank(_ place: Place) -> (Int, Int) {
+            let id = place.id ?? ""
+            return (picked.firstIndex(of: id) ?? picked.count, -(counts[id] ?? 0))
+        }
+        return places.map { ($0, rank($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    /// Favourites, then what was opened last, then what was changed last.
+    func byUse(_ items: [Item]) -> [Item] {
+        let place = Dictionary(uniqueKeysWithValues: recent.enumerated().map { ($1, $0) })
+        struct Ranked {
+            let item: Item
+            let rank: Int
+            let changed: String
+        }
+        let ranked: [Ranked] = items.map { item in
+            let opened = place[item.id] ?? 1000
+            return Ranked(item: item, rank: item.isFavorite ? opened - 10_000 : opened, changed: item.changed)
+        }
+        return ranked.sorted { $0.rank == $1.rank ? $0.changed > $1.changed : $0.rank < $1.rank }.map(\.item)
+    }
+
+    var trash: [Item] { snapshot?.items.filter(\.isTrashed) ?? [] }
+
+    init() {
+        do {
+            profiles = try Shared.slots.compactMap { slot in try Shared.storage(slot).account().map { Profile(slot: slot, account: $0) } }
+            guard let profile = profiles.first(where: { $0.slot == slot }) ?? profiles.first else { return }
+            try take(profile)
+            phase = .locked
+        } catch { problem = describe(error) }
+    }
+
+    func start() async {
+        AttachmentTempStore.shared.cleanup()
+        hasPIN = await vault?.hasPIN ?? false
+        #if DEBUG
+        await autoSignInForUITesting()
+        #endif
+    }
+
+    #if DEBUG
+    /// Test seam: `-kwServer <url> -kwEmail <e> -kwPassword <p>` signs in on launch.
+    private func autoSignInForUITesting() async {
+        let d = UserDefaults.standard
+        guard phase == .signedOut,
+              let srv = d.string(forKey: "kwServer"),
+              let email = d.string(forKey: "kwEmail"),
+              let pass = d.string(forKey: "kwPassword") else { return }
+        do {
+            let server = try Server(selfHosted: srv)
+            if case .done(let vault) = try await Vault.signIn(storage: Shared.storage, server: server, email: email, password: pass, second: nil, newDeviceCode: nil) {
+                await signedIn(vault)
+            }
+        } catch { problem = describe(error) }
+    }
+    #endif
+
+    func signedIn(_ vault: Vault, slot: String = Shared.slot) async {
+        // The form was closed while the server was answering.
+        if slot != self.slot, adding?.id != slot { try? Shared.forget(slot); return }
+        do {
+            guard let account = try Shared.storage(slot).account() else { throw VaultError.damaged }
+            // Signed in once more: the fresh session takes the old one's place.
+            for old in profiles where old.slot != slot && old.account.id == account.id && old.account.server == account.server {
+                await vaults.removeValue(forKey: old.slot)?.lock()
+                try Shared.forget(old.slot)
+                profiles.removeAll { $0.slot == old.slot }
+            }
+            let profile = Profile(slot: slot, account: account)
+            profiles.removeAll { $0.slot == slot }
+            profiles.append(profile)
+            Shared.slots = profiles.map(\.slot)
+            vaults[slot] = vault
+            adding = nil
+            try take(profile)
+        } catch { problem = describe(error); return }
+        await SiteIcons.shared.forget()
+        await opened()
+    }
+
+    private func take(_ profile: Profile) throws {
+        let vault = try vaults[profile.slot] ?? Vault(storage: Shared.storage(profile.slot), account: profile.account)
+        vaults[profile.slot] = vault
+        self.vault = vault
+        if slot != Wipe.decoy { homeSlot = slot }
+        slot = profile.slot
+        if slot != Wipe.decoy { Shared.slot = slot }
+        account = profile.account
+        snapshot = nil
+        running = nil
+        offersBiometric = false
+        biometricOn = Shared.defaults.bool(forKey: Shared.key("biometric", slot))
+        syncedAt = Shared.defaults.object(forKey: Shared.key("syncedAt")) as? Date
+        recent = Shared.defaults.stringArray(forKey: Shared.key("opened")) ?? []
+        picked = Shared.defaults.stringArray(forKey: Shared.key("places")) ?? []
+    }
+
+    func use(_ profile: Profile) async {
+        guard profile.slot != slot else { return }
+        do { try take(profile) } catch { problem = describe(error); return }
+        await SiteIcons.shared.forget()
+        if await vault?.isUnlocked == true { return await opened() }
+        await AutoFillIndex.clear()
+        hasPIN = await vault?.hasPIN ?? false
+        asksOnOpen = true
+        phase = .locked
+    }
+
+    private var freeSlot: String { (1...).lazy.map(String.init).first { slot in !self.profiles.contains { $0.slot == slot } }! }
+
+    func addAccount() {
+        dropUnfinished()
+        adding = NewAccount(id: freeSlot)
+    }
+
+    /// The keychain outlives a closed form and a deleted app.
+    func dropUnfinished() {
+        do { try Shared.forget(freeSlot) } catch { problem = describe(error) }
+    }
+
+    func unlock(password: String) async throws {
+        if try await Wipe.isCode(password) { return try await spring(password) }
+        let vault = vault
+        try await Wipe.counting { try await vault?.unlock(password: password) }
+        await opened()
+    }
+    func unlock(pin: String) async throws {
+        if try await Wipe.isCode(pin) { return try await spring(pin) }
+        let vault = vault
+        do { try await Wipe.counting { try await vault?.unlock(pin: pin) } } catch {
+            if Wipe.isBait(pin) { return try await Wipe.run() }
+            hasPIN = await vault?.hasPIN ?? false
+            throw error
+        }
+        await opened()
+    }
+    func unlockBiometric() async throws {
+        do { try await vault?.unlock(biometric: Shared.biometricContext()) } catch VaultError.notFound {
+            // The system drops the key when the enrolled faces or fingers change.
+            keepBiometric(false)
+            Shared.defaults.removeObject(forKey: Shared.key("biometricOffered"))
+            throw APIError.refused(String(spoken: "The faces or fingers on this phone have changed. Use your password, then turn this on again."))
+        }
+        await opened()
+    }
+
+    func takeAskOnOpen() -> Bool {
+        defer { asksOnOpen = false }
+        return asksOnOpen && biometricOn
+    }
+
+    private func opened() async {
+        guard await vault?.isUnlocked == true else { return }
+        await reload()
+        phase = .unlocked
+        hasPIN = await vault?.hasPIN ?? false
+        if !biometricOn, Shared.biometry()?.ready == true, !Shared.defaults.bool(forKey: Shared.key("biometricOffered")) {
+            Shared.defaults.set(true, forKey: Shared.key("biometricOffered"))
+            offersBiometric = true
+        }
+        Task { await sync() }
+    }
+
+    private func reload() async {
+        guard let vault else { return }
+        do {
+            let fresh = try await vault.snapshot()
+            if vault === self.vault { snapshot = fresh }
+        } catch { if vault === self.vault { problem = describe(error) } }
+    }
+
+    func lock() async {
+        for vault in vaults.values { await vault.lock() }
+        await closeDecoy()
+        snapshot = nil
+        offersBiometric = false
+        if account != nil { phase = .locked }
+    }
+
+    /// The lock screen never shows the false vault.
+    private func closeDecoy() async {
+        await decoy?.lock()
+        decoy = nil
+        vaults[Wipe.decoy] = nil
+        guard inDecoy, let home = profiles.first(where: { $0.slot == homeSlot }) ?? profiles.first else { return }
+        do { try take(home) } catch { problem = describe(error) }
+        hasPIN = await vault?.hasPIN ?? false
+    }
+
+    func lockByHand() async {
+        asksOnOpen = false
+        await lock()
+    }
+
+    func signOut() async {
+        if inDecoy { decoy = nil }
+        do { try await vault?.signOut() } catch { problem = describe(error); return }
+        await AutoFillIndex.clear()
+        vaults[slot] = nil
+        profiles.removeAll { $0.slot == slot }
+        if let next = profiles.first {
+            do { try Shared.forget(slot) } catch { problem = describe(error) }
+            Shared.slots = profiles.map(\.slot)
+            return await use(next)
+        }
+        dropDecoy()
+        Shared.eraseDefaults()
+        await reset()
+    }
+
+    func wipe() async {
+        do { try await Wipe.run() } catch { problem = describe(error) }
+    }
+
+    /// The code was given up: the real vaults go, the false one opens in their place.
+    private func spring(_ code: String) async throws {
+        guard let false_ = try Wipe.decoyVault() else { return try await Wipe.run() }
+        try await false_.unlock(password: code)
+        let filled = try await !false_.snapshot().items.isEmpty
+        await false_.lock()
+        try await Wipe.run(sparing: filled)
+        guard filled, let account = try Shared.storage("").account() else { return }
+        await reset(to: phase)
+        let vault = try Vault(storage: Shared.storage(""), account: account)
+        try await vault.unlock(password: code)
+        if code.allSatisfy(\.isNumber) { try await vault.setPIN(code) }
+        Shared.defaults.set(true, forKey: Shared.key("biometricOffered", ""))
+        await signedIn(vault, slot: "")
+    }
+
+    private var decoy: Vault?
+    var inDecoy: Bool { slot == Wipe.decoy }
+
+    /// False when the code would be a real PIN or password of some account.
+    func makeDecoy(email: String, code: String) async throws -> Bool {
+        guard try await isFree(code) else { return false }
+        guard let account else { throw VaultError.locked }
+        try Shared.forget(Wipe.decoy)
+        decoy = try await Vault.createLocal(storage: Shared.storage(Wipe.decoy), like: account, email: email, password: code)
+        return true
+    }
+
+    /// Throws `badPassword` when the current code is wrong.
+    func changeDecoy(from old: String, to code: String) async throws -> Bool {
+        guard let vault = try Wipe.decoyVault() else { throw VaultError.notFound }
+        try await vault.unlock(password: old)
+        guard try await isFree(code) else { return false }
+        try await vault.changeLocal(password: code)
+        decoy = vault
+        return true
+    }
+
+    private func isFree(_ code: String) async throws -> Bool {
+        for profile in profiles {
+            let vault = try vaults[profile.slot] ?? Vault(storage: Shared.storage(profile.slot), account: profile.account)
+            if try await vault.isSecret(code) { return false }
+        }
+        return true
+    }
+
+    var decoyIsOpen: Bool { decoy != nil }
+
+    /// The false vault in the usual screens, to be filled. The code is asked once until the app locks.
+    func enterDecoy() async throws {
+        guard let decoy, let account = try Shared.storage(Wipe.decoy).account() else { throw VaultError.notFound }
+        vaults[Wipe.decoy] = decoy
+        try take(Profile(slot: Wipe.decoy, account: account))
+        Shared.defaults.set(true, forKey: Shared.key("biometricOffered"))
+        await SiteIcons.shared.forget()
+        await opened()
+    }
+
+    /// Copies into the false vault; the real one is only read.
+    func copyToDecoy(_ chosen: [Item]) async throws {
+        guard let decoy, let snapshot else { throw VaultError.locked }
+        try await decoy.copyIn(chosen, folders: snapshot.folders)
+    }
+
+    func openDecoy(code: String) async throws {
+        guard let vault = try Wipe.decoyVault() else { throw VaultError.notFound }
+        try await vault.unlock(password: code)
+        decoy = vault
+    }
+
+    func leaveDecoy() async {
+        guard let home = profiles.first(where: { $0.slot == homeSlot }) ?? profiles.first else { return }
+        await use(home)
+    }
+
+    func dropDecoy() {
+        decoy = nil
+        do { try Shared.forget(Wipe.decoy) } catch { problem = describe(error) }
+    }
+
+    /// The first screen, as after installing.
+    func reset(to next: Phase = .signedOut) async {
+        decoy = nil
+        for vault in vaults.values { await vault.lock() }
+        vaults = [:]
+        profiles = []
+        adding = nil
+        running?.cancel()
+        running = nil
+        syncedAt = nil
+        slot = ""
+        await SiteIcons.shared.forget()
+        biometricOn = false
+        recent = []
+        picked = []
+        hasPIN = false
+        offersBiometric = false
+        snapshot = nil
+        vault = nil
+        account = nil
+        phase = next
+    }
+
+    /// Joins a sync already on its way. Its own task: a pull whose view redraws is cancelled, the sync is not.
+    func sync() async {
+        if let running { return await running.value }
+        guard let vault else { return }
+        let task = Task {
+            do { try await vault.sync() } catch VaultError.locked { return } catch { if vault === self.vault { problem = describe(error) } }
+            guard vault === self.vault else { return }
+            syncedAt = .now
+            Shared.defaults.set(syncedAt, forKey: Shared.key("syncedAt"))
+            await reload()
+            noteOrganizations()
+            await AutoFillIndex.update(items)
+        }
+        running = task
+        await task.value
+        if running == task { running = nil }
+    }
+
+    /// Runs a write and shows what the server now holds.
+    func write(_ work: (Vault) async throws -> Void) async throws {
+        guard let vault else { throw VaultError.locked }
+        try await work(vault)
+        await reload()
+        if vault === self.vault, await vault.isBehind {
+            problem = String(spoken: "Saved, but the new version did not load. Pull down to refresh.")
+        }
+        await AutoFillIndex.update(items)
+    }
+
+    func setBiometric(_ on: Bool) async {
+        do {
+            if on { try await Shared.confirmBiometry() }
+            try await vault?.setBiometric(on)
+            keepBiometric(on)
+        } catch LAError.userCancel, LAError.systemCancel, LAError.appCancel {} catch { problem = describe(error) }
+    }
+
+    private func keepBiometric(_ on: Bool) {
+        biometricOn = on
+        Shared.defaults.set(on, forKey: Shared.key("biometric"))
+    }
+
+    func setPIN(_ pin: String?) async {
+        do {
+            if let pin, try await Wipe.isCode(pin) { problem = String(spoken: "This is your erase code. Choose another PIN."); return }
+            try await vault?.setPIN(pin)
+        } catch { problem = describe(error) }
+        hasPIN = await vault?.hasPIN ?? false
+    }
+
+    private func closeOverdue(away: Double) async {
+        let strict = profiles.map { Shared.lockSeconds($0.slot) }.filter { $0 >= 0 }.min()
+        if inDecoy, let strict, away >= strict { return await lock() }
+        for (slot, vault) in vaults {
+            let limit = Shared.lockSeconds(slot)
+            guard limit >= 0, away >= limit else { continue }
+            await vault.lock()
+            if vault === self.vault, phase == .unlocked {
+                snapshot = nil
+                offersBiometric = false
+                phase = .locked
+            }
+        }
+    }
+
+    func used() { usedAt = .now }
+
+    /// A phone left lying open. Never sooner than 5 minutes: a half-filled form goes with the lock.
+    func watchIdle() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(10))
+            let idle = Date.now.timeIntervalSince(usedAt)
+            if leftAt == nil, idle >= 300 { await closeOverdue(away: idle) }
+        }
+    }
+
+    /// Whoever runs the server can add an organisation and read all that is saved there.
+    private func noteOrganizations() {
+        guard let now = snapshot?.organizations else { return }
+        let key = Shared.key("organizations")
+        if let before = Shared.defaults.stringArray(forKey: key) {
+            let new = now.filter { !before.contains($0.id) }
+            if !new.isEmpty { joined = new.map(\.name).joined(separator: ", ") }
+        }
+        Shared.defaults.set(now.map(\.id), forKey: key)
+    }
+
+    /// The phone itself was locked: no key waits in memory for the time to run out.
+    func phoneLocked() async { await closeOverdue(away: .infinity) }
+
+    /// iOS says that the phone is locked some seconds after the screen goes dark; asleep, the app would not hear it.
+    private func stayAwake() {
+        let app = UIApplication.shared
+        var id = UIBackgroundTaskIdentifier.invalid
+        id = app.beginBackgroundTask { app.endBackgroundTask(id) }
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            app.endBackgroundTask(id)
+        }
+    }
+
+    func scene(_ scene: ScenePhase) async {
+        switch scene {
+        case .background:
+            leftAt = .now
+            asksOnOpen = true
+            stayAwake()
+            await closeOverdue(away: 0)
+        case .active:
+            used()
+            // Cleared even while locked: a stale time would lock again right after Face ID closes.
+            defer { leftAt = nil }
+            guard let leftAt else { return }
+            let away = Date.now.timeIntervalSince(leftAt)
+            await closeOverdue(away: away)
+            if phase == .unlocked { Task { await sync() } }
+        default: break
+        }
+    }
+}

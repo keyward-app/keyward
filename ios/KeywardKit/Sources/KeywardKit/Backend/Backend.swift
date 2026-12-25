@@ -1,0 +1,64 @@
+import Foundation
+
+/// What a finished sign-in leaves behind.
+struct Entry: Sendable {
+    let account: Account
+    let tokens: Tokens
+    /// Skips the second factor on this device next time.
+    let remember: String?
+    let key: SymmetricKeyPair
+    let sync: JSON
+}
+
+enum SignInStep: Sendable {
+    case done(Entry)
+    case twoFactor(providers: [Int])
+    case newDevice
+}
+
+/// One kind of vault server: how it signs in, how its keys are derived, what its
+/// answers mean. `Vault` keeps the lock, the storage and the tokens, and knows
+/// nothing of any server's protocol.
+protocol Backend: Sendable {
+    /// `known`: the account last signed in here, to notice weakened key settings.
+    func signIn(email: String, password: String, second: SecondFactor?, newDeviceCode: String?, known: Account?) async throws -> SignInStep
+    func sendTwoFactorEmail(email: String, password: String) async throws
+    func refresh(_ tokens: Tokens) async throws -> Tokens
+    func sync(token: String) async throws -> JSON
+    func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON
+    /// The server's own icon service, so no third party learns which sites are in the vault.
+    func icon(domain: String, token: String) async throws -> Data?
+
+    /// The key a password opens, without the network. `APIError.badPassword` when it does not.
+    func key(password: String, account: Account) throws -> SymmetricKeyPair
+    /// What the copy on this device is sealed with.
+    func cacheKey(_ key: SymmetricKeyPair) -> SymmetricKeyPair
+    func open(_ sync: JSON, key: SymmetricKeyPair, account: Account) throws -> any VaultContents
+}
+
+extension Server {
+    func backend(deviceID: String) -> any Backend {
+        switch kind {
+        case .bitwarden: BitwardenBackend(server: self, deviceID: deviceID)
+        case .keyward: KeywardBackend(server: self, deviceID: deviceID)
+        }
+    }
+}
+
+/// An authorized request to the vault's server.
+typealias Call = @Sendable (_ method: String, _ path: [String], _ body: JSON?) async throws -> JSON
+
+/// An unlocked vault as one server keeps it. Writes only send: `Vault` syncs after them.
+protocol VaultContents: Sendable {
+    var snapshot: Snapshot { get }
+
+    /// Returns the item's id.
+    func save(_ draft: ItemDraft, _ call: Call) async throws -> String
+    func save(_ passkey: Passkey, in item: Item, _ call: Call) async throws
+    func trash(_ id: String, _ call: Call) async throws
+    func restore(_ id: String, _ call: Call) async throws
+    func deleteForever(_ id: String, _ call: Call) async throws
+    func createFolder(_ name: String, _ call: Call) async throws
+    func renameFolder(_ id: String, to name: String, _ call: Call) async throws
+    func deleteFolder(_ id: String, _ call: Call) async throws
+}

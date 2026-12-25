@@ -1,0 +1,321 @@
+import KeywardKit
+import SwiftUI
+
+struct SignInView: View {
+    enum Region: Hashable { case cloud, own }
+    enum Step: Equatable { case password, twoFactor([Int]), newDevice }
+
+    /// Where the account goes: an added one has a place of its own.
+    var slot = Shared.slot
+    @Environment(AppModel.self) private var model
+    @State private var region = Region.cloud
+    /// The Bitwarden cloud, .com or .eu, that accepted the password.
+    @State private var home: Server?
+    @State private var address = ""
+    @State private var email = ""
+    @State private var password = ""
+    /// The password once its field is emptied; see `emptied`.
+    @State private var held = ""
+    @State private var step = Step.password
+    @State private var provider = 0
+    @State private var code = ""
+    @State private var remember = true
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusals = 0
+    @State private var mismatch = false
+    /// A cloud named key settings too weak to send the password with.
+    @State private var weak = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Monogram(name: "k", icon: "lock.fill", size: 56).padding(.top, 48)
+                switch step {
+                case .password: credentials
+                case .twoFactor(let providers): twoFactor(providers)
+                case .newDevice:
+                    heading("Confirm this device", "We sent a code to \(email).")
+                    CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals)
+                }
+                FailureCard(failure: failure)
+                PrimaryButton(title: step == .password ? "Sign in" : "Continue", busy: busy, action: submit)
+                    .disabled(email.isEmpty || (step == .password ? password.isEmpty : code.count < (sixDigits ? CodeField.length : 1)))
+                if step != .password {
+                    Button("Back") { step = .password; password = held; code = ""; failure = nil }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+            .padding(.horizontal, 20).frame(maxWidth: 480).frame(maxWidth: .infinity)
+        }
+        .onChange(of: [email, password, address]) { if !busy { failure = nil; mismatch = false } }
+        .onChange(of: code) { if !busy, !code.isEmpty { failure = nil } }
+        .onChange(of: region) { failure = nil; mismatch = false }
+        .onChange(of: provider) { code = ""; failure = nil }
+        .page()
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func heading(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.kwTitle)
+            Text(detail).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var credentials: some View {
+        heading("Sign in", "Bitwarden, Vaultwarden or your own server.")
+        Picker("Server", selection: $region) {
+            Text(verbatim: "Bitwarden").tag(Region.cloud)
+            Text("Own server").tag(Region.own)
+        }
+        .pickerStyle(.segmented)
+        if region == .own { Field(title: "Server address", text: $address, mono: true, keyboard: .URL, content: .URL) }
+        Group {
+            Field(title: "Email", text: $email, keyboard: .emailAddress, content: .emailAddress, wrong: mismatch)
+            Field(title: "Master password", text: $password, secret: true, wrong: mismatch)
+        }
+        .refused(refusals)
+    }
+
+    @ViewBuilder private func twoFactor(_ providers: [Int]) -> some View {
+        let supported = providers.filter { [0, 1, 3].contains($0) }
+        if supported.isEmpty {
+            heading("Two-step login", "This account only allows security methods that are not supported here yet.")
+        } else {
+            heading("Two-step login", provider == 1 ? "Enter the code from the email." : provider == 3 ? "Touch your YubiKey in the field." : "Enter the code from your authenticator app.")
+            if supported.count > 1 {
+                Picker("Method", selection: $provider) {
+                    ForEach(supported, id: \.self) { Text($0 == 1 ? "Email" : $0 == 3 ? "YubiKey" : "App").tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+            if sixDigits { CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals) }
+            else { Field(title: "Code", text: $code, mono: true, keyboard: provider == 3 ? .default : .numberPad, content: .oneTimeCode, wrong: failure != nil).refused(refusals) }
+            if provider == 1 { Button("Send the email") { run { try await sendEmail() } }.frame(minHeight: 44) }
+            Toggle("Remember this device", isOn: $remember)
+        }
+    }
+
+    /// A YubiKey types a long code, and an own server may send longer ones by email.
+    private var sixDigits: Bool { step == .newDevice || provider == 0 || (provider == 1 && region == .cloud) }
+
+    private func submitCode() { if !busy { submit() } }
+
+    private func server() throws -> Server { region == .own ? try Server(selfHosted: address) : home ?? .us }
+
+    /// Only the password tells which cloud has the account: for an unknown email a
+    /// cloud invents key settings and a salt, sometimes weak ones.
+    private func signIn(second: SecondFactor?, newDeviceCode: String?) async throws -> Vault.SignIn {
+        func ask(_ server: Server) async throws -> Vault.SignIn {
+            try await Vault.signIn(storage: Shared.storage(slot), server: server, email: email, password: held,
+                                   second: second, newDeviceCode: newDeviceCode)
+        }
+        if step == .password { home = nil }
+        if region == .own || home != nil { return try await ask(server()) }
+        weak = false
+        for cloud in [Server.us, .eu] {
+            do {
+                let answer = try await ask(cloud)
+                home = cloud
+                return answer
+            } catch APIError.badPassword {
+            } catch CryptoError.kdfOutOfRange { weak = true }
+        }
+        throw APIError.badPassword
+    }
+
+    private var wrongPassword: Failure {
+        if region == .own {
+            Failure(title: String(spoken: "Wrong email or password"),
+                    text: String(spoken: "The server did not accept this pair. Open the eye and check the keyboard language and capital letters."))
+        } else {
+            Failure(title: String(spoken: "No such account and password"),
+                    text: weak
+                        ? String(spoken: "Neither bitwarden.com nor bitwarden.eu accepted them. If the account is old, raise its KDF iterations to 600000 in the web vault first.")
+                        : String(spoken: "Neither bitwarden.com nor bitwarden.eu accepted them. For Vaultwarden or keyward choose “Own server”."))
+        }
+    }
+
+    private func sendEmail() async throws {
+        try await Vault.sendTwoFactorEmail(storage: Shared.storage(slot), server: server(), email: email, password: held)
+    }
+
+    private func submit() {
+        run {
+            if step == .password { held = password }
+            let code = code.trimmingCharacters(in: .whitespaces)
+            var second: SecondFactor?
+            if case .twoFactor = step { second = .code(provider: provider, token: code, remember: remember) }
+            switch try await signIn(second: second, newDeviceCode: step == .newDevice ? code : nil) {
+            case .done(let vault):
+                await emptied($password)
+                held = ""
+                await model.signedIn(vault, slot: slot)
+            case .twoFactor(let providers):
+                await emptied($password)
+                provider = providers.first { [0, 1, 3].contains($0) } ?? 0
+                step = .twoFactor(providers)
+            case .newDevice:
+                await emptied($password)
+                step = .newDevice
+            }
+        }
+    }
+
+    private func run(_ work: @escaping () async throws -> Void) {
+        busy = true
+        failure = nil
+        mismatch = false
+        // The keyboard would cover the answer.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Task {
+            do { try await work() } catch {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    mismatch = error as? APIError == .badPassword
+                    failure = mismatch ? wrongPassword : Failure(error)
+                }
+                refusals += 1
+                // A code works once, and a new one would be typed in front of it.
+                if [.badTwoFactor, .badNewDeviceCode].contains(error as? APIError) { code = "" }
+            }
+            busy = false
+        }
+    }
+}
+
+/// A secure field that leaves the screen filled makes iOS offer to keep the
+/// master password in Apple's Passwords, so it is emptied and redrawn first.
+@MainActor private func emptied(_ field: Binding<String>) async {
+    field.wrappedValue = ""
+    try? await Task.sleep(for: .milliseconds(100))
+}
+
+struct LockView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scene
+    @State private var secret = ""
+    @State private var usePassword = false
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusals = 0
+    @State private var leaving = false
+    @State private var typing = false
+    @AppStorage("wipeOnLock", store: Shared.defaults) private var wipes = true
+    @AppStorage("trap", store: Shared.defaults) private var trap = false
+    @AppStorage("trapLink", store: Shared.defaults) private var link = false
+    private let biometry = Shared.biometry()
+
+    private var pin: Bool { model.hasPIN && !usePassword }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Spacer()
+            Monogram(name: "k", icon: "lock.fill", size: 56)
+            Text("Vault is locked").font(.kwTitle)
+            if model.profiles.count > 1 {
+                Menu {
+                    ForEach(model.profiles.filter { $0.slot != model.slot }) { other in
+                        Button { Task { await model.use(other) } } label: {
+                            Text(verbatim: other.account.email)
+                            Text(verbatim: other.account.server.base.host() ?? "")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(verbatim: model.account?.email ?? "").lineLimit(1).truncationMode(.middle)
+                        Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .foregroundStyle(.secondary).accessibilityHint(Text("Switches the account"))
+            } else {
+                Text(verbatim: model.account?.email ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            if let biometry, model.biometricOn, !typing { face(biometry) } else { typed }
+            Spacer()
+            if trap, link { Button("Forgot the password?") { Task { await model.wipe() } }.frame(maxWidth: .infinity, minHeight: 44) }
+            if trap, wipes { WipeButton() }
+            Button("Sign out") { leaving = true }.foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .padding(.horizontal, 20).frame(maxWidth: 480)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .page()
+        .onChange(of: scene, initial: true) { _, now in
+            if now == .active, model.takeAskOnOpen() { biometric() }
+        }
+        .confirmationDialog("Sign out and erase the vault from this phone?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+        }
+    }
+
+    @ViewBuilder private func face(_ biometry: Shared.Biometry) -> some View {
+        FailureCard(failure: failure)
+        PrimaryButton(title: "Unlock with \(biometry.name)", icon: biometry.icon, busy: busy, action: biometric)
+        Button(model.hasPIN ? "Use PIN or password" : "Use password") { typing = true; failure = nil }
+            .foregroundStyle(.primary).frame(maxWidth: .infinity, minHeight: 44)
+    }
+
+    @ViewBuilder private var typed: some View {
+        Field(title: pin ? "PIN" : "Master password", text: $secret, secret: true, keyboard: pin ? .numberPad : .default, wrong: failure != nil)
+            .id(pin).refused(refusals)
+            .onChange(of: secret) { if !secret.isEmpty { failure = nil } }
+        FailureCard(failure: failure)
+        PrimaryButton(title: "Unlock", busy: busy) {
+            let typed = secret, pin = pin
+            run {
+                await emptied($secret)
+                if pin { try await model.unlock(pin: typed) } else { try await model.unlock(password: typed) }
+            }
+        }
+        .disabled(secret.isEmpty)
+        HStack {
+            if let biometry, model.biometricOn {
+                Button { typing = false; biometric() } label: { Label(biometry.name, systemImage: biometry.icon) }
+            }
+            Spacer()
+            if model.hasPIN { Button(usePassword ? "Use PIN" : "Use password") { usePassword.toggle(); secret = "" } }
+        }
+        .foregroundStyle(Theme.accent).frame(minHeight: 44)
+    }
+
+    private func biometric() { run { try await model.unlockBiometric() } }
+
+    private func run(_ work: @escaping () async throws -> Void) {
+        busy = true
+        failure = nil
+        Task {
+            do { try await work() } catch VaultError.keychain(errSecUserCanceled) {} catch {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    failure = error as? APIError == .badPassword
+                        ? Failure(title: String(spoken: "Wrong master password"), text: String(spoken: "Open the eye and check the keyboard language and capital letters."))
+                        : Failure(error)
+                }
+                refusals += 1
+            }
+            secret = ""
+            busy = false
+        }
+    }
+}
+
+/// Asked once after the vault opens; Settings has the same switch.
+struct BiometricOffer: View {
+    let biometry: Shared.Biometry
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: biometry.icon).font(.system(size: 64)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            Text("Unlock with \(biometry.name)?").font(.title2.weight(.bold))
+            Text("No need to type the master password every time.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            PrimaryButton(title: "Turn on \(biometry.name)", icon: biometry.icon) {
+                Task { await model.setBiometric(true); dismiss() }
+            }
+            Button("Not now") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 36).padding(.bottom, 12)
+        .presentationDetents([.height(360)])
+    }
+}

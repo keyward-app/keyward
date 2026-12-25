@@ -1,0 +1,148 @@
+{
+ "email": "fixture@keyward.test",
+ "password": "keyward-test-pass-123",
+ "kdf_salt": "YyMrVUYyhahgCSND3shkJg==",
+ "protected_private_key": "AfEB7S2Gc4Z1VrJ0mWHPRGNMdgthyj+pMI83JRQnLAtPFp+lMN9gvuCNfMdK2hTIFCtsWxcxm1nKbPtv4gUkBu3C9JfcPERcGKpytY2AiG7hQzAhDxcX/ha1y5Xd",
+ "sync": {
+  "profile": {
+   "user_id": "96eb31ba-5246-4d57-a8e9-903c9ba9026c",
+   "email": "fixture@keyward.test",
+   "name": null,
+   "public_key": "AfsW5dXt+KqPyTFMA75S9qzdWj0R/Y41rv9gaxwRG+1Ae8N9zNvIqp0282+c/9eZPEZdAPAKv4Wa818GKP5mJxIncxtLmt+xhBwWgNVDxirGz466wcfze8ZMomk1QuqXDg==",
+   "identity_public_key": "utMFN92XUoizP1TFZUlfu/AEbh+4ET8t1aK4ZXZI2IQ=",
+   "protected_private_key": "AfEB7S2Gc4Z1VrJ0mWHPRGNMdgthyj+pMI83JRQnLAtPFp+lMN9gvuCNfMdK2hTIFCtsWxcxm1nKbPtv4gUkBu3C9JfcPERcGKpytY2AiG7hQzAhDxcX/ha1y5Xd",
+   "security_stamp": "3fac9548-b016-4f5c-a40d-2fa898ff8143"
+  },
+  "orgs": [
+   {
+    "id": "e2810563-1612-4b4d-86c2-ce760a05f8a0",
+    "name_enc": "AaG68Ufk2hmilImnH2CKOgKnNICHKD862PA7nB1NDUs8xbw7Tw==",
+    "role": "owner",
+    "wrapped_org_key": "AUM5JEawF/Wf1OmoDrlTwDkZ0d2mXz2O6fDXTMYECR1vG0IubYbYWuUjYpzwuh4SFCIoCNHzu9DgFt5WH/ZAaGiUBTCiSopkeHkfLxOU7q8W",
+    "disabled_builtins": [],
+    "revision_date": "2026-12-25T19:11:53.859919Z",
+    "revision": 1,
+    "is_personal": true
+   },
+   {
+    "id": "9148df55-6871-42a4-8361-dd6b6802d70a",
+    "name_enc": "AeuLn9nbO3t3m2BzPBXtvrhzS7RRj6EFcQ3KCztLwHbH",
+    "role": "owner",
+    "wrapped_org_key": "AcVWHMu8thTkgRpRXV7iDjkC5FCOi12nntbuA7JsIe5V1PAkGm7YtB2BZXSfGp2CN7aFo+1NNxXQ0CEFUHqKdz9r1TkTBsDf6uQGv05KuRKs",
+    "disabled_builtins": [],
+    "revision_date": "2026-12-25T19:11:55.243328Z",
+    "revision": 13,
+    "is_personal": false
+   }
+  ],
+  "vaults": [
+   {
+    "id": "9beceeb4-d80a-4c24-ac48-27f2eb9f4a1f",
+    "org_id": "e2810563-1612-4b4d-86c2-ce760a05f8a0",
+    "name_enc": "AVAzu5Aqj+oiDDhqWuBTB8LernA8Pl3Chs9F1Uo4hhX/a98w",
+    "is_default": true,
+    "role": "write",
+    "wrapped_vault_key": "AZcZneRTXpTZ/+Sfd3Fqj26GzA171SPQwuOLPexvxkc2iA5iMcOVB0PFhnAuP4GuH3UD303csmCsljA1FIqfAIwxZTgjDUFpp6EuQZUATYEF",
+    "key_version": 1,
+    "needs_rotation": false,
+    "revision_date": "2026-12-25T19:11:55.240871Z",
+    "revision": 12
+   },
+   {
+    "id": "f038d1bc-1da8-43e3-8f47-df8b6847260a",
+    "org_id": "9148df55-6871-42a4-8361-dd6b6802d70a",
+    "name_enc": "AQmx0jbC3k+Fis5xuPScXT4gRaCjI3ztW+Pi02LCtHCg",
+    "is_default": true,
+    "role": "write",
+    "wrapped_vault_key": "Acw31bIuQcUeqBmq/WK4NpVvQVHq8bmRu6vXCDmazCgoCqB+l+A7Vi7igmT1ACc9ZKYv1mljgtOE2argLp/7sNu3cpzM3SDdVuo3vpQDyDrx",
+    "key_version": 1,
+    "needs_rotation": false,
+    "revision_date": "2026-12-25T19:11:56.602112Z",
+    "revision": 18
+   }
+  ],
+  "templates": [],
+  "folders": [
+   {
+    "id": "d6693cd7-f385-427c-9350-3be1a8f923a8",
+    "vault_id": "9beceeb4-d80a-4c24-ac48-27f2eb9f4a1f",
+    "name_enc": "AeDEkESuQq2gWbAACGRvBQDgLDdp1W/2cyEWt5SityY0",
+    "revision_date": "2026-12-25T19:11:55.23123Z",
+    "revision": 5
+   }
+  ],
+  "items": [
+   {
+    "id": "e2c5f819-e9bb-45bd-9ff1-ee42e09becf8",
+    "vault_id": "9beceeb4-d80a-4c24-ac48-27f2eb9f4a1f",
+    "folder_id": "d6693cd7-f385-427c-9350-3be1a8f923a8",
+    "item_type": "login",
+    "data_enc": "AWX8zNMncvR7YO3MvQL6ig/+B5Fa/KK2Ysw1qYSK4o7Pf60lDw8SSMAXzu4P6TqWtw5fVKAoAtMIQmzIMX4LyGsa5/RFMycey6u/7GPuRCKs8Br5nCcsayfaka1SZWEbo+/0+1QVzlti1TBJ6z1C4nGeQ3NtF0sur/OSkEojDGv9",
+    "key_version": 1,
+    "meta": {
+     "color": "#fff"
+    },
+    "favorite": true,
+    "archived_at": null,
+    "deleted_at": null,
+    "blind_idx": [],
+    "revision_date": "2026-12-25T19:11:55.234722Z",
+    "revision": 7
+   },
+   {
+    "id": "430041f1-b5ba-46a5-a596-d91278e1dcdb",
+    "vault_id": "9beceeb4-d80a-4c24-ac48-27f2eb9f4a1f",
+    "folder_id": null,
+    "item_type": "login",
+    "data_enc": "AWvlQEkAK2g6XAR8m12h4YDM0ceB38LCHCU1EM7gp8SYyrvmsN+bJUzHKz1AV9THMufm6ijCUkIojzLl+2mxNHunSA2ya5deSqikbCGZRQ6+1SwFD/wuR/H7gB9OSi4/E5BD6vNb+tQ/ZvAjpiXOgRu2VRaiRQ==",
+    "key_version": 1,
+    "meta": {},
+    "favorite": false,
+    "archived_at": null,
+    "deleted_at": null,
+    "blind_idx": [],
+    "revision_date": "2026-12-25T19:11:55.23764Z",
+    "revision": 9
+   },
+   {
+    "id": "9347e916-1c4f-4a45-b9c5-391da2bbcc97",
+    "vault_id": "9beceeb4-d80a-4c24-ac48-27f2eb9f4a1f",
+    "folder_id": null,
+    "item_type": "database",
+    "data_enc": "AY/W0flq38a4jLpk9JSCJtan9SEL0VqesseL6xupLjk8l+2ClxGMpnbm/9+tziC36XljNaRg6D7MQ5/070Y4eN+03m+dB0qwJaV29/OZ+GkEvPUPf6eXeF7M8BoIAWmlgTRmXCyiveYrrAIlx00myX2rBLdJDJiBF/4w4qTUveDj",
+    "key_version": 1,
+    "meta": {},
+    "favorite": false,
+    "archived_at": null,
+    "deleted_at": null,
+    "blind_idx": [],
+    "revision_date": "2026-12-25T19:11:55.240529Z",
+    "revision": 11
+   },
+   {
+    "id": "8d5a3762-c4c2-4da5-a70f-f82a3b718e3b",
+    "vault_id": "f038d1bc-1da8-43e3-8f47-df8b6847260a",
+    "folder_id": null,
+    "item_type": "login",
+    "data_enc": "AYkTeOa/iHcFKQA4HyD5iAB8NCmnHCpmgtJJgs+bk7mqXcfeYPqRWxy+Q50T0bdtbOQ7fg2iaSSzOD96QdaRoCWexSUBCAn3J1Ue5VX7JFA=",
+    "key_version": 1,
+    "meta": {},
+    "favorite": false,
+    "archived_at": null,
+    "deleted_at": null,
+    "blind_idx": [],
+    "revision_date": "2026-12-25T19:11:56.601766Z",
+    "revision": 17
+   }
+  ],
+  "deleted": {
+   "items": [],
+   "folders": [],
+   "templates": [],
+   "vaults": [],
+   "orgs": []
+  },
+  "revoked_vaults": [],
+  "revision": 18
+ }
+}

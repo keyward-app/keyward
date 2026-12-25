@@ -1,0 +1,173 @@
+import AuthenticationServices
+import KeywardKit
+import LocalAuthentication
+import UIKit
+
+enum Shared {
+    static let group = "group.app.keyward.ios"
+
+    /// Full build shares a vault with the AutoFill extension through the app group.
+    /// A free personal team cannot sign an app group, so when the container is
+    /// absent we fall back to this app's own sandbox — the vault still works,
+    /// only AutoFill (which needs the shared container) does not.
+    static let hasGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+
+    static var base: URL {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    /// Every account has a slot: its own directory, keychain service and settings.
+    /// The first one is unnamed, as it was when there was only one.
+    static func storage(_ slot: String) -> VaultStorage {
+        VaultStorage(directory: base.appending(path: slot.isEmpty ? "vault" : "vault-\(slot)"),
+                     keychain: Keychain(service: slot.isEmpty ? "app.keyward" : "app.keyward.\(slot)", accessGroup: hasGroup ? group : nil))
+    }
+
+    /// The account in use, in the app and in AutoFill.
+    static var storage: VaultStorage { storage(slot) }
+
+    static var slot: String {
+        get { defaults.string(forKey: "slot") ?? "" }
+        set { defaults.set(newValue, forKey: "slot") }
+    }
+
+    static var slots: [String] {
+        get { defaults.stringArray(forKey: "slots") ?? [""] }
+        set { defaults.set(newValue, forKey: "slots") }
+    }
+
+    /// A setting that belongs to one account.
+    static func key(_ name: String, _ slot: String = Shared.slot) -> String { slot.isEmpty ? name : "\(name).\(slot)" }
+
+    static func forget(_ slot: String) throws {
+        try storage(slot).forget()
+        for name in ["biometric", "biometricOffered", "opened", "places", "lockSeconds", "syncedAt"] { defaults.removeObject(forKey: key(name, slot)) }
+    }
+
+    /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.
+    static func lockSeconds(_ slot: String) -> Double {
+        (defaults.object(forKey: key("lockSeconds", slot)) ?? defaults.object(forKey: "lockSeconds")) as? Double ?? 60
+    }
+
+    /// Without the app group a suite named after it silently drops every write.
+    static var defaults: UserDefaults { hasGroup ? UserDefaults(suiteName: group)! : .standard }
+    static func eraseDefaults() {
+        let language = Language.current
+        defaults.removePersistentDomain(forName: hasGroup ? group : Bundle.main.bundleIdentifier!)
+        language.use()
+    }
+
+    struct Biometry {
+        let name: String
+        let icon: String
+        /// False when nothing is enrolled or the user refused this app.
+        let ready: Bool
+    }
+
+    static func biometry() -> Biometry? {
+        let context = LAContext()
+        let ready = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return switch context.biometryType {
+        case .faceID: Biometry(name: "Face ID", icon: "faceid", ready: ready)
+        case .touchID: Biometry(name: "Touch ID", icon: "touchid", ready: ready)
+        default: nil
+        }
+    }
+
+    static func confirmBiometry() async throws {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        _ = try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: String(spoken: "Unlock your vault"))
+    }
+
+    static func biometricContext() -> LAContext {
+        let context = LAContext()
+        context.localizedReason = String(spoken: "Unlock your vault")
+        context.localizedFallbackTitle = ""
+        return context
+    }
+
+    /// Stays on this device unless the user shares it, and wipes itself.
+    @MainActor static func copy(_ text: String) {
+        let seconds = defaults.object(forKey: "clipboardSeconds") as? Double ?? 30
+        var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: !defaults.bool(forKey: "clipboardShared")]
+        if seconds > 0 { options[.expirationDate] = Date.now.addingTimeInterval(seconds) }
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: options)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}
+
+extension Failure {
+    init(_ error: any Error) {
+        switch error {
+        case APIError.unreachable(let why):
+            self.init(title: String(spoken: "The server does not answer"), text: why, icon: "wifi.exclamationmark")
+        case APIError.rateLimited:
+            self.init(title: String(spoken: "Too many tries"), text: String(spoken: "The server asks to wait a minute."), icon: "hourglass")
+        case APIError.badTwoFactor, APIError.badNewDeviceCode:
+            self.init(title: String(spoken: "The code did not work"), text: String(spoken: "Type the newest code: an old one no longer works."))
+        case APIError.badServerURL:
+            self.init(title: String(spoken: "This is not a server address"), text: String(spoken: "It looks like https://vault.example.com."))
+        case VaultError.wrongPIN(let left):
+            self.init(title: String(spoken: "Wrong PIN"), text: String(spoken: "Tries left: \(left). Then only the master password opens the vault."))
+        case VaultError.pinWiped:
+            self.init(title: String(spoken: "The PIN is erased"), text: String(spoken: "Unlock with your master password."))
+        case CryptoError.kdfOutOfRange:
+            self.init(title: String(spoken: "Unsafe server settings"), text: String(spoken: "The server has no such account, or its key settings are too weak. The password was not sent."), icon: "exclamationmark.shield.fill")
+        default: self.init(title: String(spoken: "It did not work"), text: describe(error))
+        }
+    }
+}
+
+func describe(_ error: any Error) -> String {
+    switch error {
+    case APIError.badServerURL: String(spoken: "Enter an https:// server address.")
+    case APIError.unreachable(let why): String(spoken: "The server is unreachable: \(why)")
+    case APIError.badPassword: String(spoken: "Wrong email or master password.")
+    case APIError.badTwoFactor, APIError.badNewDeviceCode: String(spoken: "The code did not work. Try a fresh one.")
+    case APIError.rateLimited: String(spoken: "Too many tries. Wait a minute.")
+    case APIError.sessionEnded, APIError.unauthorized: String(spoken: "The server ended this session. Sign out and sign in again.")
+    case APIError.conflict: String(spoken: "The same value was changed on another device. Close the form to see it.")
+    case APIError.refused(let message): message
+    case APIError.status(let code): String(spoken: "The server answered \(code).")
+    case CryptoError.kdfOutOfRange: String(spoken: "The server asked for unsafe key settings, so the password was not sent.")
+    case VaultError.wrongPIN(let left): String(spoken: "Wrong PIN. Tries left: \(left)")
+    case VaultError.pinWiped: String(spoken: "The PIN is erased. Use your master password.")
+    case VaultError.keychain(errSecAuthFailed): String(spoken: "You were not recognised. Use your password or PIN.")
+    case VaultError.nameEmpty: String(spoken: "Give the item a name.")
+    case VaultError.noKeyForItem: String(spoken: "There is no key for this organisation.")
+    case PasskeyError.wrongSite: String(spoken: "This passkey belongs to another site.")
+    default: error.localizedDescription
+    }
+}
+
+/// Tells iOS what can be filled, so suggestions show above the keyboard. Only
+/// names and sites go there, never a secret.
+enum AutoFillIndex {
+    static func update(_ items: [Item]) async {
+        let store = ASCredentialIdentityStore.shared
+        guard await store.state().isEnabled else { return }
+        var out: [any ASCredentialIdentity] = []
+        for item in items where item.kind == .login && !item.isTrashed {
+            for uri in item.uris {
+                let site = ASCredentialServiceIdentifier(identifier: uri, type: uri.contains("://") ? .URL : .domain)
+                if item.canViewPassword, !item.subtitle.isEmpty {
+                    out.append(ASPasswordCredentialIdentity(serviceIdentifier: site, user: item.subtitle, recordIdentifier: item.id))
+                }
+                if item.hasTOTP {
+                    out.append(ASOneTimeCodeCredentialIdentity(serviceIdentifier: site, label: item.subtitle.isEmpty ? item.name : item.subtitle,
+                                                               recordIdentifier: item.id))
+                }
+            }
+            for passkey in item.passkeys {
+                guard let id = passkey.rawID else { continue }
+                out.append(ASPasskeyCredentialIdentity(relyingPartyIdentifier: passkey.rpID, userName: passkey.userName ?? item.subtitle,
+                                                       credentialID: id, userHandle: passkey.userHandle ?? Data(), recordIdentifier: item.id))
+            }
+        }
+        try? await store.replaceCredentialIdentities(out)
+    }
+
+    static func clear() async { try? await ASCredentialIdentityStore.shared.removeAllCredentialIdentities() }
+}

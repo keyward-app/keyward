@@ -1,0 +1,98 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import KeywardKit
+
+@Suite struct ItemTests {
+    private let key: SymmetricKeyPair
+    private let ring: KeyRing
+
+    init() throws {
+        key = try .generate()
+        ring = KeyRing(user: key, profile: [:])
+    }
+
+    private func login() throws -> JSON {
+        [
+            "id": "a1", "type": 1, "name": .string(try key.seal("GitHub")), "notes": nil, "futureField": ["kept": true],
+            "revisionDate": "2026-01-01T00:00:00Z", "favorite": false,
+            "login": [
+                "username": .string(try key.seal("me")), "password": .string(try key.seal("old")),
+                "uris": [["uri": .string(try key.seal("https://github.com")), "match": 3]],
+                "fido2Credentials": [["credentialId": "opaque"]],
+            ],
+        ]
+    }
+
+    @Test func anEmptyCodeIsNoCode() throws {
+        var raw = try login()
+        #expect(try #require(Item(raw: raw, ring: ring)).hasTOTP == false)
+        raw["login"]["totp"] = .string(try key.seal(""))
+        #expect(try #require(Item(raw: raw, ring: ring)).hasTOTP == false)
+        raw["login"]["totp"] = .string(try key.seal("GEZDGNBV"))
+        #expect(try #require(Item(raw: raw, ring: ring)).hasTOTP)
+    }
+
+    @Test func anEditKeepsWhatItDoesNotTouch() throws {
+        let raw = try login()
+        let item = try #require(Item(raw: raw, ring: ring))
+        var draft = ItemDraft(editing: item)
+        draft.name = "GitHub work"
+        let body = try draft.body(ring: ring)
+        #expect(body["futureField"] == raw["futureField"])
+        #expect(body["login"] == raw["login"])
+        #expect(body["lastKnownRevisionDate"] == "2026-01-01T00:00:00Z")
+        #expect(body["name"].text.flatMap(key.open) == "GitHub work")
+    }
+
+    @Test func aChangedPasswordGoesToHistory() throws {
+        let raw = try login()
+        var draft = ItemDraft(editing: try #require(Item(raw: raw, ring: ring)))
+        draft.values["password"] = "new"
+        let saved = try #require(Item(raw: try draft.body(ring: ring), ring: ring))
+        #expect(saved.value("password") == "new")
+        #expect(saved.passwordHistory.map(\.password) == ["old"])
+        #expect((saved.record as! BitwardenRecord).raw["login"]["fido2Credentials"] == raw["login"]["fido2Credentials"])
+    }
+
+    @Test func aPasskeyForTheSameUserIsReplaced() throws {
+        func make(_ user: UInt8) throws -> Passkey {
+            try Passkey.register(rpID: "github.com", userHandle: Data([user]), userName: "me", algorithms: [-7], verified: true).passkey
+        }
+        var item = try #require(Item(raw: try login(), ring: ring))
+        for user in [1, 1, 2] as [UInt8] { item = try #require(Item(raw: try item.body(adding: make(user)), ring: ring)) }
+        #expect(item.passkeys.map(\.userHandle) == [Data([1]), Data([2])])
+        // The record that does not open is still there.
+        #expect((item.record as! BitwardenRecord).raw["login"]["fido2Credentials"].array.count == 3)
+    }
+
+    @Test func anEmptyNameIsRefused() {
+        #expect(throws: VaultError.nameEmpty) { try ItemDraft(new: .login).body(ring: ring) }
+    }
+
+    @Test func aPINOpensOnlyItsOwnLock() throws {
+        let lock = try PINLock(pin: "1234", key: key)
+        #expect(try lock.open(pin: "1234").rawData() == key.rawData())
+        #expect(throws: CryptoError.macMismatch) { try lock.open(pin: "1235") }
+    }
+
+    @Test(.enabled(if: SecureEnclave.isAvailable)) func aPINLockOpensOnlyWithItsOwnChip() throws {
+        var lock = try PINLock(pin: "1234", key: key)
+        #expect(!lock.isOld)
+        lock.chip = try SecureEnclave.P256.KeyAgreement.PrivateKey().dataRepresentation
+        #expect(throws: CryptoError.macMismatch) { try lock.open(pin: "1234") }
+        lock.chip = nil
+        #expect(lock.isOld)
+        #expect(throws: CryptoError.macMismatch) { try lock.open(pin: "1234") }
+    }
+
+    @Test func generatedPasswordsHoldTheirRules() {
+        var options = Generator.Password()
+        options.avoidAmbiguous = true
+        for _ in 0..<200 {
+            let p = Generator.password(options)
+            #expect(p.count == 20 && p.contains(where: \.isUppercase) && p.contains(where: \.isLowercase) && p.contains(where: \.isNumber))
+            #expect(!p.contains { "IOl01".contains($0) })
+        }
+    }
+}
