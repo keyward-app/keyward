@@ -14,6 +14,7 @@ struct EditorView: View {
         NavigationStack {
             Form {
                 if let error { Section { FailureCard(failure: error).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
+                if draft.original == nil, let organization { Section { destination(organization) } }
                 Section {
                     Field(title: "Name", text: $draft.name, boxed: false)
                     ForEach(names, id: \.self) { name in
@@ -56,6 +57,18 @@ struct EditorView: View {
                 if count > 0 { Text(count, format: .number).foregroundStyle(.secondary) }
             }
         }
+    }
+
+    private var organization: Snapshot.Named? { model.snapshot?.organizations.first { $0.id == draft.organizationID } }
+
+    /// Everyone in the organization's collection will see the item: said before it is saved.
+    private func destination(_ organization: Snapshot.Named) -> some View {
+        Picker(selection: Binding { draft.collectionIDs.first } set: {
+            draft.collectionIDs = [$0].compactMap { $0 }
+            draft.folderID = nil
+        }) {
+            ForEach(model.snapshot?.writableCollections(of: organization.id) ?? []) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+        } label: { Label { Text(verbatim: organization.name) } icon: { Image(systemName: "building.2") } }
     }
 
     private var sites: some View {

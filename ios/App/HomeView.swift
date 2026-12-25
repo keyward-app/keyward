@@ -23,16 +23,29 @@ extension ItemKind {
     }
 }
 
-struct NewItem: Identifiable { let kind: ItemKind; var id: Int { kind.rawValue } }
+extension ItemKind {
+    var plural: LocalizedStringKey {
+        switch self {
+        case .login: "Logins"
+        case .note: "Notes"
+        case .card: "Cards"
+        case .identity: "Identities"
+        case .sshKey: "SSH keys"
+        }
+    }
+}
 
 struct NewItemMenu: View {
-    @Binding var new: NewItem?
+    let place: Place
+    @Binding var new: EditorSeed?
     var generate: (() -> Void)?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Menu {
             ForEach(ItemKind.allCases, id: \.self) { kind in
-                Button { new = NewItem(kind: kind) } label: { Label(kind.single, systemImage: kind.icon) }
+                Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, systemImage: kind.icon) }
+                    .disabled(place.draft(kind, model) == nil)
             }
             if let generate {
                 Divider()
@@ -55,55 +68,66 @@ extension ItemKind {
     }
 }
 
-/// Icons on side-by-side pages, like the phone's own home screen; favourites come first.
-/// The chips above swap the icons for one folder's.
+/// Whose items: the title. How to look for one: frequent logins, folders or types, each on the whole screen.
 struct HomeView: View {
+    private enum Layer { case frequent, folders, types }
+
     @Environment(AppModel.self) private var model
-    @State private var new: NewItem?
-    @State private var chosen: String?
+    @AppStorage("language", store: Shared.defaults) private var language = Language.system
+    @State private var layer = Layer.frequent
+    @State private var new: EditorSeed?
     @State private var page = 0
     @State private var edit: FolderEdit?
     @State private var generating = false
-    @State private var picking = false
 
     private static let maxPages = 3
 
-    private var places: [Place] {
-        guard let snapshot = model.snapshot else { return [] }
-        return snapshot.folders.map(Place.folder) + snapshot.collections.map(Place.collection)
+    private var organizations: [Snapshot.Named] { model.snapshot?.organizations ?? [] }
+
+    private func title(_ space: Space) -> String {
+        func spoken(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: language.bundle, locale: language.locale) }
+        return switch space {
+        case .all: organizations.isEmpty ? spoken("Vault") : spoken("All vaults")
+        case .personal: spoken("Personal")
+        case .organization(let organization): organization.name
+        }
     }
 
     var body: some View {
-        let places = places
-        let place = places.first { $0.id == chosen } ?? .all
-        let shown = place.items(model)
+        @Bindable var model = model
         VStack(spacing: 0) {
-            switcher(places, place)
-            springboard(model.byUse(shown), place)
-            VStack(spacing: 0) {
-                NavigationLink(value: place) { rowLabel(place.title, "list.bullet", shown.count) }
-                Divider().padding(.leading, 54)
-                NavigationLink(value: Place.trash) { rowLabel(Text("Trash"), "trash", model.trash.count) }
+            Picker("View", selection: $layer) {
+                Text("Frequent").tag(Layer.frequent)
+                Text("Folders").tag(Layer.folders)
+                Text("Types").tag(Layer.types)
             }
-            .buttonStyle(Press()).card().padding(.horizontal, 16).padding(.bottom, 12)
+            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
+            switch layer {
+            case .frequent: springboard(model.byUse(Place.kind(.login).items(model)))
+            case .folders: FolderList(edit: $edit).listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent).refreshable { await model.sync() }
+            case .types: TypeList().listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent).refreshable { await model.sync() }
+            }
         }
-        .page().spokenTitle("Vault").navigationBarTitleDisplayMode(.inline)
+        .page().navigationTitle(Text(verbatim: title(model.space))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { Task { await model.lockByHand() } } label: { Image(systemName: "lock") }.accessibilityLabel(Text("Lock"))
             }
-            ToolbarItem(placement: .primaryAction) { NewItemMenu(new: $new) { generating = true } }
+            if !organizations.isEmpty {
+                ToolbarTitleMenu {
+                    Picker("Vault", selection: $model.space) {
+                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
+                        Label(title(.personal), systemImage: "person").tag(Space.personal)
+                        ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
+                    }
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { NewItemMenu(place: .all, new: $new) { generating = true } }
         }
+        .onChange(of: model.space) { page = 0 }
         .navigationDestination(for: Place.self) { PlaceView(place: $0) }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
-        .sheet(item: $new) { EditorView(draft: place.draft($0.kind)) }
-        .sheet(isPresented: $picking) {
-            PlacePicker(current: place) { picked in
-                if let id = picked.id { model.notePicked(id) }
-                chosen = picked.id
-                page = 0
-            }
-        }
+        .sheet(item: $new) { EditorView(draft: $0.draft) }
         .sheet(isPresented: $generating) {
             NavigationStack {
                 GeneratorView().navigationBarTitleDisplayMode(.inline)
@@ -113,59 +137,13 @@ struct HomeView: View {
         .folderEditing($edit)
     }
 
-    /// As many of the places used last as fit; the rest are behind the button, never off the edge.
-    private func switcher(_ places: [Place], _ current: Place) -> some View {
-        let ordered = model.byUse(places)
-        return HStack(spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                chips(ordered.prefix(4), current)
-                chips(ordered.prefix(3), current)
-                chips(ordered.prefix(2), current)
-                chips(ordered.prefix(1), current)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button { picking = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "folder")
-                    if !places.isEmpty { Text(places.count, format: .number).monospacedDigit() }
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                }
-                .font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 36)
-                .background(Theme.cell, in: .capsule).frame(minHeight: 44).contentShape(.rect)
-            }
-            .buttonStyle(Press()).foregroundStyle(Theme.accent).accessibilityLabel(Text("All folders"))
-        }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-    }
-
-    private func chips(_ places: ArraySlice<Place>, _ current: Place) -> some View {
-        HStack(spacing: 8) {
-            chip(Text("All"), .all, current).fixedSize()
-            ForEach(places, id: \.self) { place in
-                chip(place.title, place, current).contextMenu {
-                    if case .folder(let folder) = place { FolderMenu(folder: folder, edit: $edit) }
-                }
-            }
-        }
-    }
-
-    private func chip(_ title: Text, _ place: Place, _ current: Place) -> some View {
-        let on = place == current
-        return Button { withAnimation(.snappy(duration: 0.25)) { chosen = place.id; page = 0 } } label: {
-            title.font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(on ? Color(.systemBackground) : .primary)
-                .padding(.horizontal, 16).frame(minHeight: 36)
-                .background(on ? Color.primary : Theme.cell, in: .capsule).frame(minHeight: 44).contentShape(.rect)
-        }
-        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
-    }
-
     /// Fills the space it has; the scroll view is there for pull to sync.
-    private func springboard(_ items: [Item], _ place: Place) -> some View {
+    private func springboard(_ items: [Item]) -> some View {
         GeometryReader { space in
             ScrollView {
                 Group {
                     if !items.isEmpty { pages(items, space.size.height) }
-                    else if place == .all {
+                    else if model.items.isEmpty {
                         ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
                     } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
                 }
@@ -197,17 +175,6 @@ struct HomeView: View {
             }
             .frame(height: 28).accessibilityHidden(true)
         }
-    }
-
-    private func rowLabel(_ title: Text, _ icon: String, _ count: Int?) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 26).accessibilityHidden(true)
-            title
-            Spacer()
-            if let count { Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit() }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-        }
-        .foregroundStyle(.primary).padding(.horizontal, 16).frame(minHeight: 52).contentShape(.rect)
     }
 }
 
@@ -277,7 +244,7 @@ struct PlaceView: View {
     let place: Place
     @Environment(AppModel.self) private var model
     @State private var query = ""
-    @State private var new: NewItem?
+    @State private var new: EditorSeed?
 
     private var items: [Item] {
         let list = place.items(model)
@@ -289,8 +256,8 @@ struct PlaceView: View {
             .page().navigationTitle(place.title).navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Name, login or site")
             .refreshable { await model.sync() }
-            .toolbar { if place != .trash { NewItemMenu(new: $new) } }
-            .sheet(item: $new) { EditorView(draft: place.draft($0.kind)) }
+            .toolbar { if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) } }
+            .sheet(item: $new) { EditorView(draft: $0.draft) }
     }
 }
 

@@ -1,43 +1,78 @@
 import KeywardKit
 import SwiftUI
 
-enum Place: Hashable {
-    case all, folder(Snapshot.Named), collection(Snapshot.Named), trash
+enum Space: Hashable {
+    case all, personal, organization(Snapshot.Named)
+
+    static let personalID = "personal"
 
     var id: String? {
         switch self {
-        case .folder(let v), .collection(let v): v.id
-        case .all, .trash: nil
+        case .all: nil
+        case .personal: Self.personalID
+        case .organization(let organization): organization.id
         }
     }
+}
+
+enum Place: Hashable {
+    case all, loose, kind(ItemKind), folder(Snapshot.Named), collection(Snapshot.Named), trash
 
     var title: Text {
         switch self {
         case .all: Text("All items")
+        case .loose: Text("No folder")
+        case .kind(let kind): Text(kind.plural)
         case .folder(let v), .collection(let v): Text(verbatim: v.name)
         case .trash: Text("Trash")
         }
     }
 
+    var icon: String {
+        switch self {
+        case .all: "list.bullet"
+        case .loose: "tray"
+        case .kind(let kind): kind.icon
+        case .folder: "folder"
+        case .collection: "square.3.layers.3d"
+        case .trash: "trash"
+        }
+    }
+
     @MainActor func items(_ model: AppModel) -> [Item] {
         switch self {
-        case .all: model.items
-        case .folder(let folder): model.items.filter { $0.folderID == folder.id }
-        case .collection(let collection): model.items.filter { $0.collectionIDs.contains(collection.id) }
+        case .all: model.shown
+        case .loose: model.shown.filter { $0.folderID == nil && $0.collectionIDs.isEmpty }
+        case .kind(let kind): model.shown.filter { $0.kind == kind }
+        case .folder(let folder): model.shown.filter { $0.folderID == folder.id }
+        case .collection(let collection): model.shown.filter { $0.collectionIDs.contains(collection.id) }
         case .trash: model.trash
         }
     }
 
-    /// A new item that lands in this place.
-    func draft(_ kind: ItemKind) -> ItemDraft {
+    /// A new item that lands in this place; nil where nothing can be added.
+    @MainActor func draft(_ kind: ItemKind, _ model: AppModel) -> ItemDraft? {
         switch self {
-        case .collection(let c): return ItemDraft(new: kind, organizationID: c.organizationID, collectionIDs: [c.id])
+        case .collection(let c): return c.readOnly ? nil : ItemDraft(new: kind, organizationID: c.organizationID, collectionIDs: [c.id])
         case .folder(let f):
+            guard !f.readOnly else { return nil }
             var draft = ItemDraft(new: kind, organizationID: f.organizationID, collectionIDs: f.collectionID.map { [$0] } ?? [])
             draft.folderID = f.id
             return draft
-        case .all, .trash: return ItemDraft(new: kind)
+        case .all, .kind:
+            guard case .organization(let organization) = model.space else { return ItemDraft(new: kind) }
+            return model.snapshot?.writableCollections(of: organization.id).first.map {
+                ItemDraft(new: kind, organizationID: organization.id, collectionIDs: [$0.id])
+            }
+        case .loose: return ItemDraft(new: kind)
+        case .trash: return nil
         }
+    }
+}
+
+extension Snapshot {
+    func writableCollections(of organization: String) -> [Named] {
+        collections.filter { $0.organizationID == organization && !$0.readOnly }
     }
 }
 
@@ -105,79 +140,80 @@ extension View {
     func folderEditing(_ edit: Binding<FolderEdit?>) -> some View { modifier(FolderEditing(edit: edit)) }
 }
 
-/// Every folder and collection on one sheet, to pick one or keep them in order.
-struct PlacePicker: View {
-    let current: Place
-    let pick: (Place) -> Void
+/// Folders of the chosen space; everything together goes by its owner.
+struct FolderList: View {
+    @Binding var edit: FolderEdit?
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var edit: FolderEdit?
-
-    private struct Group: Identifiable {
-        let id: String
-        let title: Text
-        let places: [Place]
-    }
-
-    private var groups: [Group] {
-        guard let snapshot = model.snapshot else { return [] }
-        func fits(_ v: Snapshot.Named) -> Bool { query.isEmpty || v.name.localizedStandardContains(query) }
-        let own = Group(id: "", title: Text("Folders"), places: snapshot.folders.filter { $0.collectionID == nil && fits($0) }.map(Place.folder))
-        let shared = snapshot.organizations.map { organization in
-            let collections = snapshot.collections.filter { $0.organizationID == organization.id }
-            let ids = Set(collections.map(\.id))
-            let folders = snapshot.folders.filter { $0.collectionID.map(ids.contains) ?? false }
-            return Group(id: organization.id, title: Text(verbatim: organization.name),
-                         places: collections.filter(fits).map(Place.collection) + folders.filter(fits).map(Place.folder))
-        }
-        return ([own] + shared).filter { !$0.places.isEmpty }
-    }
 
     var body: some View {
-        let groups = groups, counts = model.placeCounts
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(groups) { group in
-                        group.title.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 10)
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                            ForEach(group.places, id: \.self) { tile($0, counts[$0.id ?? ""] ?? 0) }
+        let space = model.space, snapshot = model.snapshot, counts = counts
+        List {
+            if space == .all || space == .personal {
+                Section {
+                    ForEach(snapshot?.folders.filter { $0.organizationID == nil } ?? []) { folder in
+                        PlaceRow(place: .folder(folder), count: counts[folder.id] ?? 0)
+                            .contextMenu { FolderMenu(folder: folder, edit: $edit) }
+                    }
+                    let loose = Place.loose.items(model).count
+                    if loose > 0 { PlaceRow(place: .loose, count: loose) }
+                    Button { edit = .create } label: { Label("New folder", systemImage: "folder.badge.plus") }
+                } header: { if space == .all, snapshot?.organizations.isEmpty == false { Text("Personal") } }
+            }
+            ForEach(organizations(space, snapshot)) { organization in
+                Section {
+                    ForEach(snapshot?.collections.filter { $0.organizationID == organization.id } ?? []) { collection in
+                        PlaceRow(place: .collection(collection), count: counts[collection.id] ?? 0)
+                        ForEach(snapshot?.folders.filter { $0.collectionID == collection.id } ?? []) { folder in
+                            PlaceRow(place: .folder(folder), count: counts[folder.id] ?? 0).padding(.leading, 24)
+                                .contextMenu { FolderMenu(folder: folder, edit: $edit) }
                         }
                     }
-                }
-                .padding(.horizontal, 16).padding(.bottom, 16)
+                } header: { if space == .all { Text(verbatim: organization.name) } }
             }
-            .overlay {
-                if groups.isEmpty {
-                    if query.isEmpty { ContentUnavailableView("No folders yet", systemImage: "folder") } else { ContentUnavailableView.search(text: query) }
-                }
-            }
-            .page().spokenTitle("Folders").navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Folder or collection")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { edit = .create } label: { Image(systemName: "folder.badge.plus") }.accessibilityLabel(Text("New folder"))
-                }
-            }
-            .folderEditing($edit)
         }
     }
 
-    private func tile(_ place: Place, _ count: Int) -> some View {
-        let on = place == current
-        return Button { pick(place); dismiss() } label: {
-            HStack(spacing: 8) {
-                place.title.font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Text(count, format: .number).font(.footnote).monospacedDigit().opacity(0.6)
-            }
-            .foregroundStyle(on ? Color(.systemBackground) : .primary)
-            .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 52)
-            .background(on ? Color.primary : Theme.cell, in: .rect(cornerRadius: Theme.control)).contentShape(.rect)
+    private func organizations(_ space: Space, _ snapshot: Snapshot?) -> [Snapshot.Named] {
+        switch space {
+        case .all: snapshot?.organizations ?? []
+        case .personal: []
+        case .organization(let organization): [organization]
         }
-        .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
-        .contextMenu { if case .folder(let folder) = place { FolderMenu(folder: folder, edit: $edit) } }
+    }
+
+    private var counts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for item in model.shown { for id in item.collectionIDs + [item.folderID].compactMap({ $0 }) { counts[id, default: 0] += 1 } }
+        return counts
+    }
+}
+
+struct TypeList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let items = model.shown
+        List {
+            Section {
+                PlaceRow(place: .all, count: items.count)
+                ForEach(ItemKind.allCases, id: \.self) { kind in PlaceRow(place: .kind(kind), count: items.count { $0.kind == kind }) }
+            }
+            Section { PlaceRow(place: .trash, count: model.trash.count) }
+        }
+    }
+}
+
+struct PlaceRow: View {
+    let place: Place
+    let count: Int
+
+    var body: some View {
+        NavigationLink(value: place) {
+            HStack {
+                Label { place.title.lineLimit(2) } icon: { Image(systemName: place.icon).foregroundStyle(Theme.accent) }
+                Spacer()
+                Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
     }
 }

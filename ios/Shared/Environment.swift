@@ -42,7 +42,7 @@ enum Shared {
 
     static func forget(_ slot: String) throws {
         try storage(slot).forget()
-        for name in ["biometric", "biometricOffered", "opened", "places", "lockSeconds", "syncedAt"] { defaults.removeObject(forKey: key(name, slot)) }
+        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt"] { defaults.removeObject(forKey: key(name, slot)) }
     }
 
     /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.

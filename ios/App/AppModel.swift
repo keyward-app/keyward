@@ -53,29 +53,33 @@ final class AppModel {
         Shared.defaults.set(recent, forKey: Shared.key("opened"))
     }
 
-    /// Folders and collections picked last, by id.
-    private var picked: [String] = []
+    private var spaceID: String?
 
-    func notePicked(_ id: String) {
-        picked = Array(([id] + picked.filter { $0 != id }).prefix(8))
-        Shared.defaults.set(picked, forKey: Shared.key("places"))
-    }
-
-    var placeCounts: [String: Int] {
-        var counts: [String: Int] = [:]
-        for item in items { for id in item.collectionIDs + [item.folderID].compactMap({ $0 }) { counts[id, default: 0] += 1 } }
-        return counts
-    }
-
-    /// Picked last first, then the fullest.
-    func byUse(_ places: [Place]) -> [Place] {
-        let counts = placeCounts
-        func rank(_ place: Place) -> (Int, Int) {
-            let id = place.id ?? ""
-            return (picked.firstIndex(of: id) ?? picked.count, -(counts[id] ?? 0))
+    /// Whose items the home shows. An organization that is gone gives way to everything.
+    var space: Space {
+        get {
+            guard let spaceID, let organizations = snapshot?.organizations, !organizations.isEmpty else { return .all }
+            if spaceID == Space.personalID { return .personal }
+            return organizations.first { $0.id == spaceID }.map(Space.organization) ?? .all
         }
-        return places.map { ($0, rank($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
+        set {
+            spaceID = newValue.id
+            Shared.defaults.set(spaceID, forKey: Shared.key("space"))
+        }
     }
+
+    /// Items of the chosen space, trash included.
+    private var spaceItems: [Item] {
+        let all = snapshot?.items ?? []
+        switch space {
+        case .all: return all
+        case .personal: return all.filter { $0.organizationID == nil }
+        case .organization(let organization): return all.filter { $0.organizationID == organization.id }
+        }
+    }
+
+    var shown: [Item] { spaceItems.filter { !$0.isTrashed } }
+    var trash: [Item] { spaceItems.filter(\.isTrashed) }
 
     /// Favourites, then what was opened last, then what was changed last.
     func byUse(_ items: [Item]) -> [Item] {
@@ -91,8 +95,6 @@ final class AppModel {
         }
         return ranked.sorted { $0.rank == $1.rank ? $0.changed > $1.changed : $0.rank < $1.rank }.map(\.item)
     }
-
-    var trash: [Item] { snapshot?.items.filter(\.isTrashed) ?? [] }
 
     init() {
         do {
@@ -165,7 +167,7 @@ final class AppModel {
         biometricOn = Shared.defaults.bool(forKey: Shared.key("biometric", slot))
         syncedAt = Shared.defaults.object(forKey: Shared.key("syncedAt")) as? Date
         recent = Shared.defaults.stringArray(forKey: Shared.key("opened")) ?? []
-        picked = Shared.defaults.stringArray(forKey: Shared.key("places")) ?? []
+        spaceID = Shared.defaults.string(forKey: Shared.key("space"))
     }
 
     func use(_ profile: Profile) async {
@@ -379,7 +381,7 @@ final class AppModel {
         await SiteIcons.shared.forget()
         biometricOn = false
         recent = []
-        picked = []
+        spaceID = nil
         hasPIN = false
         offersBiometric = false
         snapshot = nil

@@ -231,22 +231,22 @@
         }
       }
     },
-    "All folders": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все папки"
-          }
-        }
-      }
-    },
     "All items": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Все записи"
+          }
+        }
+      }
+    },
+    "All vaults": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все хранилища"
           }
         }
       }
@@ -1001,16 +1001,6 @@
         }
       }
     },
-    "Folder or collection": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Папка или коллекция"
-          }
-        }
-      }
-    },
     "Folders": {
       "localizations": {
         "ru": {
@@ -1047,6 +1037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Забыли пароль?"
+          }
+        }
+      }
+    },
+    "Frequent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частые"
           }
         }
       }
@@ -1627,16 +1627,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Без папки"
-          }
-        }
-      }
-    },
-    "No folders yet": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Папок пока нет"
           }
         }
       }
@@ -3071,6 +3061,16 @@
         }
       }
     },
+    "Types": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Типы"
+          }
+        }
+      }
+    },
     "Unknown": {
       "localizations": {
         "ru": {
@@ -3247,6 +3247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Хранилище заблокировано"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
           }
         }
       }
