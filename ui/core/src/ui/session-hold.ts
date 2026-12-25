@@ -9,7 +9,7 @@ import type { Backend } from "../backend";
 import { registerWords, unregisterWords, type Words } from "../i18n";
 import type { Catalog } from "../model/types";
 import { loadPlaces, memoryPlaceStore, storePlaces, type Place, type PlaceStore } from "../path/places";
-import { forgetGlobs, type Query } from "../path/query";
+import { forgetGlobs, isFilter, type Query } from "../path/query";
 import { PathStore } from "../path/store";
 import { Reprompt } from "./reprompt";
 
@@ -17,6 +17,9 @@ export class SessionHold {
   private path: PathStore | null = null;
   private readonly words = new Set<string>();
   private open = false;
+  /// The line asked for while the plugins' places were still on their way, and
+  /// what it read as without them.
+  private asked: { line: string; as: string } | null = null;
   /// The places' store: the app's, or one in memory that goes with the session.
   readonly places: PlaceStore;
   private readonly own: (PlaceStore & { clear(): void }) | null;
@@ -46,14 +49,30 @@ export class SessionHold {
 
   /// The path over this query: made on the first one, read against each new
   /// graph after that.
-  pathFor(query: Query, line: string): PathStore {
-    if (!this.path) this.path = new PathStore(query, line);
-    else if (this.path.q !== query) this.path.rebase(query, false);
+  /// `partial`: the plugins' places are not in this graph yet. A line that
+  /// leads into them is read again once they are, unless the person has moved.
+  pathFor(query: Query, line: string, partial = false): PathStore {
+    if (!this.path) {
+      this.path = new PathStore(query, line);
+      if (partial) {
+        // A plugin's place reads as a search that finds nothing: the root
+        // stands until the place is there.
+        if (this.path.get().state.segs.some(isFilter)) this.path = new PathStore(query);
+        this.asked = { line, as: this.path.get().line };
+      }
+    } else if (this.path.q !== query) {
+      const asked = partial ? null : this.asked;
+      if (!partial) this.asked = null;
+      const at = this.path.get();
+      if (asked && at.line === asked.as && !at.canBack && !at.canForward) this.path = new PathStore(query, asked.line);
+      else this.path.rebase(query, false);
+    }
     return this.path;
   }
   /// No graph to draw from: no path either.
   dropPath(): null {
     this.path = null;
+    this.asked = null;
     return null;
   }
   get currentPath(): PathStore | null {
@@ -73,6 +92,7 @@ export class SessionHold {
   close() {
     this.open = false;
     this.path = null;
+    this.asked = null;
     for (const ns of this.words) unregisterWords(ns);
     this.words.clear();
     forgetGlobs();

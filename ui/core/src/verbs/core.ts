@@ -127,6 +127,29 @@ function restore(dir: Directory, obj: string): Preview {
   };
 }
 
+function purgeOf(dir: Directory, target: string, items: readonly string[], words: { title: Text; lede: Text }): Preview {
+  return {
+    kind: PreviewKind.Ready,
+    target,
+    ...words,
+    steps: [{ title: k("verb.purge.s1"), sub: k("verb.purge.s1sub") }],
+    changes: {
+      count: items.length,
+      rows: items.map((id) => ({ lead: nodeLead(id), name: dir.node(id).name, from: { faint: k("verb.trash.inTrash") }, to: { faint: k("verb.purge.gone") } })),
+    },
+    go: words.title,
+    danger: true,
+    effect: { purge: items.map((id) => dir.node(id).item!.id) },
+  };
+}
+
+const purge = (dir: Directory, obj: string): Preview => purgeOf(dir, obj, [obj], { title: k("verb.purge"), lede: k("verb.purge.lede") });
+
+function emptyTrash(dir: Directory, obj: string): Preview {
+  const items = dir.kidIds(obj);
+  return purgeOf(dir, obj, items, { title: k("verb.emptyTrash"), lede: k("verb.emptyTrash.lede", { items: k("count.items", { n: items.length }) }) });
+}
+
 export const CORE_VERBS: Verb[] = [
   {
     id: "map",
@@ -142,6 +165,8 @@ export const CORE_VERBS: Verb[] = [
   ...ORG_VERBS,
   { id: "trash", name: k("verb.trash"), applies: (n) => !!n?.item && !n.item.deleted, preview: trash },
   { id: "restore", name: k("verb.restore"), applies: (n) => !!n?.item?.deleted, preview: restore },
+  { id: "purge", name: k("verb.purge"), icon: "trash", applies: (n) => !!n?.item?.deleted, preview: purge },
+  { id: "empty trash", name: k("verb.emptyTrash"), icon: "trash", applies: (n) => n?.kind === NodeKind.Trash, preview: emptyTrash },
   { id: "lock", name: k("verb.lock"), applies: () => true, preview: lock },
 ];
 

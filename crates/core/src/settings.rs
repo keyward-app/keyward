@@ -63,6 +63,12 @@ pub struct Settings {
     /// Lock or log out when the time is up.
     #[serde(default = "default_lock_action")]
     pub lock_action: LockAction,
+    /// Whether ssh goes on working after the automatic lock: the ssh keys stay
+    /// in the daemon's memory, everything else is forgotten. For scripts and
+    /// agents that work with nobody at the sensor. Locking by hand forgets
+    /// these too.
+    #[serde(default)]
+    pub ssh_outlives_lock: bool,
     pub touch_id_on_launch: bool,
     /// Ask the sensor on every showing and copying of a password rather than
     /// only for items marked "ask for the password again". Off: the socket is
@@ -116,6 +122,7 @@ impl Default for Settings {
             // work and does not leave an open vault for the whole day.
             lock_timeout: LockTimeout::Minutes { minutes: 15 },
             lock_action: default_lock_action(),
+            ssh_outlives_lock: false,
             touch_id_on_launch: true,
             touch_id_for_secrets: false,
             clipboard_clear_seconds: 30,

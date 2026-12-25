@@ -36,7 +36,7 @@ export function useAct(): (a: Act) => Promise<Outcome> {
   const { store, backend, report, revealAll, reprompt, toast, screens } = useCore();
   return useCallback(
     async (a: Act): Promise<Outcome> => {
-      if ("verb" in a) store.verb(a.verb);
+      if ("verb" in a) store.verb(a.verb, a.on);
       else if ("map" in a) store.openMap(a.map);
       else if ("go" in a) store.go(a.go);
       else if ("run" in a) store.commit(a.run);

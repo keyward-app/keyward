@@ -89,9 +89,9 @@ function menuVerbs(query: ReturnType<typeof useCore>["query"], dir: ReturnType<t
   });
 }
 
-/// "More": the node's other verbs, each opening its preview on the line.
-function MoreMenu({ tip, verbs }: { tip: string; verbs: ReturnType<typeof menuVerbs> }) {
-  const { store } = useCore();
+/// "More": a button and the menu it opens; a press elsewhere or Escape closes
+/// it. `rows` is handed the close.
+export function MoreBox({ tip, phase, rows }: { tip: string; phase?: Phase; rows: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -114,33 +114,59 @@ function MoreMenu({ tip, verbs }: { tip: string; verbs: ReturnType<typeof menuVe
   }, [open]);
   return (
     <span className="more" ref={box}>
-      <IconButton icon="more" tip={tip} onClick={() => setOpen(!open)} className={open ? "on" : undefined} />
+      <IconButton icon="more" tip={tip} phase={phase} onClick={() => setOpen(!open)} className={open ? "on" : undefined} />
       {open && (
         <span className="more-menu" role="menu">
-          {verbs.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              role="menuitem"
-              className="mrow"
-              onClick={() => {
-                // The menu closes first: the page fading out under the
-                // preview keeps no open menu in its picture.
-                setOpen(false);
-                requestAnimationFrame(() => store.verb(v.id));
-              }}
-            >
-              <span className="ic">
-                <Icon name={v.icon ?? "verb"} />
-              </span>
-              <span className="lb">{say(v.name)}</span>
-            </button>
-          ))}
+          {rows(() => setOpen(false))}
         </span>
       )}
     </span>
   );
 }
+
+export function MoreRow({ icon, label, disabled, title, onClick }: { icon: string; label: string; disabled?: boolean; title?: string; onClick: () => void }) {
+  return (
+    <button type="button" role="menuitem" className="mrow" disabled={disabled} title={title} onClick={onClick}>
+      <span className="ic">
+        <Icon name={icon} />
+      </span>
+      <span className="lb">{label}</span>
+    </button>
+  );
+}
+
+/// The node's other verbs, each opening its preview on the line. Buttons that
+/// did not fit beside the main one come first, by name.
+function MoreMenu({ tip, actions, verbs }: { tip: string; actions: Action[]; verbs: ReturnType<typeof menuVerbs> }) {
+  const { store } = useCore();
+  const { phase, press } = usePress();
+  // The menu closes first: the page fading out under the preview keeps no
+  // open menu in its picture.
+  const after = (close: () => void, run: () => void) => () => {
+    close();
+    requestAnimationFrame(run);
+  };
+  return (
+    <MoreBox
+      tip={tip}
+      phase={phase}
+      rows={(close) => (
+        <>
+          {actions.map((a, i) => (
+            <MoreRow key={i} icon={a.icon} label={say(a.label)} disabled={!!a.off} title={a.off ? say(a.off) : undefined} onClick={after(close, () => press(a.act))} />
+          ))}
+          {verbs.map((v) => (
+            <MoreRow key={v.id} icon={v.icon ?? "verb"} label={say(v.name)} onClick={after(close, () => store.verb(v.id))} />
+          ))}
+        </>
+      )}
+    />
+  );
+}
+
+/// How many icon buttons stand beside the main one; the rest are named in
+/// the menu, where an icon does not have to be guessed.
+export const BESIDE = 2;
 
 function HeroView({ hero }: { hero: Hero }) {
   const { dir, backend } = useCore();
@@ -156,8 +182,11 @@ function HeroView({ hero }: { hero: Hero }) {
   const primary = offered(hero.primary) ? hero.primary : undefined;
   const shown = new Set([primary, ...(hero.more ?? [])].flatMap((a) => (a && "verb" in a.act ? [a.act.verb] : [])));
   const extra = menuVerbs(query, dir, hero.lead.tile === LeadTile.Node ? hero.lead.id : null, shown);
-  // "More" with nothing more to offer is not drawn.
-  const more = hero.more?.filter((a) => offered(a) && (!("menu" in a.act) || extra.length > 0));
+  const buttons = (hero.more ?? []).filter((a) => offered(a) && !("menu" in a.act));
+  const beside = buttons.slice(0, BESIDE);
+  const inMenu = buttons.slice(BESIDE);
+  const verbs = hero.more?.some((a) => "menu" in a.act) ? extra : [];
+  const menu = inMenu.length > 0 || verbs.length > 0;
   return (
     <header className="hero">
       <Tile lead={lead} xl />
@@ -169,22 +198,21 @@ function HeroView({ hero }: { hero: Hero }) {
             <Mark level={hero.state.level} words={hero.state.text} />
           </div>
         )}
-        {(primary || more?.length) && (
+        {(primary || beside.length > 0 || menu) && (
           <div className="acts">
             {primary && (
               <ActButton act={primary.act} icon={primary.icon} className="btn solid">
                 {say(primary.label)}
               </ActButton>
             )}
-            {more?.map((a, i) =>
-              "menu" in a.act ? (
-                <MoreMenu key={i} tip={say(a.label)} verbs={extra} />
-              ) : a.off ? (
+            {beside.map((a, i) =>
+              a.off ? (
                 <IconButton key={i} icon={a.icon} tip={`${say(a.label)} — ${say(a.off)}`} disabled />
               ) : (
                 <ActIconButton key={i} icon={a.icon} tip={say(a.label)} act={a.act} />
               ),
             )}
+            {menu && <MoreMenu tip={t("doc.more")} actions={inMenu} verbs={verbs} />}
           </div>
         )}
       </div>
@@ -370,6 +398,11 @@ function RefView({ b }: { b: Extract<Block, { ref: string | null }> }) {
         {b.perm && <span className="perm">{say(b.perm)}</span>}
         {b.glyph && <Glyph level={b.glyph.level} words={b.glyph.text} />}
         {b.mark && <Mark level={b.mark.level} words={b.mark.text} />}
+        {b.action && (
+          <ActButton act={b.action.act} className="btn quiet">
+            {say(b.action.label)}
+          </ActButton>
+        )}
       </span>
     </div>
   );

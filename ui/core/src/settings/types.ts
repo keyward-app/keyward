@@ -38,6 +38,8 @@ export const parseLanguageChoice = enumParser(LanguageChoice, "a language");
 export type AppSettings = {
   lockTimeout: LockTimeout;
   lockAction: LockAction;
+  /// The ssh keys stay in the daemon after the automatic lock.
+  sshOutlivesLock: boolean;
   touchIdOnLaunch: boolean;
   touchIdForSecrets: boolean;
   /// 0: the clipboard is never cleared.

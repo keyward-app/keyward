@@ -92,8 +92,8 @@ export function offerOf(e: CatalogEntry): PluginOffer {
   };
 }
 
-export async function pluginList(): Promise<InstalledPlugin[]> {
-  return (await invoke<Manifest[]>("plugins")).map(installedOf);
+export async function pluginList(inflight?: Promise<unknown>): Promise<InstalledPlugin[]> {
+  return ((await (inflight ?? invoke<Manifest[]>("plugins"))) as Manifest[]).map(installedOf);
 }
 
 export async function pluginCatalog(refresh: boolean): Promise<{ offers: PluginOffer[]; stale: boolean }> {

@@ -56,10 +56,9 @@ pub struct Creds {
 /// empty: the value itself has to be fetched separately, and rightly so,
 /// because "is it there" is asked far more often than "show it".
 async fn value(host: &dyn Host, item: &TaggedItem, name: &str) -> Option<String> {
-    if let Some((_, v)) = item.fields.iter().find(|(k, _)| same(k, name)) {
-        if !v.trim().is_empty() {
-            return Some(v.clone());
-        }
+    let (_, v) = item.fields.iter().find(|(k, _)| same(k, name))?;
+    if !v.trim().is_empty() {
+        return Some(v.clone());
     }
     host.secret(&item.id, SecretField::Custom(name.to_string()))
         .await

@@ -54,7 +54,7 @@ const SECTIONS: Record<SettingsPage, Section[]> = {
     { title: { key: "set.sec.twoFactor" }, blocks: [{ live: LiveBlock.TwoFactor }] },
     rows("set.sec.danger", [SettingKey.SignOutEverywhere, SettingKey.Purge, SettingKey.DeleteAccount]),
   ],
-  [SettingsPage.Security]: [rows("set.sec.timeout", [SettingKey.LockTimeout, SettingKey.LockAction]), rows("set.sec.clipboard", [SettingKey.Clipboard]), rows("set.sec.export", [SettingKey.Export])],
+  [SettingsPage.Security]: [rows("set.sec.timeout", [SettingKey.LockTimeout, SettingKey.LockAction, SettingKey.SshOutlivesLock]), rows("set.sec.clipboard", [SettingKey.Clipboard]), rows("set.sec.export", [SettingKey.Export])],
   [SettingsPage.Unlock]: [rows("set.sec.touchId", [SettingKey.Biometric, SettingKey.TouchIdOnLaunch, SettingKey.TouchIdForSecrets, SettingKey.Grace]), rows("set.sec.pin", [SettingKey.Pin])],
   [SettingsPage.Browsers]: [{ title: { key: "set.sec.extensions" }, blocks: [{ live: LiveBlock.Extensions }] }],
   [SettingsPage.App]: [

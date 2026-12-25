@@ -546,6 +546,7 @@ export const DEMO_WRONG = "wrong";
 export const DEMO_SETTINGS: AppSettings = {
   lockTimeout: { kind: LockTimeoutKind.Minutes, minutes: 15 },
   lockAction: LockAction.Lock,
+  sshOutlivesLock: false,
   touchIdOnLaunch: true,
   touchIdForSecrets: false,
   clipboardClearSeconds: 30,

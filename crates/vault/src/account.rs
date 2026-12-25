@@ -256,7 +256,7 @@ impl Vault {
 
     pub async fn account_profile(&self) -> anyhow::Result<AccountProfile> {
         let raw = self.with_token(|s, t| async move { api::profile(&s, &t).await }).await?;
-        let user_id = if raw.id.is_empty() { self.snapshot().profile.id } else { raw.id };
+        let user_id = if raw.id.is_empty() { self.snapshot().profile.id.clone() } else { raw.id };
         let fingerprint = self.fingerprint_for(&user_id).unwrap_or_default();
         Ok(AccountProfile {
             email: if raw.email.is_empty() { self.account.email.clone() } else { raw.email },
@@ -275,7 +275,7 @@ impl Vault {
 
     /// The five fingerprint words, from the identifier in the snapshot.
     pub fn fingerprint(&self) -> anyhow::Result<Vec<String>> {
-        let id = self.snapshot().profile.id;
+        let id = self.snapshot().profile.id.clone();
         if id.is_empty() {
             return Err(keyward_core::fault!("err.noAccountId"));
         }

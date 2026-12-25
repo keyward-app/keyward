@@ -11,6 +11,7 @@ import { Icon } from "../Icons";
 import { IconButton, Mark, Tile, useCore } from "../marks";
 import { Level } from "../../model/types";
 import { Pending } from "../Loading";
+import { BESIDE, MoreBox, MoreRow } from "../Document";
 import { ScreenContext, useReader, useScreenCtx, useWords } from "./context";
 import { ButtonView, ChipView, Nodes } from "./Nodes";
 import type { ScreenStore, ScreenView } from "./store";
@@ -101,6 +102,13 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
   const title: Text = page?.title ?? n.name;
   const primary = page?.actions.find((b) => b.primary && b.label);
   const rest = page?.actions.filter((b) => b !== primary) ?? [];
+  // One that asks for a second press needs its own button to ask on.
+  const beside = rest.filter((b, i) => i < BESIDE || b.action.twice);
+  const inMenu = rest.filter((b) => !beside.includes(b));
+  // A direct place has no page to close the screen back to.
+  const own = core.screens.isDirect(node);
+  // Its name is said under the title only where the title is another.
+  const named = text(title) !== text(n.name);
   return (
     <ScreenContext.Provider value={ctx}>
       <header className="hero shero">
@@ -113,10 +121,10 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
             ))}
           </div>
           <div className="place">
-            <a onClick={close}>{text(n.name)}</a>
+            {!own ? <a onClick={close}>{text(n.name)}</a> : named && <span>{text(n.name)}</span>}
             {page?.subtitle && (
               <>
-                <span className="sl">·</span>
+                {(!own || named) && <span className="sl">·</span>}
                 <span className={valueClass(page.subtitle)}>{text(page.subtitle)}</span>
               </>
             )}
@@ -124,10 +132,29 @@ export function ScreenSheet({ node, view }: { node: string; view: ScreenView & {
           <div className="acts">
             {primary && <ButtonView b={primary} />}
             {page?.crumb && <IconButton icon="back" tip={text(page.crumb.label)} onClick={() => void ctx.run(page.crumb!.action)} />}
-            {rest.map((b, i) => (
+            {beside.map((b, i) => (
               <ButtonView key={i} b={b.label ? { ...b, label: undefined, icon: b.icon ?? "verb" } : b} />
             ))}
-            <IconButton icon="close" tip={t("scr.close")} onClick={close} />
+            {inMenu.length > 0 && (
+              <MoreBox
+                tip={t("doc.more")}
+                rows={(done) =>
+                  inMenu.map((b, i) => (
+                    <MoreRow
+                      key={i}
+                      icon={b.icon ?? "verb"}
+                      label={text(b.title)}
+                      disabled={b.disabled || b.busy}
+                      onClick={() => {
+                        done();
+                        void ctx.run(b.action);
+                      }}
+                    />
+                  ))
+                }
+              />
+            )}
+            {!own && <IconButton icon="close" tip={t("scr.close")} onClick={close} />}
           </div>
         </div>
       </header>

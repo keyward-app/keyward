@@ -63,7 +63,7 @@ export function useCore(): Core {
   return c;
 }
 
-export const LEVEL_CLASS: Record<Level, string> = { [Level.Critical]: "m-crit", [Level.Action]: "m-act", [Level.Warning]: "m-warn", [Level.Healthy]: "m-ok", [Level.Unknown]: "m-unk" };
+export const LEVEL_CLASS: Record<Level, string> = { [Level.Critical]: "m-crit", [Level.Action]: "m-act", [Level.Warning]: "m-act", [Level.Healthy]: "m-ok", [Level.Unknown]: "m-unk" };
 const LEVEL_WORD: Record<Level, Text> = {
   [Level.Critical]: { key: "level.critical" },
   [Level.Action]: { key: "level.action" },

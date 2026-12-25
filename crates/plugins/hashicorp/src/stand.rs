@@ -97,6 +97,8 @@ fn act(op: &str, p: &Value) -> Option<Value> {
         "issue_dialog" => reply(Ok(Reply::dialog(ui::issue_dialog(&["ro-dev".into(), "deploy".into()])))),
         "connect_dialog" => reply(Ok(Reply::dialog(ui::connect_address()))),
         "edit_dialog" => reply(Ok(Reply::dialog(ui::connect_fields(&l.addr, &l.entry_id, &["share 1".into(), "share 2".into(), "share 3".into(), "notes".into()], 3, Some(&l))))),
+        "forget_dialog" => reply(Ok(Reply::dialog(ui::forget_dialog(&s("entry_id"))))),
+        "item" => reply(Ok(Reply { item: Some(s("entry_id")), ..Reply::default() })),
         "go" | "refresh" => reply(Ok(if op == "go" { Reply::go(s("route")) } else { Reply::refresh() })),
         _ => None,
     }
@@ -129,8 +131,8 @@ fn words(v: &Value, out: &mut std::collections::BTreeSet<String>) {
 #[test]
 fn the_screens_on_made_up_data() {
     let ls = links();
-    let health = Health { initialized: true, sealed: true, standby: false, version: Some("1.17.2".into()) };
-    let seal = SealStatus { kind: "shamir".into(), initialized: true, sealed: true, t: 3, n: 5, progress: 1, version: Some("1.17.2".into()) };
+    let health = Health { initialized: true, sealed: false, standby: false, version: Some("1.17.2".into()) };
+    let seal = SealStatus { kind: "shamir".into(), initialized: true, sealed: false, t: 3, n: 5, progress: 0, version: Some("1.17.2".into()) };
     let record = keyward_ui::stand::crawl(
         |route| {
             let page = match route {
@@ -154,7 +156,8 @@ fn the_screens_on_made_up_data() {
     }
     assert!(record.acts().iter().any(|a| a["op"] == "secret"), "a secret opens its drawer");
     // The console's unseal is filled in by the daemon, by the fields' names.
-    let console = serde_json::to_string(record.views().find(|(r, _)| r.as_str() == "conn/pv-notes").unwrap().1).unwrap();
+    let shut = (Health { sealed: true, ..health.clone() }, SealStatus { sealed: true, progress: 1, ..seal.clone() });
+    let console = serde_json::to_string(&ui::console(&ls[0], Ok(&shut.0), Some(&shut.1))).unwrap();
     assert!(console.contains("\"fill\""), "the unseal does not ask the daemon for the shares");
 
     let places = ui::declare(&ls, Some("pv-notes"));

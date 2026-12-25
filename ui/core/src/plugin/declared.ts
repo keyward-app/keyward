@@ -71,6 +71,8 @@ export type DeclaredPlace = {
   page?: DeclaredDoc;
   /// The route of the plugin's declared screen the place opens.
   screen?: string;
+  /// The screen stands at once, with no page before it.
+  direct?: boolean;
 };
 export type DeclaredAction = { op: string; payload?: unknown; confirm?: string; twice?: boolean };
 export type DeclaredVerb = {
@@ -250,6 +252,7 @@ export function contributionOf(plugin: string, d: DeclaredPlaces, opts: Declared
 
   // The screens its places open, by route.
   const screens = new Map<string, string>();
+  const direct: Record<string, string> = {};
 
   // The nodes.
   const nodes: Omit<Node, "home">[] = [];
@@ -262,7 +265,8 @@ export function contributionOf(plugin: string, d: DeclaredPlaces, opts: Declared
       if (p.map) fail(`${where} as a map row that opens a screen`);
       if (screens.has(p.screen)) fail(`the screen "${p.screen}" opened by two places`);
       screens.set(p.screen, nid);
-    }
+      if (p.direct) direct[nid] = p.screen;
+    } else if (p.direct) fail(`${where} as direct with no screen`);
     const home = homes.get(id)!;
     const kids: Entry[] | null = p.map
       ? null
@@ -324,7 +328,7 @@ export function contributionOf(plugin: string, d: DeclaredPlaces, opts: Declared
     };
     // A place that opens a screen offers it: as the main action where the
     // page names none, else first beside it.
-    const open: Action | undefined = p.screen === undefined ? undefined : { icon: "window", label: { key: "plugin.openScreen" }, act: { screen: { node: node.id, plugin, route: p.screen } } };
+    const open: Action | undefined = p.screen === undefined || p.direct ? undefined : { icon: "window", label: { key: "plugin.openScreen" }, act: { screen: { node: node.id, plugin, route: p.screen } } };
     const primary = pg?.primary ? verbAction(pg.primary) : open;
     const more = [
       ...(pg?.primary && open ? [open] : []),
@@ -448,6 +452,7 @@ export function contributionOf(plugin: string, d: DeclaredPlaces, opts: Declared
     ...(verbs.size ? { verbs: [...verbs.values()] } : {}),
     ...(words ? { words } : {}),
     ...(screens.size ? { screens: Object.fromEntries(screens) } : {}),
+    ...(Object.keys(direct).length ? { direct } : {}),
     ...(d.settings !== undefined ? { settings: typeof d.settings === "string" ? d.settings : fail("a settings screen that is not a route") } : {}),
   };
 }

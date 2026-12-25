@@ -21,11 +21,14 @@ export type Snapshot = {
   shown: number | null;
 };
 
-type CommitOpts = { replace?: boolean; focus?: number };
+/// `asked`: a person asked for the line's verb itself, with Enter or a click,
+/// rather than walking, completing or opening a line that happens to hold one.
+type CommitOpts = { replace?: boolean; focus?: number; asked?: boolean };
 
 export class PathStore {
   private history: string[] = [""];
   private at = 0;
+  private askedLine: string | null = null;
   private snap: Snapshot;
   private readonly listeners = new Set<() => void>();
 
@@ -79,7 +82,14 @@ export class PathStore {
       this.history.push(canon);
       this.at++;
     }
+    this.askedLine = opts.asked && state.verb !== null ? canon : null;
     this.set(state, opts.focus);
+  }
+  /// Whether the verb now on the line was asked for; answered once.
+  takeAsked(): boolean {
+    const asked = this.askedLine === this.snap.line;
+    this.askedLine = null;
+    return asked;
   }
   commitState(state: PathState, opts: CommitOpts = {}) {
     this.commit(this.query.serialize(state), opts);
@@ -158,9 +168,10 @@ export class PathStore {
   }
 
   /// A verb over the object.
-  verb(id: string | null) {
+  verb(id: string | null, on?: string) {
     const s = this.snap.state;
-    this.commitState({ segs: s.segs, map: id === null ? s.map : null, verb: id, arg: "" });
+    const segs = on === undefined ? s.segs : this.query.dir.node(on).home.map((x) => ({ id: x }));
+    this.commitState({ segs, map: id === null ? s.map : null, verb: id, arg: "" }, { asked: true });
   }
 
   /// The verb was answered in place (`> edit` turns the document itself into

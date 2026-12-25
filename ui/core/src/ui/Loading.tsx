@@ -15,17 +15,15 @@ import { SkeletonKind } from "../doc/spec";
 import "./loading.css";
 
 /// What the app is waiting for while the window is not up yet: the
-/// session's answer, the catalogue, then the plugins' places.
+/// session's answer, then the catalogue. The plugins are not waited for.
 export enum LoadPhase {
   Session = "session",
   Catalog = "catalog",
-  Places = "places",
 }
 
 const PHASE_WORDS: Record<LoadPhase, Key> = {
   [LoadPhase.Session]: "load.session",
   [LoadPhase.Catalog]: "load.catalog",
-  [LoadPhase.Places]: "load.places",
 };
 
 /// The words of a phase, in the language of the moment.

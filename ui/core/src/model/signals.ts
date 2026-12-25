@@ -4,7 +4,7 @@ import { type Item, Level, ItemKind } from "./types";
 
 export const LEVEL_RANK: Record<Level, number> = { [Level.Critical]: 0, [Level.Action]: 1, [Level.Warning]: 2, [Level.Healthy]: 3, [Level.Unknown]: 4 };
 /// A state is never said by colour alone.
-export const LEVEL_MARK: Record<Level, string> = { [Level.Critical]: "!", [Level.Action]: "▲", [Level.Warning]: "~", [Level.Healthy]: "✓", [Level.Unknown]: "○" };
+export const LEVEL_MARK: Record<Level, string> = { [Level.Critical]: "!", [Level.Action]: "▲", [Level.Warning]: "▲", [Level.Healthy]: "✓", [Level.Unknown]: "○" };
 
 export type SignalKey =
   | "sig.reused"

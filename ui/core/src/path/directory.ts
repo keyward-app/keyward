@@ -129,6 +129,9 @@ export type Contribution = {
   /// The routes of its declared screens its places open, each to its node:
   /// where a screen's "go" steps to.
   screens?: Record<string, string>;
+  /// Its nodes whose screen stands at once, with no page before it, each to
+  /// its route.
+  direct?: Record<string, string>;
   /// The route of its own settings screen, opened from its page under
   /// Settings › Plugins.
   settings?: string;
@@ -458,7 +461,7 @@ export class Directory {
     // item named "Settings" takes the next free slug, not theirs.
     if (this.settings.length) {
       const pages = this.settings;
-      this.add({ id: SETTINGS_ID, kind: NodeKind.Settings, slug: SETTINGS_ID, name: key("set.title"), icon: "settings", level: Level.Unknown, home: [SETTINGS_ID], kids: () => pages.map((p) => ({ id: pageId(p), sub: key(pageSub(p)) })), doc: () => settingsDoc(pages) });
+      this.add({ id: SETTINGS_ID, kind: NodeKind.Settings, slug: SETTINGS_ID, name: key("set.title"), icon: "settings", level: Level.Unknown, home: [SETTINGS_ID], kids: () => pages.map((p) => ({ id: pageId(p), sub: key(pageSub(p)) })), doc: () => pages[0] ? pageDoc(pages[0]) : settingsDoc(pages) });
       for (const p of pages) {
         if (p === SettingsPage.Plugins) continue;
         this.add({ id: pageId(p), kind: NodeKind.SettingsPage, slug: `${SETTINGS_ID}-${p}`, name: key(PAGE_NAME[p]), icon: PAGE_ICON[p], level: Level.Unknown, home: [SETTINGS_ID, pageId(p)], doc: () => pageDoc(p) });
@@ -470,6 +473,9 @@ export class Directory {
     const inFolder = groupBy(personal, (i) => i.folderId);
     const full = folders.filter((f) => inFolder.has(f.id));
     const empty = folders.filter((f) => !inFolder.has(f.id));
+    // One empty folder stands on its own: a row leading to one row is a step
+    // for nothing.
+    const gathered = empty.length > 1;
     this.add({
       id: "all",
       kind: NodeKind.All,
@@ -500,10 +506,10 @@ export class Directory {
       kids: () => [
         ...full.map((f) => ({ id: `folder:${f.id}` })),
         ...personal.filter((i) => !i.folderId).map((i) => ({ id: itemId(i) })),
-        ...(empty.length ? [{ gap: true } as const, { id: EMPTY_FOLDERS }] : []),
+        ...(gathered ? [{ gap: true } as const, { id: EMPTY_FOLDERS }] : empty.map((f) => ({ id: `folder:${f.id}` }))),
       ],
     });
-    if (empty.length)
+    if (gathered)
       this.add({
         id: EMPTY_FOLDERS,
         kind: NodeKind.EmptyFolders,
@@ -525,7 +531,7 @@ export class Directory {
         icon: "folder",
         count: xs.length,
         level: lvl(xs),
-        home: xs.length ? ["personal", `folder:${f.id}`] : ["personal", EMPTY_FOLDERS, `folder:${f.id}`],
+        home: xs.length || !gathered ? ["personal", `folder:${f.id}`] : ["personal", EMPTY_FOLDERS, `folder:${f.id}`],
         wide: true,
         kids: () => xs.map((i) => ({ id: itemId(i) })),
       });

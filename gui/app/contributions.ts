@@ -98,8 +98,10 @@ export type PluginPlaces = {
 };
 
 /// The places of every enabled plugin that declares them.
-export async function pluginPlaces(): Promise<PluginPlaces> {
-  const list = await invoke<Manifest[]>("plugins");
+/// `inflight`: an already-started invoke("plugins") to reuse, avoiding a
+/// duplicate call when pluginList runs in parallel.
+export async function pluginPlaces(inflight?: Promise<unknown>): Promise<PluginPlaces> {
+  const list = await (inflight ?? invoke<Manifest[]>("plugins")) as Manifest[];
   const ours = list.filter((m) => m.enabled && m.places);
   const active = ours.length ? (await invoke<{ active: string | null }>("vault_accounts")).active : null;
   const asked = await Promise.all(

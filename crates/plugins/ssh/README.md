@@ -8,7 +8,7 @@ This manual belongs to `crates/plugins/ssh/`. It describes the SSH integration o
 
 The plugin maps a destination to a vault SSH-key item and serves a dedicated agent socket for that host. The socket offers exactly one identity, so OpenSSH does not probe every key in the vault. The daemon—not the plugin—holds the private key and performs signing through the `ssh_sign` Host capability. The plugin receives the signature result, not private-key bytes.
 
-Enable SSH in Settings → Plugins after installation. The route table is rebuilt from unlocked vault entries when the vault unlocks or items change. Rebuilding retires existing agent sockets so they cannot keep an old key; run a new resolve (normally through the OpenSSH configuration below) before using the agent again. On lock, the plugin closes terminal sessions, drops per-host/shared sockets and clears its in-memory entries and mappings.
+Enable SSH in Settings → Plugins after installation. The route table is rebuilt from unlocked vault entries when the vault unlocks or items change. Rebuilding retires existing agent sockets so they cannot keep an old key; run a new resolve (normally through the OpenSSH configuration below) before using the agent again. On lock, the plugin closes terminal sessions, drops per-host/shared sockets and clears its in-memory entries and mappings. With Settings → Security → “Keep ssh working after the automatic lock” on, the automatic lock keeps the ssh keys in the daemon and the routes come straight back; locking by hand still removes everything.
 
 ## Binding a key to hosts
 

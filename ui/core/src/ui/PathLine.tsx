@@ -145,13 +145,13 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
     return () => document.removeEventListener("mousedown", down);
   }, []);
 
-  const commit = (line: string, reopen: boolean) => {
-    store.commit(line);
+  const commit = (line: string, reopen: boolean, asked = false) => {
+    store.commit(line, { asked });
     setValue("");
     if (reopen) setPop({ mode: PopMode.Q });
     else setPop(null);
   };
-  const apply = (o: Option | undefined) => {
+  const apply = (o: Option | undefined, asked = false) => {
     if (!o) return;
     const r = take(query, st, value, o);
     if ("input" in r) {
@@ -159,7 +159,7 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
       setPop({ mode: PopMode.Q });
       return;
     }
-    commit(r.line, r.reopen);
+    commit(r.line, r.reopen, asked);
     quiet.current = !r.reopen;
     input.current?.focus();
     quiet.current = false;
@@ -209,17 +209,17 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
       e.preventDefault();
       e.stopPropagation();
       const tv = value.trim();
-      if (!tv && st.verb !== null && onConfirm()) return;
+      if (!tv && st.verb !== null && !e.repeat && onConfirm()) return;
       // Enter runs what was typed; a suggestion is taken with Tab, or with
       // Enter once chosen with the arrows.
-      if (pop?.mode === PopMode.Q && cur.moved && opts[cur.i]) return apply(opts[cur.i]);
-      if (pop?.mode === PopMode.Q && tv.startsWith(">") && !query.verbs.some((v) => tv.slice(1).trim().startsWith(v.id)) && opts[cur.i]) return apply(opts[cur.i]);
+      if (pop?.mode === PopMode.Q && cur.moved && opts[cur.i]) return apply(opts[cur.i], true);
+      if (pop?.mode === PopMode.Q && tv.startsWith(">") && !query.verbs.some((v) => tv.slice(1).trim().startsWith(v.id)) && opts[cur.i]) return apply(opts[cur.i], true);
       if (!tv) {
         input.current?.blur();
         setPop(null);
         return;
       }
-      commit(lineWith(query, st, tv), false);
+      commit(lineWith(query, st, tv), false, true);
       input.current?.blur();
       return;
     }
@@ -339,7 +339,7 @@ export const PathLine = forwardRef<LineHandle, { onConfirm: () => boolean }>(fun
               return (
                 <span key={n} style={{ display: "contents" }}>
                   {head}
-                  <button type="button" className={`opt${n === cur.i ? " on" : ""}${o.na ? " na" : ""}`} onClick={() => apply(o)}>
+                  <button type="button" className={`opt${n === cur.i ? " on" : ""}${o.na ? " na" : ""}`} onClick={() => apply(o, true)}>
                     {o.level ? <Glyph level={o.level} /> : o.icon ? <Icon name={o.icon} /> : <span className="blank" />}
                     <span className="lb">{text(o.label)}</span>
                     <span className="syn">{o.syn}</span>

@@ -253,6 +253,7 @@ export type LockAction = "lock" | "logout";
 export type AppSettings = {
   lock_timeout: LockTimeout;
   lock_action: LockAction;
+  ssh_outlives_lock: boolean;
   touch_id_on_launch: boolean;
   touch_id_for_secrets: boolean;
   clipboard_clear_seconds: number;

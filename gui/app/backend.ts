@@ -115,6 +115,7 @@ function settingsOf(w: DaemonSettings): AppSettings {
   return {
     lockTimeout: lockTimeoutOf(w.lock_timeout),
     lockAction: parseLockAction(w.lock_action),
+    sshOutlivesLock: bool(w.ssh_outlives_lock, "ssh_outlives_lock"),
     touchIdOnLaunch: bool(w.touch_id_on_launch, "touch_id_on_launch"),
     touchIdForSecrets: bool(w.touch_id_for_secrets, "touch_id_for_secrets"),
     clipboardClearSeconds: seconds(w.clipboard_clear_seconds, "clipboard_clear_seconds"),
@@ -138,6 +139,7 @@ function withPatch(w: DaemonSettings, p: SettingsPatch): DaemonSettings {
   const out: DaemonSettings = { ...w };
   if (p.lockTimeout !== undefined) out.lock_timeout = wireLockTimeout(p.lockTimeout);
   if (p.lockAction !== undefined) out.lock_action = p.lockAction;
+  if (p.sshOutlivesLock !== undefined) out.ssh_outlives_lock = p.sshOutlivesLock;
   if (p.touchIdOnLaunch !== undefined) out.touch_id_on_launch = p.touchIdOnLaunch;
   if (p.touchIdForSecrets !== undefined) out.touch_id_for_secrets = p.touchIdForSecrets;
   if (p.clipboardClearSeconds !== undefined) out.clipboard_clear_seconds = p.clipboardClearSeconds;
@@ -699,12 +701,23 @@ export class DaemonBackend implements Backend {
   /// that asks to be asked again (a health round filling in) gets the
   /// catalogue reloaded then, and with it its places.
   async contributions() {
-    const r = await pluginPlaces();
+    const r = await pluginPlaces(this.pluginsInflight());
     clearTimeout(this.placesTimer);
     if (r.refreshMs !== null) this.placesTimer = setTimeout(() => this.emit({ kind: ChangeKind.Catalog }), r.refreshMs);
     return r.contributions;
   }
   private placesTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /// One invoke("plugins") shared between contributions() and pluginList() when
+  /// both are called in the same tick (Promise.all). Cleared once it settles so
+  /// a later call always fetches afresh.
+  private pluginsInFlight: Promise<unknown> | null = null;
+  private pluginsInflight(): Promise<unknown> {
+    if (!this.pluginsInFlight) {
+      this.pluginsInFlight = invoke("plugins").finally(() => { this.pluginsInFlight = null; });
+    }
+    return this.pluginsInFlight;
+  }
 
   /// A plugin's verb: its action, then the places again.
   async pluginAct(call: PluginCall) {
@@ -715,7 +728,7 @@ export class DaemonBackend implements Backend {
 
   /// The plugins installed here, the catalogue and its sources.
   async pluginList() {
-    return pluginList();
+    return pluginList(this.pluginsInflight());
   }
   async pluginCatalog(refresh: boolean) {
     return pluginCatalog(refresh);

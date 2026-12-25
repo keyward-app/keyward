@@ -269,6 +269,11 @@ export function VerbPreview({ run, onRun, secretForm }: { run: RunState; onRun: 
   );
 }
 
+/// The verbs that run at once on Enter or a click, with no preview between:
+/// named one by one, so that a new verb waits for a confirm by default.
+export const IMMEDIATE_VERBS: ReadonlySet<string> = new Set(["copy password", "copy totp", "copy username", "copy number", "lock", "restore"]);
+export const verbRunsImmediately = (id: string | null): boolean => id !== null && IMMEDIATE_VERBS.has(id);
+
 /// The effect a line's verb would run, if it is ready to: what ↵ does, and
 /// the preview's title, to say it was done once the sheet has moved on.
 export function readyEffect(core: ReturnType<typeof useCore>): { effect: Effect; title: Text; secrets: SecretAsk[] | null } | null {

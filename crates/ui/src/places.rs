@@ -271,6 +271,10 @@ pub struct Place {
     /// this place. Unique among the plugin's places.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
+    /// The screen stands as soon as the window steps here, with no page
+    /// before it: for a screen that costs nothing to ask for.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
 }
 
 impl Place {
@@ -306,6 +310,7 @@ impl Place {
             map: false,
             page: None,
             screen: None,
+            direct: false,
         }
     }
 }
@@ -455,6 +460,7 @@ impl Places {
         };
         let mut screens = BTreeSet::new();
         for p in std::iter::once(r).chain(&self.places) {
+            anyhow::ensure!(!p.direct || p.screen.is_some(), "the place \"{}\" is direct and has no screen", p.id);
             if let Some(route) = &p.screen {
                 anyhow::ensure!(!p.map, "the place \"{}\" is a map row and opens a screen", p.id);
                 anyhow::ensure!(screens.insert(route), "the screen \"{route}\" is opened by two places");
@@ -591,6 +597,7 @@ mod tests {
         assert_eq!(v["lines"][0]["level"], "critical");
         assert_eq!(v["places"][1]["screen"], "host/db-1");
         assert!(v["places"][0].get("screen").is_none(), "a place without a screen says nothing of one");
+        assert!(v["places"][1].get("direct").is_none(), "a place is direct only when it says so");
         let mut ks = BTreeSet::new();
         keys(&v, &mut ks);
         assert!(ks.contains("p.lede") && ks.contains("p.title") && !ks.contains("prod"));
@@ -612,6 +619,7 @@ mod tests {
             ("has an id or a parent", Box::new(|p| p.root.id = "root".into())),
             ("a line comes from", Box::new(|p| p.lines[0].from = "ghost".into())),
             ("opened by two places", Box::new(|p| p.places[0].screen = Some("host/db-1".into()))),
+            ("is direct and has no screen", Box::new(|p| p.places[0].direct = true)),
             ("opens a screen", Box::new(|p| p.places[2].screen = Some("map".into()))),
         ];
         for (want, spoil) in cases {

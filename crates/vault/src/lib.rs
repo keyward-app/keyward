@@ -97,6 +97,23 @@ pub struct TaggedItem {
     pub fields: Vec<(String, String)>,
 }
 
+/// The vault's items as last synced: a view into the opened session, or read
+/// apart from it.
+enum Snapshot {
+    Opened(std::sync::Arc<session::Session>),
+    Read(Box<keyward_bw::Sync>),
+}
+
+impl std::ops::Deref for Snapshot {
+    type Target = keyward_bw::Sync;
+    fn deref(&self) -> &keyward_bw::Sync {
+        match self {
+            Self::Opened(db) => db.snapshot.as_ref().expect("made only from a session with a snapshot"),
+            Self::Read(s) => s,
+        }
+    }
+}
+
 pub struct Vault {
     account: Account,
     keys: Option<Keys>,
@@ -152,13 +169,22 @@ impl Vault {
         session::load(&self.account)?.ok_or_else(|| keyward_core::fault!("err.noTokens"))
     }
 
+    /// The session to look at, not to change: from memory while the vault is
+    /// open.
+    fn session(&self) -> anyhow::Result<std::sync::Arc<session::Session>> {
+        if self.keys.is_none() {
+            return self.db().map(std::sync::Arc::new);
+        }
+        session::opened(&self.account)?.ok_or_else(|| keyward_core::fault!("err.noTokens"))
+    }
+
     fn save_db(&self, db: &session::Session) -> anyhow::Result<()> {
         session::save(&self.account, db)
     }
 
     pub fn state(&self) -> VaultState {
         let (server, email) = self.identity();
-        let db = match self.db() {
+        let db = match self.session() {
             Ok(db) => db,
             Err(e) => {
                 // Not logged in is a state; a session that does not read is
@@ -379,6 +405,7 @@ impl Vault {
     pub fn lock(&mut self) {
         self.keys = None;
         self.org_keys.clear();
+        session::forget_opened(&self.account);
         // A login in progress holds the master password: abandon the second
         // factor and it stayed in the daemon's memory until the next login.
         if let Some(pending) = self.pending.take() {
@@ -401,20 +428,29 @@ impl Vault {
     }
 
     /// The vault snapshot our own sync brought back.
-    fn snapshot(&self) -> keyward_bw::Sync {
-        match session::load(&self.account) {
-            Ok(Some(db)) => if let Some(snapshot) = db.snapshot { return snapshot; },
-            Ok(None) => {},
+    fn snapshot(&self) -> Snapshot {
+        match self.session() {
+            Ok(db) => if db.snapshot.is_some() { return Snapshot::Opened(db); },
+            Err(e) if e.to_string() == "err.noTokens" => {},
             Err(e) => {
                 tracing::warn!(error = %e, "sealed snapshot is unavailable");
-                return keyward_bw::Sync::default();
+                return Snapshot::Read(Box::default());
             }
         }
         let path = keyward_core::paths::snapshot_file(&self.account.id);
         std::fs::read_to_string(path)
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+            .map_or_else(|| Snapshot::Read(Box::default()), |s| Snapshot::Read(Box::new(s)))
+    }
+
+    /// Takes a copy that logs in while the daemon's lock is free. The login
+    /// in progress moves into it rather than being copied; the caller puts
+    /// the copy back whatever the outcome.
+    pub fn take_for_login(&mut self) -> Vault {
+        let mut taken = self.clone();
+        taken.pending = self.pending.take();
+        taken
     }
 
     fn ring(&self) -> Option<crate::read::Ring<'_>> {
@@ -2080,11 +2116,16 @@ impl Vault {
         let users = match keyward_bw::orgs::users(&server, &token, org_id).await {
             Ok(users) => users,
             Err(e) if e.to_string() == "err.sessionExpired" => {
-                self.sync().await?;
-                let token = self
-                    .db()?
-                    .access_token
-                    .ok_or_else(|| keyward_core::fault!("err.noTokens"))?;
+                // Every organisation is asked at once and all are refused
+                // together: the first renews the token, the rest take it.
+                static RENEWING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+                let _one = RENEWING.lock().await;
+                let stored = || -> anyhow::Result<String> { self.db()?.access_token.ok_or_else(|| keyward_core::fault!("err.noTokens")) };
+                if stored()? == token {
+                    self.sync().await?;
+                }
+                let token = stored()?;
+                drop(_one);
                 keyward_bw::orgs::users(&server, &token, org_id).await?
             }
             Err(e) => return Err(e),

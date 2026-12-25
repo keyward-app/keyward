@@ -21,6 +21,8 @@
   "set.lockAction": "On timeout",
   "set.lockAction.lock": "Lock",
   "set.lockAction.logout": "Log out",
+  "set.sshOutlives": "Keep ssh working after the automatic lock",
+  "set.sshOutlivesHint": "Passwords lock, but the ssh keys stay in the daemon's memory: scripts and agents connect without a touch, and so can any program under your user. Locking by hand, logging out or a restart forgets the keys too. Keys marked kw-confirm still ask for a touch.",
   "set.lockAction.lockHint": "Keys are forgotten, the login token stays — only the master password is needed.",
   "set.lockAction.logoutHint": "The account logs out entirely: tokens reset, a full login on return. Touch ID and PIN stay.",
   "set.clipboard": "Clear the clipboard",

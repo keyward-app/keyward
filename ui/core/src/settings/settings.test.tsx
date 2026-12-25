@@ -320,13 +320,14 @@ describe("the browsers", () => {
     expect(b.opened).toEqual([EXTENSION_STORE_URL]);
   });
 
-  it("stands among the vault's connections on its home, saying what is paired", async () => {
+  // B1: the Connections section was removed from vault home; browsers are now
+  // only reachable via Settings > Browsers (the browsers page still works).
+  it("is reachable from Settings › Browsers and shows what is paired", async () => {
     const b = new DemoBackend();
-    act(() => root.render(<App backend={b} autoBiometric={false} />));
+    act(() => root.render(<App backend={b} line="settings › settings-browsers" autoBiometric={false} />));
     await flush();
     await flush();
-    const row = [...host.querySelectorAll(".insp .ref")].find((r) => r.textContent?.includes("Браузеры"));
-    expect(row?.textContent).toContain("Arc");
+    expect(host.textContent).toContain("Arc");
     await b.unpairExtension("demo-paired");
     act(() => root.render(<App backend={new DemoBackend()} autoBiometric={false} />));
   });

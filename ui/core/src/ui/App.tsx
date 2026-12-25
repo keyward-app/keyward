@@ -20,9 +20,9 @@ import "./map.css";
 import { type Backend, type Session, SessionState } from "../backend";
 import { t } from "../i18n";
 import { type Catalog, SecretField } from "../model/types";
-import { Directory, type Contribution } from "../path/directory";
+import { Directory, NodeKind, type Contribution } from "../path/directory";
 import { DEFAULT_PLACES, placeFor, type Place, type PlaceStore } from "../path/places";
-import { Query } from "../path/query";
+import { type Segment, Query } from "../path/query";
 import { CORE_VERBS } from "../verbs/core";
 import type { Effect } from "../verbs/spec";
 import { Gate } from "./Gate";
@@ -56,6 +56,18 @@ import { PLUGINS_PAGE, PluginVerb, installedId } from "../settings/plugins";
 import { PLUGIN_VERBS } from "../verbs/plugins";
 
 
+/// How long the first drawing of an open vault waits for its plugins.
+const PLUGINS_GRACE_MS = 150;
+
+/// The path once these items are gone from where they lie: off the item, and
+/// off the trash too when they were the last in it.
+function stepOff(dir: Directory, segs: Segment[], gone: string[]): Segment[] {
+  const at = segs.findIndex((s) => "id" in s && dir.node(s.id).kind === NodeKind.Trash);
+  if (at >= 0 && dir.catalog.items.every((i) => !i.deleted || gone.includes(i.id))) return segs.slice(0, at);
+  const last = segs.at(-1);
+  return last && "id" in last && dir.node(last.id).item ? segs.slice(0, -1) : segs;
+}
+
 export type AppProps = {
   backend: Backend;
   /// The line to start on (the URL's).
@@ -82,7 +94,8 @@ export type AppProps = {
 type Unlocked = Extract<Session, { state: SessionState.Unlocked }>;
 type Closed = Exclude<Session, { state: SessionState.Unlocked }>;
 /// `installed`: the plugins installed here, where the app manages them.
-type Loaded = { session: Unlocked; catalog: Catalog; contributions: Contribution[]; installed: InstalledPlugin[] | null; at: number };
+/// `partial`: the items are here, the plugins have not answered yet.
+type Loaded = { session: Unlocked; catalog: Catalog; contributions: Contribution[]; installed: InstalledPlugin[] | null; at: number; partial: boolean };
 
 export function App({ backend, line = "", onLine, places: extra = [], placeStore, startTyping, autoBiometric = true, writes }: AppProps) {
   useLang();
@@ -106,6 +119,8 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
   // What the boot screen waits for, until the window is first up.
   const [phase, setPhase] = useState(LoadPhase.Session);
   const up = useRef(false);
+  /// Whether the plugins have answered since the vault was opened.
+  const whole = useRef(false);
   const [version, setVersion] = useState(0);
   // Items whose trash state is shown before the backend has confirmed it.
   const [overlay, setOverlay] = useState<Map<string, boolean>>(new Map());
@@ -189,6 +204,7 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
     if (n !== seq.current) return;
     if (session.state !== SessionState.Unlocked) {
       up.current = false;
+      whole.current = false;
       hold.close();
       screens.clear();
       setClosed(session);
@@ -206,26 +222,36 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
     const end = activity.begin();
     if (!up.current) setPhase(LoadPhase.Catalog);
     const reading = backend.catalog();
-    // Once the catalogue is in, what is left is the plugins' places. A
-    // refusal is not handled here: Promise.all below carries it.
-    if (!up.current) reading.then(() => n === seq.current && !up.current && setPhase(LoadPhase.Places), () => undefined);
+    const show = (catalog: Catalog, contributions: Contribution[], installed: InstalledPlugin[] | null, partial: boolean) => {
+      const opened = hold.opened(catalog, ICONS);
+      if (opened) {
+        // A report says which entry, never what it holds.
+        for (const p of opened.problems) console.error(p);
+        setMine(opened.places);
+      }
+      setClosed(null);
+      if (!up.current) {
+        readUnlock();
+        readCatalog(false).catch(report);
+        readSources().catch(report);
+      }
+      up.current = true;
+      setLoaded({ session, catalog, contributions, installed, at: Date.now(), partial });
+      setVersion((v) => v + 1);
+    };
+    // The items do not wait for the plugins: one may be asking a server that
+    // is slow or gone. Those that answer at once are drawn with the items. A
+    // refusal is not handled here: Promise.all carries it.
+    if (!whole.current)
+      reading.then(
+        (c) => void setTimeout(() => n === seq.current && !whole.current && show(c, [], backend.pluginList ? [] : null, true), PLUGINS_GRACE_MS),
+        () => undefined,
+      );
     const [catalog, contributions, installed] = await Promise.all([reading, backend.contributions(), backend.pluginList ? backend.pluginList() : null]).finally(end);
     if (n !== seq.current) return;
-    const opened = hold.opened(catalog, ICONS);
-    if (opened) {
-      // A report says which entry, never what it holds.
-      for (const p of opened.problems) console.error(p);
-      setMine(opened.places);
-    }
-    setClosed(null);
-    if (!up.current) {
-      readUnlock();
-      readCatalog(false).catch(report);
-      readSources().catch(report);
-    }
-    up.current = true;
-    setLoaded({ session, catalog, contributions, installed, at: Date.now() });
-    setVersion((v) => v + 1);
+    whole.current = true;
+    screens.declare(contributions);
+    show(catalog, contributions, installed, false);
     // What the backend now says is what stands: the overlay only covers
     // changes it has not answered yet.
     setOverlay((o) => {
@@ -246,11 +272,10 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
   // The daemon locks on its own (idle) and tells no window: ask now and then,
   // so that an open vault that has been closed is not kept on the screen.
   useEffect(() => {
-    const id = setInterval(() => {
-      if (!up.current) return;
-      backend.session().then((s) => { if (s.state !== SessionState.Unlocked) void load(); }, () => undefined);
-    }, 5000);
-    return () => clearInterval(id);
+    const check = () => { if (up.current && !document.hidden) backend.session().then((s) => { if (s.state !== SessionState.Unlocked) void load(); }, () => undefined); };
+    const id = setInterval(check, 5000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", check); };
   }, [backend, load]);
   const retry = useCallback(() => {
     setFailure(null);
@@ -283,7 +308,7 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
   // The path lives in the hold, and goes with the session. A new graph is
   // read before anything draws from it: a step that vanished must drop out
   // of the path before a column asks for its node.
-  const store = query ? hold.pathFor(query, line) : hold.dropPath();
+  const store = query ? hold.pathFor(query, line, loaded!.partial) : hold.dropPath();
   useEffect(() => {
     if (!store || !onLine) return;
     onLine(store.get().line);
@@ -300,7 +325,7 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
 
   const perform = useCallback(
     async (e: Effect): Promise<boolean> => {
-      if (!store) throw new Error("a verb ran before the window was up");
+      if (!store || !dir) throw new Error("a verb ran before the window was up");
       if ("plugins" in e) {
         const w = e.plugins;
         if (!calls.pluginAdmin) throw new Error("this app does not manage plugins");
@@ -374,7 +399,7 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
         const del = "trash" in e;
         const before = store.get().state;
         // Step off the item first: its place is about to change.
-        store.commitState({ segs: before.segs.slice(0, -1), map: null, verb: null, arg: "" });
+        store.commitState({ segs: stepOff(dir, before.segs, del ? [] : ids), map: null, verb: null, arg: "" });
         setOverlay((o) => new Map([...o, ...ids.map((id) => [id, del] as const)]));
         try {
           await (del ? calls.trash(ids) : calls.restore(ids));
@@ -390,9 +415,17 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
         toasts.push(ToastKind.Ok, t(del ? "ui.toast.trashed" : "ui.toast.restored"));
         return true;
       }
+      if ("purge" in e) {
+        // It cannot be taken back, so nothing moves until the server agrees.
+        const line = store.get().line;
+        await calls.purge(e.purge);
+        if (store.get().line === line) store.commitState({ segs: stepOff(dir, store.get().state.segs, e.purge), map: null, verb: null, arg: "" });
+        toasts.push(ToastKind.Ok, t("ui.toast.purged"));
+        return true;
+      }
       return false;
     },
-    [calls, store, report, hold, toasts, readUnlock, load, readCatalog, readSources, changes],
+    [calls, store, dir, report, hold, toasts, readUnlock, load, readCatalog, readSources, changes],
   );
 
   // ⌘⇧L: the window comes up on the items for the site in front.

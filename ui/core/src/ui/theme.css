@@ -312,6 +312,7 @@
      inset hairline/shine/floor. The drop shadow is added per surface
      (--sh-pop beside a control, --sh-win over the screen). */
   --glass-bg: linear-gradient(to bottom, var(--glass-hi), var(--glass));
+  --pop-solid-bg: rgb(16 22 36);
   --glass-blur: blur(24px) saturate(140%);
   --glass-inset: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 rgb(0 0 0 / 0.25);
 }
@@ -325,6 +326,7 @@
     --glass-edge: rgb(255 255 255 / 0.9);
     --glass-shine: rgb(255 255 255 / 1);
     --glass-shadow: rgb(20 30 60 / 0.18);
+    --pop-solid-bg: rgb(242 245 251);
   }
 }
 :root[data-theme="light"] {
@@ -336,6 +338,7 @@
   --glass-edge: rgb(255 255 255 / 0.9);
   --glass-shine: rgb(255 255 255 / 1);
   --glass-shadow: rgb(20 30 60 / 0.18);
+  --pop-solid-bg: rgb(242 245 251);
 }
 
 /* ================= the base ================= */

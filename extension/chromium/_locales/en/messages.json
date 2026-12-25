@@ -62,7 +62,7 @@
     "message": "This device, phone or security key"
   },
   "systemSignIn": {
-    "message": "iCloud Keychain, Google, a phone nearby"
+    "message": "iCloud Keychain, another manager, a phone nearby"
   },
   "systemSave": {
     "message": "Save it in the system instead"

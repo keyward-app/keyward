@@ -44,6 +44,12 @@ pub(crate) async fn ask(req: Request) -> Result<Response, String> {
     out
 }
 
+/// A person touched the window: automatic locking is counted from here.
+#[tauri::command]
+async fn user_active() -> Result<(), String> {
+    done_op(Request::Active).await
+}
+
 #[tauri::command]
 async fn daemon_status() -> Result<Status, String> {
     match ask(Request::Status).await? {
@@ -1378,6 +1384,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             window_seal_open,
+            user_active,
             account_profile,
             account_set_profile,
             account_set_avatar,

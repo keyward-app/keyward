@@ -172,6 +172,31 @@ struct Inner {
     /// socket for. A locked vault has to clear them out of here.
     entries: Vec<VaultEntry>,
     live: HashMap<String, tokio::task::JoinHandle<()>>,
+    /// What each host socket was raised with, by the same slot. The shared
+    /// socket is not here: it reads the items as they are.
+    served: HashMap<String, Served>,
+}
+
+/// Everything a host's agent took a copy of when it started, and the request
+/// it was raised for: while asking again gives the same, the socket stands.
+#[derive(Clone, PartialEq, Eq)]
+struct Served {
+    host: String,
+    user: Option<String>,
+    port: Option<u16>,
+    mapping: Mapping,
+    public_key: Option<String>,
+    confirm: bool,
+}
+
+impl Served {
+    fn still_true(&self, table: &MappingTable, entries: &[VaultEntry], ask: Ask) -> bool {
+        table.resolve(&self.host, self.user.as_deref(), self.port).is_some_and(|r| {
+            r.mapping == self.mapping
+                && self.confirm == (r.mapping.confirm || ask == Ask::Always)
+                && entries.iter().any(|e| e.id == r.mapping.entry_id && e.public_key == self.public_key)
+        })
+    }
 }
 
 pub struct SshPlugin {
@@ -247,8 +272,9 @@ impl SshPlugin {
         let mut inner = self.inner.lock().await;
         // Host agents capture an entry and its public key when they start.
         // A sync can replace that material without changing the entry ID.
-        // Retire those projections before publishing the rebuilt routes.
-        drop_sockets(&mut inner);
+        // Retire those projections before publishing the rebuilt routes. The
+        // others stay: ssh may be on its way to a socket it has just resolved.
+        retire_sockets(&mut inner, |s| cfg.agent_enabled && s.still_true(&table, &entries, cfg.ask));
         inner.table = table;
         inner.warnings = warnings;
         inner.entries = entries;
@@ -294,12 +320,36 @@ fn shared_socket(inner: &Inner) -> Option<String> {
         .then(|| keyward_core::paths::shared_agent_socket().to_string_lossy().into_owned())
 }
 
+/// Takes down the host sockets that `keep` does not hold true, and the shared
+/// one, which is raised again by its own rule.
+fn retire_sockets(inner: &mut Inner, keep: impl Fn(&Served) -> bool) {
+    inner.served.retain(|slot, s| keep(s) && inner.live.get(slot).is_some_and(|h| !h.is_finished()));
+    if inner.served.is_empty() {
+        return drop_sockets(inner);
+    }
+    let served = &inner.served;
+    inner.live.retain(|slot, handle| {
+        if served.contains_key(slot) {
+            return true;
+        }
+        handle.abort();
+        if slot != SHARED_SLOT {
+            let path = std::path::Path::new(slot);
+            let _ = std::fs::remove_file(path);
+            let _ = std::fs::remove_file(path.with_extension("pub"));
+        }
+        false
+    });
+    let _ = std::fs::remove_file(keyward_core::paths::shared_agent_socket());
+}
+
 /// Takes every agent socket down. Needed whenever the keys stop being
 /// available: otherwise ssh goes on signing with a "locked" key.
 fn drop_sockets(inner: &mut Inner) {
     for (_, handle) in inner.live.drain() {
         handle.abort();
     }
+    inner.served.clear();
     let _ = std::fs::remove_file(keyward_core::paths::shared_agent_socket());
     let dir = keyward_core::paths::agent_socket_dir();
     let _ = std::fs::remove_dir_all(&dir);
@@ -625,9 +675,18 @@ impl SshPlugin {
         if !already_live {
             inner.live.remove(&slot);
             let confirm = resolution.mapping.confirm || cfg.ask == Ask::Always;
+            let served = Served {
+                host: a.host.clone(),
+                user: a.user.clone(),
+                port: a.port,
+                mapping: resolution.mapping.clone(),
+                public_key: entry.public_key.clone(),
+                confirm,
+            };
             write_pubkey(&path, entry.public_key.as_deref());
             match agent::spawn(&path, entry, resolution.mapping.clone(), confirm, self.core()?) {
                 Ok(handle) => {
+                    inner.served.insert(slot.clone(), served);
                     inner.live.insert(slot, handle);
                 }
                 Err(e) => anyhow::bail!("the agent socket will not come up: {e}"),
@@ -828,6 +887,39 @@ mod tests {
         assert_eq!(v["socket"], Value::Null);
         let unmapped: Vec<String> = serde_json::from_value(v["unmapped"].clone()).unwrap();
         assert_eq!(unmapped, vec!["nobodys".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn a_change_elsewhere_keeps_a_socket_and_a_new_key_retires_it() {
+        // Under the shared sandbox other tests sweep the socket directory, so
+        // it is the live agents that are looked at, not the files.
+        let host = host_with_keys();
+        let p = SshPlugin::new();
+        p.attach(Arc::new(host_with_keys()));
+        p.on_event(&host, HostEvent::Unlocked).await;
+        for h in ["git.example.com", "a.prod.example.com"] {
+            p.call(&host, "resolve", serde_json::json!({ "host": h })).await.unwrap();
+        }
+        let ids = |inner: &Inner| {
+            let mut v: Vec<_> = inner.live.iter().map(|(s, h)| (s.clone(), h.id())).collect();
+            v.sort_by(|a, b| a.0.cmp(&b.0));
+            v
+        };
+        let before = ids(&*p.inner.lock().await);
+        assert_eq!(before.len(), 2);
+
+        p.on_event(&host, HostEvent::EntriesChanged).await;
+        assert_eq!(ids(&*p.inner.lock().await), before, "nothing about these keys has changed");
+
+        let mut rotated = host_with_keys();
+        rotated.entries[1].public_key = Some("ssh-ed25519 BBBB test".to_string());
+        p.on_event(&rotated, HostEvent::EntriesChanged).await;
+        let after = ids(&*p.inner.lock().await);
+        assert_eq!(after.len(), 1, "the socket of the replaced key has to go");
+        assert!(after[0].0.contains("a.prod.example.com"));
+
+        p.on_event(&rotated, HostEvent::Locked).await;
+        assert!(p.inner.lock().await.live.is_empty());
     }
 
     #[tokio::test]

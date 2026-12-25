@@ -23,6 +23,9 @@ pub type Secret = zeroize::Zeroizing<String>;
 pub enum Request {
     /// A check that it is alive.
     Ping,
+    /// A person touched the window: a key, the pointer, a scroll. Automatic
+    /// locking is counted from it, since the window's own polls do not count.
+    Active,
     /// The daemon's state, for the GUI and for `keyward status`.
     Status,
     /// Re-read the source of mappings.
@@ -375,6 +378,7 @@ impl std::fmt::Debug for Request {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Ping => write!(f, "Ping"),
+            Self::Active => write!(f, "Active"),
             Self::Shutdown => write!(f, "Shutdown"),
             Self::Status => write!(f, "Status"),
             Self::Reload => write!(f, "Reload"),
@@ -762,9 +766,15 @@ impl Request {
     /// refresh of what is on screen — rather than something a person did.
     /// The log of actions keeps these out of the way.
     pub fn is_routine(&self) -> bool {
+        if let Self::Plugin { action, .. } = self {
+            // The places read again, and ssh asking for a route on every
+            // connection.
+            return matches!(action.as_str(), "ui" | "ui_link" | "available" | "resolve" | "status");
+        }
         matches!(
             self,
             Self::Ping
+                | Self::Active
                 | Self::Status
                 | Self::Vault
                 | Self::Items
@@ -775,9 +785,30 @@ impl Request {
                 | Self::GetSettings
                 | Self::Accounts
                 | Self::Plugins
+                | Self::Extensions
                 | Self::RecentItems
                 | Self::GeneratorHistory
         )
+    }
+
+    /// A request that says nothing about a person being at the machine: it
+    /// does not push automatic locking back. The open window makes these on
+    /// its own every few seconds, and counting them kept the vault open for as
+    /// long as the window was. What a person does there arrives as `Active`.
+    pub fn is_background(&self) -> bool {
+        match self {
+            Self::Active => false,
+            // ssh asking for a route is a person connecting somewhere. Any
+            // other operation may be a tab a plugin has read again on a timer.
+            Self::Plugin { plugin, action, .. } => !(plugin == "ssh" && action == "resolve"),
+            // An open item is read again after every change, and its code
+            // every time the old one runs out.
+            Self::ItemDetail { .. }
+            | Self::OrgMembers { .. }
+            | Self::RevealSecret { field: SecretField::Totp, .. }
+            | Self::PluginCatalog { refresh: false } => true,
+            _ => self.is_routine(),
+        }
     }
 }
 
@@ -812,6 +843,35 @@ mod tests {
         )
         .expect("parses");
         assert!(matches!(parsed, Request::SetMember { access, .. } if access[0].permission == crate::items::CollectionPermission::ReadHidden));
+    }
+
+    #[test]
+    fn the_windows_polls_do_not_hold_the_vault_open() {
+        let plugin = |plugin: &str, action: &str| Request::Plugin { plugin: plugin.into(), action: action.into(), payload: serde_json::Value::Null };
+        let reveal = |field| Request::RevealSecret { entry_id: "e".into(), field };
+        for req in [
+            Request::Status,
+            Request::Items,
+            Request::Extensions,
+            Request::TakeNotices,
+            Request::ItemDetail { entry_id: "e".into() },
+            Request::OrgMembers { org_id: "o".into() },
+            Request::PluginCatalog { refresh: false },
+            plugin("kube", "pods"),
+            reveal(SecretField::Totp),
+        ] {
+            assert!(req.is_background(), "{req:?}");
+        }
+        for req in [
+            Request::Active,
+            Request::Unlock { password: "p".to_string().into() },
+            Request::CopySecret { entry_id: "e".into(), field: SecretField::Totp },
+            Request::PluginCatalog { refresh: true },
+            plugin("ssh", "resolve"),
+            reveal(SecretField::Password),
+        ] {
+            assert!(!req.is_background(), "{req:?}");
+        }
     }
 
     #[test]

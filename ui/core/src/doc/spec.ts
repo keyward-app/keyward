@@ -74,7 +74,8 @@ export type ScreenRef = { node: string; plugin: string; route: string };
 /// over its place's page. `none` is a button the demo draws and nothing
 /// answers yet.
 export type Act =
-  | { verb: string }
+  /// `on`: the node it is asked of, when it is not the page the button is on.
+  | { verb: string; on?: string }
   | { screen: ScreenRef }
   | { map: MapRef }
   | { go: string }
@@ -109,7 +110,7 @@ export type Block =
   /// for it by the item and renews it each period.
   | { totp: { itemId: string } }
   /// A line to another place: lead, name, context, a mark on the right edge.
-  | { ref: string | null; lead: Lead; title: Text; mono?: boolean; context?: Text; mark?: MarkSpec; perm?: Text; glyph?: MarkSpec; off?: boolean; nest?: boolean; act?: Act }
+  | { ref: string | null; lead: Lead; title: Text; mono?: boolean; context?: Text; mark?: MarkSpec; perm?: Text; glyph?: MarkSpec; off?: boolean; nest?: boolean; act?: Act; action?: { label: Text; act: Act } }
   /// A finding: its mark in the lead slot, words, a faint reason, one action.
   | { sig: Level; title: Text; mono?: boolean; sub?: Text; action?: { label: Text; act: Act }; go?: Act }
   | { marks: MarkSpec[] }

@@ -67,6 +67,11 @@ export function applyReply(core: Core, node: string, plugin: string, r: ScreenRe
   if (r.closeDialog) patch.dialog = null;
   if (Object.keys(patch).length) screens.patch(node, plugin, patch);
   if (r.refresh) screens.refresh(node);
+  if (r.item !== undefined) {
+    const id = `item:${r.item}`;
+    if (!dir.has(id)) throw new Error(`the plugin "${plugin}" points at the item "${r.item}", which the vault does not have`);
+    store.go(id);
+  }
   if (r.toast) core.toast(ToastKind.Ok, text(r.toast));
 }
 

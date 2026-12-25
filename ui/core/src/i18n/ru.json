@@ -509,6 +509,7 @@
   "suggest.next": "Дальше · {here}",
   "suggest.refine": "Уточнить",
   "trash.state": "Записи здесь можно вернуть",
+  "trash.restore": "Вернуть",
   "verb.copyNumber": "Скопировать номер",
   "verb.copy.title": "Скопировать {what}",
   "verb.copy.password": "пароль",
@@ -582,6 +583,13 @@
   "verb.restore.lede": "Запись вернётся туда, где лежала.",
   "verb.restore.s1": "Верну запись на место",
   "verb.restore.s1sub": "Сразу — и уберу обратно, если сервер откажет.",
+  "verb.purge": "Удалить навсегда",
+  "verb.purge.lede": "Запись исчезнет и из корзины. Отменить это нельзя.",
+  "verb.purge.s1": "Сотру с сервера насовсем",
+  "verb.purge.s1sub": "Вместе с полями, историей и вложениями.",
+  "verb.purge.gone": "Удалена",
+  "verb.emptyTrash": "Очистить корзину",
+  "verb.emptyTrash.lede": "Удалю навсегда: {items}. Отменить это нельзя.",
   "why.accepted": "Принял, ждёт подтверждения",
   "why.expired": "Карта истекла",
   "why.expiresSoon": {
@@ -626,6 +634,7 @@
   "ui.toast.copiedClears": "Скопировано: {what} · очистится через {n} с",
   "ui.toast.trashed": "Перемещено в корзину",
   "ui.toast.restored": "Восстановлено",
+  "ui.toast.purged": "Удалено навсегда",
   "ui.toast.done": "Готово: {what}",
   "ui.toast.dismiss": "Скрыть",
   "ui.syncing": "Синхронизация…",
@@ -1140,7 +1149,6 @@
   "ui.syncWith": "Синхронизировать с {server}",
   "load.session": "Открываю хранилище…",
   "load.catalog": "Читаю записи…",
-  "load.places": "Загружаю места плагинов…",
   "load.members": "Загружаю участников…",
   "load.item": "Открываю запись…",
   "load.map": "Строю карту…",
@@ -1259,5 +1267,6 @@
   "doc.copyPrivateKeyGo": "Скопировать ключ",
   "edit.key.fromStored": "Пересчитать из закрытого",
   "edit.fieldValue": "Значение",
-  "edit.editField": "Редактировать поле"
+  "edit.editField": "Редактировать поле",
+  "home.allGood": "Всё в порядке"
 }

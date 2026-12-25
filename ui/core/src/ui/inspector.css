@@ -198,6 +198,7 @@
 }
 .more-menu .mrow { border: 0; background: transparent; font: inherit; text-align: left; width: 100%; }
 .more-menu .mrow:hover, .more-menu .mrow:focus-visible { background: var(--hover); }
+.more-menu .mrow:disabled { opacity: 0.5; }
 .more-menu .ic { color: var(--dim); display: inline-flex; }
 
 /* ---------- a narrow answer (a small window) ---------- */

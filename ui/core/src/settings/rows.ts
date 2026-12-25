@@ -9,6 +9,7 @@ import { AccountVerb } from "../verbs/account-ids";
 export enum SettingKey {
   LockTimeout = "lockTimeout",
   LockAction = "lockAction",
+  SshOutlivesLock = "sshOutlivesLock",
   Clipboard = "clipboard",
   TouchIdOnLaunch = "touchIdOnLaunch",
   TouchIdForSecrets = "touchIdForSecrets",
@@ -114,6 +115,7 @@ export const ROWS: Record<SettingKey, SettingRow> = {
     hint: () => "set.clipboardHint",
     choices: (s) => numberChoices(CLIPBOARD_CHOICES, s.clipboardClearSeconds, "set.never", (n) => ({ clipboardClearSeconds: n })),
   },
+  [SettingKey.SshOutlivesLock]: toggle("set.sshOutlives", (s) => s.sshOutlivesLock, (on) => ({ sshOutlivesLock: on }), "set.sshOutlivesHint"),
   [SettingKey.TouchIdOnLaunch]: toggle("set.touchIdLaunch", (s) => s.touchIdOnLaunch, (on) => ({ touchIdOnLaunch: on })),
   [SettingKey.TouchIdForSecrets]: toggle("set.touchIdSecrets", (s) => s.touchIdForSecrets, (on) => ({ touchIdForSecrets: on }), "set.touchIdSecretsHint"),
   [SettingKey.Grace]: {

@@ -171,6 +171,8 @@ export type ScreenPage = {
 /// What an action leaves behind.
 export type ScreenReply = {
   go?: string;
+  /// A vault item to go to, by its id.
+  item?: string;
   drawer?: ScreenPage;
   closeDrawer: boolean;
   dialog?: ScreenPage;
@@ -519,11 +521,13 @@ export function screenReader(plugin: string, opts: ScreenOptions = {}) {
       const where = `"${op}"`;
       const r = obj(v, `the reply to ${where}`);
       const go = optStr(r.go, `the route of the reply to ${where}`);
+      const item = optStr(r.item, `the item of the reply to ${where}`);
       const drawer = r.drawer === undefined || r.drawer === null ? undefined : page(r.drawer, `the drawer of ${where}`);
       const dialog = r.dialog === undefined || r.dialog === null ? undefined : page(r.dialog, `the dialogue of ${where}`);
       const toast = optWords(r.toast, `the toast of ${where}`);
       return {
         ...(go !== undefined ? { go } : {}),
+        ...(item !== undefined ? { item } : {}),
         ...(drawer ? { drawer } : {}),
         closeDrawer: flag(r.close_drawer, where),
         ...(dialog ? { dialog } : {}),

@@ -15,7 +15,7 @@ import { calmOrder, openFound } from "./CalmList";
 import { Inspector } from "./Inspector";
 import { QuickLook } from "./QuickLook";
 import { Strip, sectionLines } from "./Strip";
-import { readyEffect, type RunState, RunPhase } from "./VerbPreview";
+import { readyEffect, verbRunsImmediately, type RunState, RunPhase } from "./VerbPreview";
 import { useCore } from "./marks";
 import { useWrites } from "./writes-context";
 import { tokenPx } from "./tokens";
@@ -129,16 +129,28 @@ export function Window({ name, syncedAt, version, perform, startTyping }: Window
       }
       e = withSecrets(e, typed);
     }
+    const immediate = verbRunsImmediately(store.get().state.verb);
     setRun({ line: at, state: { phase: RunPhase.Running } });
     (writes?.perform(e) ?? perform(e)).then(
       (changed) => {
+        // A copy and a restore say so themselves, and a lock is seen.
         if (movesOn(e)) core.toast(ToastKind.Ok, t("ui.toast.done", { what: text(ready.title) }));
+        if (immediate) {
+          setRun((r) => (r.line === at ? { line: "", state: { phase: RunPhase.Idle } } : r));
+          if (store.get().line === at) store.settle();
+          return;
+        }
         setRun((r) => (r.line === at ? { line: at, state: { phase: RunPhase.Done, changed } } : r));
       },
       (err: unknown) => setRun((r) => (r.line === at ? { line: at, state: { phase: RunPhase.Failed, reason: faultWords(err) } } : r)),
     );
     return true;
-  }, [core, perform, writes, runState.phase, snap.line]);
+  }, [core, store, perform, writes, runState.phase, snap.line]);
+  // A harmless verb asked for with Enter or a click runs at once; every other
+  // one waits on its preview.
+  useEffect(() => {
+    if (store.takeAsked() && verbRunsImmediately(store.get().state.verb)) confirm();
+  }, [store, snap.line, confirm]);
 
   const onMapHover = useCallback((id: string | null) => setMapHover(id), []);
   const onRowHover = useCallback((id: string | null) => {
@@ -219,7 +231,8 @@ export function Window({ name, syncedAt, version, perform, startTyping }: Window
       if (docId && core.screens.get(docId)?.dialog) return;
       if (e.key === "Enter" && s.verb !== null) {
         e.preventDefault();
-        confirm();
+        // The Enter that opened the preview, still held, does not confirm it.
+        if (!e.repeat) confirm();
         return;
       }
       if (e.key === "Enter" && s.map && obj && query.mapHas(s.map, obj)) {

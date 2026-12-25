@@ -72,12 +72,16 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: 
 .m-ok { color: var(--m-ok); }     .m-ok i, .g.m-ok { background: color-mix(in srgb, var(--m-ok) 16%, transparent); }
 .m-unk { color: var(--m-unk); }   .m-unk i, .g.m-unk { background: color-mix(in srgb, var(--m-unk) 16%, transparent); }
 /* in tables and on the map a healthy or unknown state is quiet: the mark keeps its hue, the words go dim */
-.calm .mk.m-ok .w, .calm .mk.m-unk .w { color: var(--dim); }
+.calm .mk.m-ok .w, .calm .mk.m-unk .w, .ref .mk.m-ok .w, .ref .mk.m-unk .w { color: var(--dim); }
+/* in a list only what asks for attention carries a glyph */
+.mt-r .mk.m-ok i, .mt-r .mk.m-unk i, .ref .mk.m-ok i, .ref .mk.m-unk i { display: none; }
 
 /* a tile is the lead slot: 32 in every list, 48 in a hero; a plain icon sits centred in it */
 .tile { width: var(--tile); height: var(--tile); border-radius: var(--r-in); display: grid; place-items: center; flex: none;
   background: color-mix(in srgb, var(--hue, var(--dim)) 16%, transparent); color: var(--hue, var(--dim));
   font: var(--w-head) var(--fs-s)/var(--lh-s) var(--sans); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue, var(--dim)) 14%, transparent); }
+/* in a list a tile is neutral: colour is left to the alarms */
+.tile:not(.xl) { --hue: var(--dim); }
 .tile.round { border-radius: 50%; }
 .tile.plain { background: transparent; box-shadow: none; color: var(--dim); }
 .tile.xl { width: var(--tile-hero); height: var(--tile-hero); border-radius: var(--r-ctl); font-size: var(--fs-l); line-height: var(--lh-l);

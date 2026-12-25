@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 
 use keyward_plugin::Host;
-use keyward_ui::places::{Block, Doc, Kid, Level, Mark, Place, Places, Preview, Section as DocSection, Target, Use, Verb};
+use keyward_ui::places::{Kid, Level, Place, Places, Preview, Target, Use, Verb};
 use keyward_ui::{Action, Button, Cell, Chip, Column, Crumb, Facet, Field, FieldKind, ItemPick, ListRow, Node, Page, Reply, Tab, TableRow, Text, Tone};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -33,13 +33,18 @@ fn kw(key: &str, args: Value) -> Text {
     Text::key_with(key, args)
 }
 
-/// The verbs a connection's page offers.
+/// The verbs a connection takes.
 pub const USE: &str = "use vault";
 pub const FORGET: &str = "disconnect vault";
 
 /// The route of a connection's console.
 pub fn conn_route(entry_id: &str) -> String {
     format!("conn/{entry_id}")
+}
+
+/// A connection's name: its item's, or the address where it has none.
+fn name_of(l: &Link) -> &str {
+    if l.entry_name.is_empty() { &l.addr } else { &l.entry_name }
 }
 
 /// Seconds as the person reads a lifetime.
@@ -53,64 +58,43 @@ fn ttl_text(secs: u64) -> Text {
 
 // -- The places -------------------------------------------------------------------
 
-/// The connected Vaults, the one in use marked.
+/// The connected Vaults, the one in use marked. One alone is the section
+/// itself: a step to it opens its console. Several stand under the section.
 pub fn declare(links: &[Link], active: Option<&str>) -> Places {
     let mut root = Place::root("vault", Text::raw("HashiCorp Vault"), if links.is_empty() { Level::Unknown } else { Level::Healthy });
     root.hue = Some("amber".into());
-    root.screen = Some(String::new());
-    root.subtitle = Some(if links.is_empty() { k("hashicorp.absent") } else { kw("hc.connections", json!({ "n": links.len() })) });
-    root.kids = links.iter().map(|l| Kid::Place { id: conn_route(&l.entry_id), sub: None }).collect();
-    root.page = Some(Doc {
-        what: Some(k("plugin.hashicorp.description")),
-        sections: vec![DocSection {
-            title: k("hashicorp.connections"),
-            count: Some(links.len()),
-            blocks: if links.is_empty() {
-                vec![Block::Para { text: k("hashicorp.absentBody") }]
-            } else {
-                links.iter().map(|l| Block::Ref { to: Target::Place(conn_route(&l.entry_id)), title: None, context: Some(Text::raw(&l.addr)), mark: None, mono: false }).collect()
-            },
-        }],
-        note: Some(k("hc.noteSecrets")),
-        ..Doc::default()
-    });
+    root.direct = true;
+    let alone = match links {
+        [l] => Some(l),
+        _ => None,
+    };
+    if let Some(l) = alone {
+        root.screen = Some(conn_route(&l.entry_id));
+        root.subtitle = Some(Text::raw(&l.addr));
+        root.sub_mono = true;
+    } else {
+        root.screen = Some(String::new());
+        root.subtitle = Some(if links.is_empty() { k("hashicorp.absent") } else { kw("hc.connections", json!({ "n": links.len() })) });
+        root.kids = links.iter().map(|l| Kid::Place { id: conn_route(&l.entry_id), sub: None }).collect();
+    }
     let mut places = Vec::new();
     let mut uses = Vec::new();
     let mut forgets = Vec::new();
     for l in links {
         let id = conn_route(&l.entry_id);
         let on = active == Some(l.entry_id.as_str());
-        let (level, why) = if on { (Level::Healthy, k("vault.active")) } else { (Level::Unknown, k("hc.notInUse")) };
-        let mut p = Place::under(None, id.clone(), "vault", Text::raw(if l.entry_name.is_empty() { &l.addr } else { &l.entry_name }), level);
-        p.subtitle = Some(Text::raw(&l.addr));
-        p.sub_mono = true;
-        p.why = Some(why.clone());
-        p.short = Some(why.clone());
-        p.screen = Some(id.clone());
-        p.page = Some(Doc {
-            what: Some(Text::raw(&l.addr)),
-            state: Some(Mark { level, text: why }),
-            more: if on { vec![FORGET.into()] } else { vec![USE.into(), FORGET.into()] },
-            sections: vec![DocSection {
-                title: k("hc.connection"),
-                count: None,
-                blocks: vec![
-                    Block::Field { label: k("hashicorp.addr"), value: Text::raw(&l.addr), mono: true, mark: None },
-                    Block::Field { label: k("vault.unsealKeys"), value: kw("hc.fieldsChosen", json!({ "n": l.unseal_keys })), mono: false, mark: None },
-                    Block::Field {
-                        label: k("vault.tab.root"),
-                        value: k(if l.has_root { "hc.rootKept" } else { "hc.rootNone" }),
-                        mono: false,
-                        mark: Some(if l.has_root { Mark { level: Level::Warning, text: k("hc.rootKeptShort") } } else { Mark { level: Level::Healthy, text: k("hc.rootNoneShort") } }),
-                    },
-                    Block::Field { label: k("hc.approle"), value: k(if l.has_role_id { "common.yes" } else { "common.no" }), mono: false, mark: None },
-                    Block::Ref { to: Target::Item(l.entry_id.clone()), title: None, context: Some(k("hashicorp.entry")), mark: None, mono: false },
-                ],
-            }],
-            ..Doc::default()
-        });
-        places.push(p);
-        let target = Target::Place(id);
+        let target = Target::Place(if alone.is_some() { String::new() } else { id.clone() });
+        if alone.is_none() {
+            let (level, why) = if on { (Level::Healthy, k("vault.active")) } else { (Level::Unknown, k("hc.notInUse")) };
+            let mut p = Place::under(None, id.clone(), "vault", Text::raw(name_of(l)), level);
+            p.subtitle = Some(Text::raw(&l.addr));
+            p.sub_mono = true;
+            p.why = Some(why.clone());
+            p.short = Some(why);
+            p.screen = Some(id);
+            p.direct = true;
+            places.push(p);
+        }
         if !on {
             uses.push(Use { on: target.clone(), action: Action::with("use", json!({ "entry_id": l.entry_id })) });
         }
@@ -166,7 +150,7 @@ pub fn overview(links: &[Link], active: Option<&str>) -> Page {
             cards: links
                 .iter()
                 .map(|l| {
-                    let mut c = ListRow::new(l.entry_id.clone(), "vault", Text::raw(if l.entry_name.is_empty() { &l.addr } else { &l.entry_name }));
+                    let mut c = ListRow::new(l.entry_id.clone(), "vault", Text::raw(name_of(l)));
                     c.subtitle = Some(Text::raw(&l.addr));
                     if active == Some(l.entry_id.as_str()) {
                         c.tone = Tone::Ok;
@@ -187,13 +171,36 @@ pub fn overview(links: &[Link], active: Option<&str>) -> Page {
     }
 }
 
+/// What is done with a connection itself, whatever state its Vault is in.
+fn connection_actions(l: &Link) -> Vec<Button> {
+    let at = json!({ "entry_id": l.entry_id });
+    vec![
+        Button::icon("vault", k("hashicorp.entry"), Action::with("item", at.clone())),
+        Button::icon("plus", k("hc.connect"), Action::op("connect_dialog")),
+        Button::icon("trash", k("hashicorp.forget"), Action::with("forget_dialog", at)).tone(Tone::Bad),
+    ]
+}
+
+/// What disconnecting takes away, before it does.
+pub fn forget_dialog(entry_id: &str) -> Page {
+    Page {
+        title: k("hashicorp.forget").into(),
+        body: vec![
+            Node::Alert { text: k("hashicorp.forgetWarn"), tone: Tone::Warn },
+            Node::Actions { buttons: vec![Button::labelled(k("hashicorp.forget"), Action::with("forget", json!({ "entry_id": entry_id }))).with_icon("trash").tone(Tone::Bad)] },
+        ],
+        ..Page::default()
+    }
+}
+
 /// A connection that is not the one in use: the broker works with one at a
 /// time, so opening another is choosing it.
 pub fn not_in_use(l: &Link) -> Page {
     Page {
-        title: Some(Text::raw(if l.entry_name.is_empty() { &l.addr } else { &l.entry_name })),
+        title: Some(Text::raw(name_of(l))),
         icon: Some("vault".into()),
         subtitle: Some(Text::raw(&l.addr)),
+        actions: connection_actions(l),
         body: vec![
             Node::Alert { text: k("hashicorp.pickVaultHint"), tone: Tone::Plain },
             Node::Actions { buttons: vec![Button::labelled(k("hc.use"), Action::with("use", json!({ "entry_id": l.entry_id }))).with_icon("check").primary()] },
@@ -215,7 +222,7 @@ pub fn console(l: &Link, health: Result<&Health, Text>, seal: Option<&SealStatus
         }
         Err(why) => body.push(Node::Alert { text: why, tone: Tone::Bad }),
     }
-    let actions = if sealed {
+    let mut actions = if sealed {
         // Vault is sealed: the one job is to unseal it.
         // Unseal button lives in the state card body; hero actions are
         // edit and refresh only (no issue — nothing to issue yet).
@@ -267,8 +274,9 @@ pub fn console(l: &Link, health: Result<&Health, Text>, seal: Option<&SealStatus
             Button::icon("refresh", k("hc.refresh"), Action::op("refresh")),
         ]
     };
+    actions.extend(connection_actions(l));
     Page {
-        title: Some(Text::raw(if l.entry_name.is_empty() { &l.addr } else { &l.entry_name })),
+        title: Some(Text::raw(name_of(l))),
         icon: Some("vault".into()),
         subtitle: Some(Text::raw(&l.addr)),
         chips,
@@ -1170,7 +1178,15 @@ impl keyward_ui::Ui for HashicorpPlugin {
             "forget" => {
                 let a: EntryArg = arg(payload)?;
                 store::forget(host, &a.entry_id).await?;
-                Ok(Reply { refresh: true, toast: Some(k("hc.forgotten")), ..Reply::go("") })
+                Ok(Reply { close_dialog: true, refresh: true, toast: Some(k("hc.forgotten")), ..Reply::go("") })
+            }
+            "forget_dialog" => {
+                let a: EntryArg = arg(payload)?;
+                Ok(Reply::dialog(forget_dialog(&a.entry_id)))
+            }
+            "item" => {
+                let a: EntryArg = arg(payload)?;
+                Ok(Reply { item: Some(a.entry_id), ..Reply::default() })
             }
             // -- connecting --
             "connect_dialog" => Ok(Reply::dialog(connect_address())),
@@ -1463,6 +1479,28 @@ mod tests {
 
     fn form(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
+    }
+
+    fn link(id: &str) -> Link {
+        Link { entry_id: id.into(), entry_name: id.into(), addr: format!("https://{id}.example"), has_role_id: false, has_root: false, unseal_keys: 0, unseal_fields: vec![] }
+    }
+
+    #[test]
+    fn a_vault_alone_is_the_section_and_several_stand_under_it() {
+        let one = declare(&[link("a")], Some("a"));
+        one.check().unwrap();
+        assert_eq!((one.root.screen.as_deref(), one.root.direct, one.root.kids.len(), one.places.len()), (Some("conn/a"), true, 0, 0));
+        let forget = one.verbs.iter().find(|v| v.id == FORGET).unwrap();
+        assert_eq!(forget.uses[0].on, Target::Place(String::new()));
+
+        let two = declare(&[link("a"), link("b")], Some("a"));
+        two.check().unwrap();
+        assert_eq!((two.root.screen.as_deref(), two.root.direct, two.root.kids.len()), (Some(""), true, 2));
+        assert!(two.places.iter().all(|p| p.direct && p.screen.as_deref() == Some(p.id.as_str())));
+
+        let none = declare(&[], None);
+        none.check().unwrap();
+        assert_eq!((none.root.screen.as_deref(), none.root.direct, none.verbs.len()), (Some(""), true, 0));
     }
 
     #[test]

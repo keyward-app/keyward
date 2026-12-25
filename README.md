@@ -157,7 +157,7 @@ A locked vault shows only the gate: the account and server, the master password 
 
 - Vault cryptography uses Bitwarden's formats over RustCrypto primitives; there is no `rbw` dependency.
 - Existing isolated `rbw-keyward` sessions and device identifiers are imported for compatibility. Keyward does not change `RBW_PROFILE` or write another client's configuration.
-- A remembered master password is stored in the macOS Keychain under an ACL requiring user presence. Locking forgets keys and removes every agent socket.
+- A remembered master password is stored in the macOS Keychain under an ACL requiring user presence. Locking forgets keys and removes every agent socket; an opt-in setting keeps only the ssh keys through the automatic lock.
 - Network-library tracing stays off even with `KEYWARD_LOG` enabled, to avoid writing login bodies or authorization headers to logs.
 
 The SSH agent signs with Ed25519, RSA and supported ECDSA OpenSSH keys. Its per-host agent verifies OpenSSH session-binding messages and checks a configured host-key pin when the client sends one. Clients without session binding do not provide that host proof. The SSH terminal has an explicit host-trust flow. `kw-cert` does not issue Vault SSH certificates; hardware-token keys and terminal proxy-jump/certificate sessions are unsupported.

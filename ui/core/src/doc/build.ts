@@ -8,10 +8,7 @@ import { orgFindings } from "../model/findings";
 import { ago } from "../model/time";
 import { EMPTY_FOLDERS, isLoud, policyLevel, type Directory, type Node, NodeKind, MapKind } from "../path/directory";
 import { type Field, type ItemDetail, Level, type Member, type Policy, ItemKind, MemberStatus, PolicyType, Permission, SecretField } from "../model/types";
-import { type Action, type Block, type DocSpec, type Lead, type MarkSpec, type Section, LeadTile, Hue, LiveBlock, SkeletonKind } from "./spec";
-import { pageId, SettingsPage } from "../settings/pages";
-
-const BROWSERS = pageId(SettingsPage.Browsers);
+import { type Action, type Block, type DocSpec, type Lead, type MarkSpec, type Section, LeadTile, Hue, SkeletonKind } from "./spec";
 import type { Place } from "../path/places";
 import { collectionActions, invite, memberActions, newCollection, verbOn } from "./org-actions";
 
@@ -107,8 +104,7 @@ function home(ctx: DocContext): DocSpec {
   const live = dir.all().filter((x) => x.result && x.kind === NodeKind.Item);
   const urgent = dir.all().filter((x) => x.result && (x.level === Level.Critical || x.level === Level.Action) && x.item?.kind !== ItemKind.SshKey && x.kind !== NodeKind.Member);
   urgent.sort((a, b) => Number(b.kind === NodeKind.Item) - Number(a.kind === NodeKind.Item));
-  const owners = dir.kidIds("root").filter((x) => [NodeKind.Personal, NodeKind.Org].includes(dir.node(x).kind));
-  const plugins = dir.contributions.map((c) => c.root.id);
+
   return {
     hero: {
       lead: { tile: LeadTile.Icon, icon: "vault", hue: Hue.Sky },
@@ -120,27 +116,9 @@ function home(ctx: DocContext): DocSpec {
       more: [act("refresh", "sync", { sync: true }), act("more", "doc.more", { menu: true })],
     },
     sections: [
-      ...(urgent.length ? [sec(k("doc.firstThis"), urgent.map((x) => nodeRef(dir, x.id, x.why ? { mark: mark(x.level, x.short ?? x.why) } : {})), { count: urgent.length })] : []),
-      sec(
-        k("doc.owners"),
-        owners.map((o) => {
-          const on = dir.node(o);
-          return { ref: o, lead: nodeLead(o), title: on.name, context: ownerContext(dir, on), mark: isLoud(on.level) ? mark(on.level, k(`level.${on.level}` as Key)) : mark(Level.Healthy, k("level.healthy")) };
-        }),
-      ),
-      ...(plugins.length || dir.has(BROWSERS)
-        ? [
-            sec(k("doc.connections"), [
-              ...plugins.map((p): Block => {
-                const pn = dir.node(p);
-                return { ref: p, lead: nodeLead(p), title: pn.name, ...(pn.sub ? { context: pn.sub } : {}), mark: isLoud(pn.level) ? mark(pn.level, pn.short ?? pn.why ?? k(`level.${pn.level}` as Key)) : mark(Level.Healthy, k("level.healthy")) };
-              }),
-              // The browsers sit with the other connections: where none is
-              // paired, the row says the extension is still to be installed.
-              ...(dir.has(BROWSERS) ? [{ live: LiveBlock.Browsers } as const] : []),
-            ]),
-          ]
-        : []),
+      ...(urgent.length
+        ? [sec(k("doc.firstThis"), urgent.map((x) => nodeRef(dir, x.id, x.why ? { mark: mark(x.level, x.short ?? x.why) } : {})), { count: urgent.length })]
+        : [sec(k("doc.firstThis"), [{ sig: Level.Healthy, title: k("home.allGood") }])]),
       ...(ctx.places.length
         ? [
             sec(
@@ -152,16 +130,6 @@ function home(ctx: DocContext): DocSpec {
         : []),
     ],
   };
-}
-
-/// Who an owner is to the one looking: only them, or their role and how
-/// many share it.
-function ownerContext(dir: Directory, n: Node): Text {
-  if (n.kind === NodeKind.Personal) return k("home.ownerPersonal", { folders: k("count.folders", { n: dir.catalog.folders.length }) });
-  const o = dir.catalog.orgs.find((x) => `org:${x.id}` === n.id)!;
-  const ms = dir.catalog.members.filter((m) => m.orgId === o.id).length;
-  const you = k(`you.${o.role}` as Key);
-  return ms ? k("home.ownerOrg", { you, members: k("count.members", { n: ms }) }) : you;
 }
 
 function personal(ctx: DocContext): DocSpec {
@@ -187,7 +155,7 @@ function personal(ctx: DocContext): DocSpec {
         [
           ...folders.map((f): Block => {
             const fn = dir.node(f);
-            return { ref: f, lead: { tile: LeadTile.Plain, icon: "folder" }, title: fn.name, context: k("count.items", { n: fn.count ?? 0 }), mark: stateMark(fn).level === Level.Healthy ? mark(Level.Healthy, k("level.healthy")) : mark(fn.level, k(`level.${fn.level}` as Key)) };
+            return { ref: f, lead: { tile: LeadTile.Plain, icon: "folder" }, title: fn.name, context: k("count.items", { n: fn.count ?? 0 }) };
           }),
           // The empty ones, as one row after the rest.
           ...(dir.has(EMPTY_FOLDERS) ? [{ ref: EMPTY_FOLDERS, lead: { tile: LeadTile.Plain, icon: "folder" }, title: dir.node(EMPTY_FOLDERS).name, context: k("folders.emptyWhat", { n: dir.kidIds(EMPTY_FOLDERS).length }) } as Block] : []),
@@ -537,8 +505,8 @@ function policies(ctx: DocContext, n: Node): DocSpec {
 function trash(ctx: DocContext, n: Node): DocSpec {
   const ids = ctx.dir.kidIds(n.id);
   return {
-    hero: { lead: { tile: LeadTile.Icon, icon: "trash", hue: Hue.Dim }, title: n.name, place: [], what: k("count.items", { n: ids.length }), state: mark(Level.Unknown, k("trash.state")) },
-    sections: [sec(k("doc.items"), ids.map((x) => nodeRef(ctx.dir, x, { act: { verb: "restore" } })), { count: ids.length })],
+    hero: { lead: { tile: LeadTile.Icon, icon: "trash", hue: Hue.Dim }, title: n.name, place: [], what: k("count.items", { n: ids.length }), state: mark(Level.Unknown, k("trash.state")), primary: verb("trash", "verb.emptyTrash", "empty trash") },
+    sections: [sec(k("doc.items"), ids.map((x) => nodeRef(ctx.dir, x, { action: { label: k("trash.restore"), act: { verb: "restore", on: x } } })), { count: ids.length })],
   };
 }
 
@@ -653,6 +621,7 @@ function item(ctx: DocContext, n: Node): DocSpec {
   const links = dir.links().filter((l) => l.to === n.id && dir.has(l.from));
   if (it.deleted) {
     primary = verb("refresh", "verb.restore", "restore");
+    more = [verb("trash", "verb.purge", "purge")];
     body = sec(k("doc.contents"), fields);
   } else if (it.kind === ItemKind.Login) {
     primary = copyOf("copy", "doc.copyPassword", it.id, SecretField.Password);

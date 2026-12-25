@@ -191,11 +191,62 @@ pub(crate) fn load(account: &Account) -> anyhow::Result<Option<Session>> {
     load_with(&Keychain, account)
 }
 
+/// What tells one version of the session file from another. `write_private`
+/// and a restored backup both change it.
+type Stamp = (u64, u64, std::time::SystemTime);
+
+type Opened = std::collections::HashMap<String, (Stamp, std::sync::Arc<Session>)>;
+static OPENED: std::sync::Mutex<Option<Opened>> = std::sync::Mutex::new(None);
+
+fn stamp(account: &Account) -> Option<Stamp> {
+    use std::os::unix::fs::MetadataExt as _;
+    let meta = std::fs::metadata(path(account)).ok()?;
+    Some((meta.ino(), meta.len(), meta.modified().ok()?))
+}
+
+/// The session as last read, while its file is unchanged. Reading it anew
+/// starts `security`, opens a megabyte and parses it, and one request asks
+/// for it several times. Only for an open vault: `forget_opened` goes with
+/// the keys.
+pub(crate) fn opened(account: &Account) -> anyhow::Result<Option<std::sync::Arc<Session>>> {
+    opened_with(&Keychain, account)
+}
+
+fn opened_with(keys: &dyn Keys, account: &Account) -> anyhow::Result<Option<std::sync::Arc<Session>>> {
+    // Taken before the read: a write in between leaves an old stamp, and the
+    // next call reads again.
+    let now = stamp(account);
+    if let Some(now) = now {
+        let cached = OPENED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((at, session)) = cached.as_ref().and_then(|m| m.get(&account.id)) {
+            if *at == now {
+                return Ok(Some(session.clone()));
+            }
+        }
+    }
+    let Some(session) = load_with(keys, account)?.map(std::sync::Arc::new) else { return Ok(None) };
+    if let Some(now) = now {
+        OPENED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_or_insert_default()
+            .insert(account.id.clone(), (now, session.clone()));
+    }
+    Ok(Some(session))
+}
+
+pub(crate) fn forget_opened(account: &Account) {
+    if let Some(m) = OPENED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
+        m.remove(&account.id);
+    }
+}
+
 pub(crate) fn save(account: &Account, session: &Session) -> anyhow::Result<()> {
     save_with(&Keychain, account, session)
 }
 
 pub(crate) fn remove(account: &Account) {
+    forget_opened(account);
     remove_with(&Keychain, account)
 }
 
@@ -445,6 +496,33 @@ pub(crate) mod tests {
 
     fn contains(hay: &[u8], needle: &str) -> bool {
         hay.windows(needle.len()).any(|w| w == needle.as_bytes())
+    }
+
+    #[test]
+    fn an_opened_session_is_read_once_until_its_file_changes() {
+        let (_guard, _dir) = sandbox("opened");
+        let (keys, a) = (Memory::default(), account());
+        forget_opened(&a);
+        save_with(&keys, &a, &session("one")).unwrap();
+        let first = opened_with(&keys, &a).unwrap().unwrap();
+        // The keychain is not asked again.
+        *keys.down.lock().unwrap() = true;
+        assert!(std::sync::Arc::ptr_eq(&first, &opened_with(&keys, &a).unwrap().unwrap()));
+
+        *keys.down.lock().unwrap() = false;
+        save_with(&keys, &a, &session("two")).unwrap();
+        assert_eq!(opened_with(&keys, &a).unwrap().unwrap().refresh_token.as_deref(), Some("two"));
+
+        // Locking lets go of it: the next read needs the keychain.
+        forget_opened(&a);
+        *keys.down.lock().unwrap() = true;
+        assert!(opened_with(&keys, &a).is_err());
+
+        *keys.down.lock().unwrap() = false;
+        opened_with(&keys, &a).unwrap().unwrap();
+        std::fs::remove_file(path(&a)).unwrap();
+        assert!(opened_with(&keys, &a).unwrap().is_none());
+        forget_opened(&a);
     }
 
     #[test]

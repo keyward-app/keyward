@@ -4,7 +4,7 @@
 // session or catalogue is on its way, the cross-fade out of the boot screen,
 // the failure sheet's way on, and the documents' skeletons (an item's fields
 // while it is read, the members table while the members are).
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -12,7 +12,7 @@ import { App } from "./App";
 import { LoadPhase, Loading, phaseWords, BlockSkeleton } from "./Loading";
 import { DemoBackend, DEMO_PLACES, demoContributions } from "../demo-backend";
 import { DEMO, DEMO_NOW } from "../demo";
-import { setLang, Lang, text } from "../i18n";
+import { setLang, Lang, registerWords, text } from "../i18n";
 import { type Session, SessionState, ChangeKind } from "../backend";
 import type { Catalog } from "../model/types";
 import type { Contribution } from "../path/directory";
@@ -21,6 +21,7 @@ import { DEFAULT_PLACES } from "../path/places";
 import { buildDoc } from "../doc/build";
 import { SkeletonKind } from "../doc/spec";
 
+vi.mock("./tokens", () => ({ tokenPx: () => 320 }));
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const deferred = <T,>() => {
@@ -50,15 +51,19 @@ const flush = () => act(async () => {
   await new Promise((r) => setTimeout(r, 0));
 });
 
+const grace = () => act(async () => {
+  await new Promise((r) => setTimeout(r, 200));
+});
+
 describe("the boot screen", () => {
   beforeEach(() => setLang(Lang.Ru));
   afterEach(() => setLang(Lang.Ru));
 
   it("says each phase in Russian and in English", () => {
-    const ru = [phaseWords(LoadPhase.Session), phaseWords(LoadPhase.Catalog), phaseWords(LoadPhase.Places)];
-    expect(ru).toEqual(["Открываю хранилище…", "Читаю записи…", "Загружаю места плагинов…"]);
+    const ru = [phaseWords(LoadPhase.Session), phaseWords(LoadPhase.Catalog)];
+    expect(ru).toEqual(["Открываю хранилище…", "Читаю записи…"]);
     setLang(Lang.En);
-    expect([phaseWords(LoadPhase.Session), phaseWords(LoadPhase.Catalog), phaseWords(LoadPhase.Places)]).toEqual(["Opening the vault…", "Reading the items…", "Loading the plugins' places…"]);
+    expect([phaseWords(LoadPhase.Session), phaseWords(LoadPhase.Catalog)]).toEqual(["Opening the vault…", "Reading the items…"]);
   });
 
   it("is the window's skeleton with its phase's words and a running bar", () => {
@@ -107,7 +112,7 @@ describe("the app while it loads", () => {
     for (const w of host.querySelectorAll(".window")) expect(w.childElementCount).toBeGreaterThan(0);
   };
 
-  it("shows the boot screen until the session, then the catalogue, then the places come", async () => {
+  it("shows the boot screen until the session, then the catalogue come, and does not wait for the plugins", async () => {
     const h = heldBackend();
     act(() => root.render(<App backend={h.b} autoBiometric={false} />));
     expect(loading()).not.toBeNull();
@@ -121,9 +126,29 @@ describe("the app while it loads", () => {
 
     h.catalog.resolve(structuredClone(DEMO));
     await flush();
-    expect(words()).toBe("Загружаю места плагинов…");
-    expect(loading()!.classList.contains("leaving")).toBe(false);
+    await grace();
+    expect(loading()!.classList.contains("leaving")).toBe(true);
     noEmptyWindow();
+    expect(host.textContent).toContain("Личное");
+    expect(host.textContent).not.toContain("Kubernetes");
+
+    h.places.resolve(demoContributions());
+    await flush();
+    expect(host.textContent).toContain("Kubernetes");
+  });
+
+  it("opens the plugin's place the line asked for once the plugin has answered", async () => {
+    const h = heldBackend();
+    let line = "";
+    act(() => root.render(<App backend={h.b} line="kubernetes" onLine={(l) => (line = l)} autoBiometric={false} />));
+    h.session.resolve({ state: SessionState.Unlocked, email: "alex@acme.example", server: "s", name: "Alex" });
+    h.catalog.resolve(structuredClone(DEMO));
+    await flush();
+    await grace();
+    h.places.resolve(demoContributions());
+    await flush();
+    expect(line).toBe("kubernetes");
+    expect(host.querySelector(".doc:not(.ghost) h1")?.textContent).toBe("Kubernetes");
   });
 
   it("fades out over the gate when the session is closed, then is gone", async () => {
@@ -165,6 +190,10 @@ describe("the app while it loads", () => {
 describe("skeletons in documents", () => {
   const places = [...DEFAULT_PLACES, ...DEMO_PLACES];
   const dirOf = (c: Catalog) => new Directory(c, demoContributions(), { now: DEMO_NOW, places });
+  // An App closed by a test above took the plugins' words with it.
+  beforeEach(() => {
+    for (const c of demoContributions()) if (c.words) registerWords(c.id, c.words);
+  });
 
   it("stand for an item's fields while the item is read", () => {
     const doc = buildDoc({ dir: dirOf(DEMO), detail: null, server: "s", places }, "item:aws");

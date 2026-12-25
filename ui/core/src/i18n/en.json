@@ -471,6 +471,7 @@
   "suggest.next": "Next · {here}",
   "suggest.refine": "Refine",
   "trash.state": "Items here can be restored",
+  "trash.restore": "Restore",
   "verb.copyNumber": "Copy number",
   "verb.copy.title": "Copy the {what}",
   "verb.copy.password": "password",
@@ -542,6 +543,13 @@
   "verb.restore.lede": "The item goes back where it was.",
   "verb.restore.s1": "Put the item back",
   "verb.restore.s1sub": "At once — and take it back if the server refuses.",
+  "verb.purge": "Delete forever",
+  "verb.purge.lede": "The item leaves the trash too. This cannot be undone.",
+  "verb.purge.s1": "Erase it from the server for good",
+  "verb.purge.s1sub": "With its fields, history and attachments.",
+  "verb.purge.gone": "Deleted",
+  "verb.emptyTrash": "Empty trash",
+  "verb.emptyTrash.lede": "Deletes forever: {items}. This cannot be undone.",
   "why.accepted": "Accepted, awaits confirmation",
   "why.expired": "Card expired",
   "why.expiresSoon": {
@@ -580,6 +588,7 @@
   "ui.toast.copiedClears": "Copied: {what} · clears in {n} s",
   "ui.toast.trashed": "Moved to the trash",
   "ui.toast.restored": "Restored",
+  "ui.toast.purged": "Deleted forever",
   "ui.toast.done": "Done: {what}",
   "ui.toast.dismiss": "Dismiss",
   "ui.syncing": "Syncing…",
@@ -1087,7 +1096,6 @@
   "ui.syncWith": "Sync with {server}",
   "load.session": "Opening the vault…",
   "load.catalog": "Reading the items…",
-  "load.places": "Loading the plugins' places…",
   "load.members": "Loading the members…",
   "load.item": "Opening the item…",
   "load.map": "Drawing the map…",
@@ -1196,5 +1204,6 @@
   "doc.copyPrivateKeyGo": "Copy the key",
   "edit.key.fromStored": "Work out from the private key",
   "edit.fieldValue": "Value",
-  "edit.editField": "Edit field"
+  "edit.editField": "Edit field",
+  "home.allGood": "Everything looks good"
 }

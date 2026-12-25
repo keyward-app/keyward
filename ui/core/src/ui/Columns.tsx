@@ -3,7 +3,7 @@
 // into the next sheet; the focused column carries a bar beside it.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { text } from "../i18n";
-import { isStep, type Directory, type Entry, type Node, ResultGroup, NodeKind } from "../path/directory";
+import { isStep, type Directory, type Entry, type Node, NodeKind } from "../path/directory";
 import { rows, type Column, ColumnType } from "../path/query";
 import { Icon } from "./Icons";
 import { Glyph, Tile, isLoudLevel, nodeLead, useCore } from "./marks";
@@ -23,7 +23,6 @@ export const columnKey = (c: Column, q: ReturnType<typeof useCore>["query"]) =>
   c.type === ColumnType.Results ? `res:${c.scope}:${q.serialize({ segs: [{ filter: c.filter }], map: null, verb: null, arg: "" })}` : `kids:${c.parent}`;
 
 function Tail({ n }: { n: Node }) {
-  if (n.level === Level.Unknown && (n.member || n.result?.group === ResultGroup.Hosts)) return <Glyph level={Level.Unknown} {...(n.why ? { words: n.why } : {})} />;
   if (!isLoudLevel(n.level)) return null;
   return <Glyph level={n.level} {...(n.why ? { words: n.why } : {})} />;
 }
@@ -103,7 +102,7 @@ function Row({ e, sel, col, lit, onHover, move = Move.Still, onSettle }: { e: En
         {sub && <span className="s">{text(sub)}</span>}
       </span>
       <span className="side">
-        {e.off ? <Glyph level={Level.Unknown} words={t("perm.none")} /> : isLoudLevel(n.level) ? <Glyph level={n.level} words={{ key: `level.${n.level}` }} /> : null}
+        {e.off ? <Glyph level={Level.Unknown} words={t("perm.none")} /> : null}
         {n.count !== undefined && !sub && <span className="n">{n.count}</span>}
       </span>
     </div>
@@ -225,7 +224,7 @@ function Spine({ col, i }: { col: Column; i: number }) {
     <div className="spine" title={label} onClick={() => store.expand(i)}>
       <span className="sp-ic">{lead}</span>
       <span className="sp-t">{label}</span>
-      {n && isLoudLevel(n.level) ? (
+      {n && (n.item || n.member) && isLoudLevel(n.level) ? (
         <span className="sp-g">
           <Glyph level={n.level} />
         </span>

@@ -81,6 +81,9 @@ pub struct State {
     /// a window and the system's permission shows them.
     pub notices: Vec<keyward_core::proto::Notice>,
     pub entries: Vec<VaultEntry>,
+    /// The ssh keys of accounts the timer has locked, kept while
+    /// `ssh_outlives_lock` is on.
+    held: Vec<VaultEntry>,
     /// The same again, but reachable by plugins with no async lock.
     mirror: Arc<Mirror>,
     pub settings: Settings,
@@ -142,6 +145,7 @@ impl State {
             vaults,
             notices: Vec::new(),
             entries: Vec::new(),
+            held: Vec::new(),
             mirror: Arc::new(Mirror::default()),
             cache: Cache::default(),
         }
@@ -219,7 +223,14 @@ impl State {
         let entries = match self.source {
             Source::File => source::load_from_file(&keyward_core::paths::mappings_file())?,
             Source::Vault => {
-                let mut all = Vec::new();
+                let vaults = &self.vaults;
+                // An unlocked vault speaks for itself, and an account that is
+                // gone has no keys to leave behind.
+                self.held.retain(|e| {
+                    let account = e.id.split('\u{1}').next().unwrap_or_default();
+                    vaults.get(account).is_some_and(|v| !v.state().is_unlocked())
+                });
+                let mut all = self.held.clone();
                 for (id, vault) in &self.vaults {
                     if !vault.state().is_unlocked() {
                         continue;
@@ -239,6 +250,22 @@ impl State {
         self.entries = entries;
         self.sync_mirror();
         Ok(())
+    }
+
+    /// The timer's lock: every vault closes, and only the ssh keys may stay.
+    /// True when some did.
+    fn lock_idle(&mut self) -> bool {
+        self.held = if self.settings.ssh_outlives_lock {
+            self.entries.iter().filter(|e| e.private_key.is_some()).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        for vault in self.vaults.values_mut() {
+            vault.lock();
+        }
+        forget_window();
+        let _ = self.reload();
+        !self.held.is_empty()
     }
 
     /// Logging out of an account: the keys out of memory, the account out of
@@ -332,6 +359,7 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                trim_log();
                 crate::plugins::notify(&shared, keyward_plugin::HostEvent::Tick).await;
             }
         });
@@ -353,14 +381,11 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
                 if !was_open {
                     continue;
                 }
+                let mut held = false;
                 match st.settings.lock_action {
                     LockAction::Lock => {
-                        for vault in st.vaults.values_mut() {
-                            vault.lock();
-                        }
-                        forget_window();
-                        let _ = st.reload();
-                        tracing::info!(minutes, "the vault was locked after idling");
+                        held = st.lock_idle();
+                        tracing::info!(minutes, held, "the vault was locked after idling");
                     }
                     // The same as `Request::Logout` but for every account: the
                     // keys out of memory, the account out of the register, the
@@ -376,6 +401,11 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
                 // for the state.
                 drop(st);
                 crate::plugins::notify(&shared, HostEvent::Locked).await;
+                // `Locked` made the ssh plugin forget every route; this gives
+                // it the kept ones back.
+                if held {
+                    crate::plugins::notify(&shared, HostEvent::EntriesChanged).await;
+                }
             }
         });
     }
@@ -510,6 +540,9 @@ where
         }
     };
     let (vault, outcome) = work(vault).await;
+    if matches!(outcome, Ok(LoginOutcome::Done)) {
+        sync_if_empty(&vault).await;
+    }
 
     let mut st = shared.lock().await;
     let new_id = vault.account().id.clone();
@@ -529,7 +562,7 @@ where
     st.vaults.insert(new_id, vault);
     let answer = match outcome {
         Ok(LoginOutcome::Done) => {
-            ensure_snapshot(&mut st).await;
+            st.cache.clear();
             refreshed(&mut st).await
         }
         Ok(LoginOutcome::TwoFactorRequired(providers)) => {
@@ -1100,13 +1133,21 @@ fn plugin_event(req: &Request) -> Option<HostEvent> {
     }
 }
 
+/// The first sync after an unlock, when there is no snapshot yet, and the
+/// routes rebuilt. The network goes without the daemon's lock.
+async fn unlocked(shared: &Shared, vault: Vault) -> Response {
+    sync_if_empty(&vault).await;
+    let mut st = shared.lock().await;
+    st.cache.clear();
+    refreshed(&mut st).await
+}
+
 /// Pulls the vault's snapshot down if there is none yet.
 ///
 /// A snapshot appears only after a sync, and the keys only after unlocking.
 /// Without this step, right after the first unlock the list of items and the
 /// routes would look empty though the vault is open.
-async fn ensure_snapshot(st: &mut State) {
-    let Some(vault) = st.active() else { return };
+async fn sync_if_empty(vault: &Vault) {
     if !vault.catalog().items.is_empty() {
         return;
     }
@@ -1114,7 +1155,48 @@ async fn ensure_snapshot(st: &mut State) {
     if let Err(e) = vault.sync().await {
         tracing::warn!(error = %e, "the first sync failed");
     }
-    st.cache.clear();
+}
+
+/// Past this the log is copied aside to `daemon.log.1` and begun anew.
+const LOG_MAX_BYTES: u64 = 20 * 1024 * 1024;
+
+/// launchd holds the log open as our stdout, so it is emptied in place rather
+/// than renamed. Only when stdout is that very file: run by hand, the daemon
+/// writes to a terminal.
+fn trim_log() {
+    use std::os::fd::AsFd as _;
+    use std::os::unix::fs::MetadataExt as _;
+    let path = keyward_core::paths::base_dir().join("daemon.log");
+    let Ok(meta) = std::fs::metadata(&path) else { return };
+    if meta.len() < LOG_MAX_BYTES {
+        return;
+    }
+    let trimmed = (|| -> anyhow::Result<()> {
+        let ours = std::fs::File::from(std::io::stdout().as_fd().try_clone_to_owned()?).metadata()?;
+        if (ours.dev(), ours.ino()) != (meta.dev(), meta.ino()) {
+            return Ok(());
+        }
+        let aside = path.with_extension("log.1");
+        std::fs::copy(&path, &aside)?;
+        restrict(&aside)?;
+        std::fs::OpenOptions::new().write(true).open(&path)?.set_len(0)?;
+        Ok(())
+    })();
+    if let Err(e) = trimmed {
+        tracing::warn!(error = %e, "the log was not trimmed");
+    }
+}
+
+/// Puts a vault that was logging in back, unless its account went meanwhile.
+fn put_back(st: &mut State, vault: Vault) -> bool {
+    let id = vault.account().id.clone();
+    match st.vaults.get_mut(&id) {
+        Some(slot) => {
+            *slot = vault;
+            true
+        }
+        None => false,
+    }
 }
 
 /// After an operation that changed the vault's contents, rebuild the routes.
@@ -1131,10 +1213,6 @@ async fn refreshed(st: &mut State) -> Response {
 /// `keyward resolve` is called by ssh on every connection, and the sensor has
 /// no place there.
 async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Response {
-    // Any call pushes automatic locking back: working with the vault is itself
-    // the sign that a person is at the machine.
-    shared.lock().await.last_activity = std::time::Instant::now();
-
     // A refusal to an outsider comes before everything else. The answer must
     // not depend on whether an account is set up or the vault is open:
     // otherwise, from the single text "add an account first", another process
@@ -1175,8 +1253,15 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
     }
 
+    // Working with the vault pushes automatic locking back; a refused request
+    // and the window's own polls do not.
+    if !req.is_background() {
+        shared.lock().await.last_activity = std::time::Instant::now();
+    }
+
     match req {
         Request::Ping => Response::Pong,
+        Request::Active => Response::Done,
         Request::Status => Response::Status(shared.lock().await.status()),
         Request::Vault => Response::Vault { state: shared.lock().await.vault_state() },
 
@@ -1279,11 +1364,15 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
 
         // -- Logging in, and the keys ---------------------------------------
         Request::Login { password } => {
-            let mut st = shared.lock().await;
-            let Some(vault) = st.active_mut() else {
+            let Some(mut vault) = shared.lock().await.active_mut().map(Vault::take_for_login) else {
                 return Response::error(keyward_core::fault!("err.noAccount"));
             };
-            match vault.login(&password).await {
+            let outcome = vault.login(&password).await;
+            let mut st = shared.lock().await;
+            if !put_back(&mut st, vault) {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            }
+            match outcome {
                 Ok(LoginOutcome::Done) => refreshed(&mut st).await,
                 Ok(LoginOutcome::TwoFactorRequired(providers)) => {
                     Response::TwoFactorRequired { providers }
@@ -1293,11 +1382,15 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
 
         Request::LoginTwoFactor { provider, token, remember } => {
-            let mut st = shared.lock().await;
-            let Some(vault) = st.active_mut() else {
+            let Some(mut vault) = shared.lock().await.active_mut().map(Vault::take_for_login) else {
                 return Response::error(keyward_core::fault!("err.noAccount"));
             };
-            match vault.login_two_factor(provider, &token, remember).await {
+            let outcome = vault.login_two_factor(provider, &token, remember).await;
+            let mut st = shared.lock().await;
+            if !put_back(&mut st, vault) {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            }
+            match outcome {
                 Ok(()) => refreshed(&mut st).await,
                 Err(e) => Response::error(e),
             }
@@ -1332,8 +1425,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             };
             match vault.unlock(&password) {
                 Ok(()) => {
-                    ensure_snapshot(&mut st).await;
-                    refreshed(&mut st).await
+                    let Some(vault) = st.active().cloned() else {
+                        return Response::error(keyward_core::fault!("err.noAccount"));
+                    };
+                    drop(st);
+                    unlocked(shared, vault).await
                 }
                 Err(e) => Response::error(e),
             }
@@ -1347,18 +1443,12 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             // The window of trust does not outlive the lock: otherwise
             // "locked" stops meaning anything.
             forget_window();
+            st.held.clear();
             refreshed(&mut st).await
         }
 
         Request::Sync => {
-            let mut st = shared.lock().await;
-            let Some(vault) = st.active() else {
-                return Response::error(keyward_core::fault!("err.noAccount"));
-            };
-            match vault.sync().await {
-                Ok(_) => refreshed(&mut st).await,
-                Err(e) => Response::error(e),
-            }
+            org_op(shared, |vault| async move { vault.sync().await.map(|_| ()) }).await
         }
 
         // -- The vault's contents -------------------------------------------
@@ -1545,8 +1635,9 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
 
         Request::OrgMembers { org_id } => {
-            let st = shared.lock().await;
-            let Some(vault) = st.active() else {
+            // A copy: the window asks for every organisation at once, and the
+            // daemon's lock is not held over the network.
+            let Some(vault) = shared.lock().await.active().cloned() else {
                 return Response::error(keyward_core::fault!("err.noActiveAccount"));
             };
             match vault.org_members(&org_id).await {
@@ -1954,6 +2045,10 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             }
             speak(&settings);
             st.settings = settings;
+            if !st.settings.ssh_outlives_lock && !st.held.is_empty() {
+                st.held.clear();
+                st.invalidate();
+            }
             Response::Settings { settings: st.settings.clone() }
         }
 
@@ -2108,8 +2203,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             };
             match vault.unlock(&password) {
                 Ok(()) => {
-                    ensure_snapshot(&mut st).await;
-                    refreshed(&mut st).await
+                    let Some(vault) = st.active().cloned() else {
+                        return Response::error(keyward_core::fault!("err.noAccount"));
+                    };
+                    drop(st);
+                    unlocked(shared, vault).await
                 }
                 Err(e) => Response::error(keyward_core::fault!(
                     "err.keychainPasswordStale",
@@ -2357,8 +2455,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             }
             match keyward_vault::pin::set(&email, &pin, &master_password) {
                 Ok(()) => {
-                    ensure_snapshot(&mut st).await;
-                    refreshed(&mut st).await
+                    let Some(vault) = st.active().cloned() else {
+                        return Response::error(keyward_core::fault!("err.noAccount"));
+                    };
+                    drop(st);
+                    unlocked(shared, vault).await
                 }
                 Err(e) => Response::error(e),
             }
@@ -2389,8 +2490,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             };
             match vault.unlock(&password) {
                 Ok(()) => {
-                    ensure_snapshot(&mut st).await;
-                    refreshed(&mut st).await
+                    let Some(vault) = st.active().cloned() else {
+                        return Response::error(keyward_core::fault!("err.noAccount"));
+                    };
+                    drop(st);
+                    unlocked(shared, vault).await
                 }
                 // The password under the PIN is stale, so the PIN itself is of
                 // no further use.
@@ -2439,6 +2543,69 @@ mod tests {
 
     use super::*;
     use crate::peer::{Peer, Trust};
+
+    /// A state whose one account is locked and whose table still has what the
+    /// vault gave before that: an ssh key and an item with no key.
+    fn state_with_keys(ssh_outlives_lock: bool) -> (State, String) {
+        let account = keyward_core::accounts::Account::new("https://vault.test", "held@example.com", None);
+        let id = account.id.clone();
+        let entry = |item: &str, key: Option<&str>| VaultEntry {
+            id: format!("{id}\u{1}{item}"),
+            name: item.to_string(),
+            fields: Default::default(),
+            public_key: None,
+            private_key: key.map(str::to_string),
+        };
+        let st = State {
+            source: Source::Vault,
+            registry: Registry::default(),
+            vaults: HashMap::from([(id.clone(), Vault::for_account(account))]),
+            notices: Vec::new(),
+            entries: vec![entry("key", Some("private")), entry("note", None)],
+            held: Vec::new(),
+            mirror: Arc::new(Mirror::default()),
+            settings: Settings { ssh_outlives_lock, ..Default::default() },
+            last_activity: Instant::now(),
+            cache: Cache::default(),
+        };
+        (st, id)
+    }
+
+    #[test]
+    fn the_automatic_lock_keeps_only_the_ssh_keys_and_only_when_asked() {
+        let (mut st, _) = state_with_keys(true);
+        assert!(st.lock_idle());
+        let names: Vec<_> = st.mirror().entries().iter().map(|e| e.name.clone()).collect();
+        assert_eq!(names, ["key"]);
+        assert!(!st.mirror().unlocked(), "the vault itself is locked");
+        st.reload().unwrap();
+        assert_eq!(st.entries.len(), 1, "a reload does not lose them");
+
+        let (mut st, _) = state_with_keys(false);
+        assert!(!st.lock_idle());
+        assert!(st.mirror().entries().is_empty());
+    }
+
+    #[test]
+    fn an_account_that_is_gone_leaves_no_ssh_keys() {
+        let (mut st, id) = state_with_keys(true);
+        st.lock_idle();
+        st.vaults.remove(&id);
+        st.reload().unwrap();
+        assert!(st.held.is_empty() && st.mirror().entries().is_empty());
+    }
+
+    #[tokio::test]
+    async fn locking_by_hand_forgets_the_kept_ssh_keys() {
+        let (mut st, id) = state_with_keys(true);
+        st.registry.active = Some(id);
+        st.lock_idle();
+        let shared: Shared = Arc::new(tokio::sync::Mutex::new(st));
+        let app = Peer::Socket { pid: 1, path: None, trust: Trust::App };
+        handle(Request::Lock, &shared, &app).await;
+        let st = shared.lock().await;
+        assert!(st.held.is_empty() && st.mirror().entries().is_empty());
+    }
 
     /// How many times the sensor was asked. There is one counter per process,
     /// so the tests that read it run in turn.
@@ -2524,6 +2691,14 @@ mod tests {
         assert_eq!(admit(&ours(), &Request::Items), Admit::Yes);
         assert_eq!(admit(&bridge(), &Request::Ping), Admit::Yes);
         assert_eq!(admit(&bridge(), &Request::Items), Admit::No(REFUSED_BRIDGE));
+    }
+
+    #[test]
+    fn only_the_window_may_say_a_person_is_there() {
+        assert_eq!(admit(&ours(), &Request::Active), Admit::Yes);
+        assert_eq!(admit(&cli(), &Request::Active), Admit::No(REFUSED_CLI));
+        assert_eq!(admit(&bridge(), &Request::Active), Admit::No(REFUSED_BRIDGE));
+        assert_eq!(admit(&alien(), &Request::Active), Admit::No(REFUSED_ALIEN));
     }
 
     /// A field of somebody else's: a password, a login, a private key, or a

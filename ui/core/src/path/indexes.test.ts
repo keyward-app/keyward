@@ -295,7 +295,13 @@ describe("empty folders", () => {
     expect(dir.node("folder:nothing").home).toEqual(["personal", EMPTY_FOLDERS, "folder:nothing"]);
   });
 
+  it("stand on their own when there is only one", () => {
+    const one = new Directory({ ...DEMO, folders: [...DEMO.folders, { id: "nothing", name: "Nothing here" }] }, []);
+    expect(one.has(EMPTY_FOLDERS)).toBe(false);
+    expect(one.node("folder:nothing").home).toEqual(["personal", "folder:nothing"]);
+  });
+
   it("leave no such row where every folder holds something", () => {
-    expect(new Directory(DEMO, []).has(EMPTY_FOLDERS)).toBe(DEMO.folders.some((f) => !DEMO.items.some((i) => !i.deleted && !i.orgId && i.folderId === f.id)));
+    expect(new Directory(DEMO, []).has(EMPTY_FOLDERS)).toBe(false);
   });
 });

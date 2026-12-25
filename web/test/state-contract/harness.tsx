@@ -168,8 +168,8 @@ export class Harness {
     return {persisted,notification,mounted,cold:coldOK,lifecycle,...(this.contract.id==="ssh.material"?{derived:this.derived()}:{})};
   }
   derived(){
-    const field=(label:string)=>[...this.hosts.document!.querySelectorAll(".insp > .doc:not(.ghost) .f")].find(f=>f.querySelector(".k")?.textContent?.trim()===label)?.querySelector(".v")?.textContent?.trim();
-    return {publicKey:field("Public key")===this.expected.sshKey.publicKey,fingerprint:field("Fingerprint")===this.expected.sshKey.keyFingerprint,algorithm:field("Algorithm")===sshKeys[1]!.algorithm};
+    const field=(label:string,value=".v")=>[...this.hosts.document!.querySelectorAll(".insp > .doc:not(.ghost) .f")].find(f=>f.querySelector(".k")?.textContent?.trim()===label)?.querySelector(value)?.textContent?.trim();
+    return {publicKey:field("Public key")===this.expected.sshKey.publicKey,fingerprint:field("Fingerprint",".v > .mono")===this.expected.sshKey.keyFingerprint,algorithm:field("Algorithm")===sshKeys[1]!.algorithm};
   }
   persisted() {const now=this.authority.read(this.contract.item);return this.contract.id==="ssh.material"?JSON.stringify(now.sshKey)===JSON.stringify(this.expected.sshKey):JSON.stringify(get(now,this.contract.path))===JSON.stringify(this.contract.value);}
   async external(){this.observations.push("external");await this.mutate("external");}

@@ -5,11 +5,13 @@ import { createRoot } from "react-dom/client";
 import { App } from "@keyward/core";
 import { invoke as realInvoke } from "@tauri-real/core";
 import { installActionLog } from "./actionLog";
+import { reportActivity } from "./activity";
 import { DaemonBackend } from "./backend";
 import { DaemonWrites } from "./writes";
 
 // Every command goes through the log of actions.
 installActionLog((cmd, args) => realInvoke(cmd, args as Record<string, unknown>));
+reportActivity(window, () => void realInvoke("user_active").catch(() => {}));
 
 const root = document.getElementById("root");
 if (!root) throw new Error("app.html has no #root");

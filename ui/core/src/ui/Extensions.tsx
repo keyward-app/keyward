@@ -67,9 +67,11 @@ export function ExtensionsList() {
     );
   }, [b]);
   useEffect(() => {
-    load();
-    const timer = setInterval(load, LIST_EVERY);
-    return () => clearInterval(timer);
+    if (!document.hidden) load();
+    const timer = setInterval(() => { if (!document.hidden) load(); }, LIST_EVERY);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [load]);
   const act = (key: string, run: () => Promise<BrowserExtensions>, done: string) => {
     setBusy(key);
@@ -202,11 +204,14 @@ export function PairPrompt() {
         // in the console and tried again on the next turn.
         (e: unknown) => console.error(e),
       );
-    void look();
-    const timer = setInterval(look, PROMPT_EVERY);
+    if (!document.hidden) void look();
+    const timer = setInterval(() => { if (!document.hidden) void look(); }, PROMPT_EVERY);
+    const onVisible = () => { if (!document.hidden) void look(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [b, aside]);
   useEffect(() => {

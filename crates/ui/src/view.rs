@@ -531,6 +531,9 @@ pub struct Reply {
     /// Go to this route.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub go: Option<String>,
+    /// Go to this vault item, by its id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
     /// Open a drawer with this; `close_drawer` closes it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawer: Option<Page>,

@@ -175,11 +175,12 @@ export function pluginsDoc(a: PluginAdmin): DocSpec {
       ],
     },
     sections: [
-      {
-        title: k("plug.installed"),
-        count: a.installed.length,
-        blocks: a.installed.map((p): Block => ({ ref: installedId(p.id), lead: { tile: LeadTile.Plain, icon: p.icon }, title: raw(p.title), context: raw(p.version), mark: pluginState(p) })),
-      },
+      ...(() => {
+        const needsAction = a.installed.filter((p) => pluginState(p).level !== Level.Healthy);
+        return needsAction.length
+          ? [{ title: k("doc.firstThis"), count: needsAction.length, blocks: needsAction.map((p): Block => ({ ref: installedId(p.id), lead: { tile: LeadTile.Plain, icon: p.icon }, title: raw(p.title), context: raw(p.version), mark: pluginState(p) })) }]
+          : [];
+      })(),
       { title: k("plug.catalog"), ...(a.offers ? { count: offers.length } : {}), blocks: [...(a.stale ? [{ sig: Level.Warning, title: k("plug.stale"), sub: k("plug.staleSub") } satisfies Block] : []), ...catalog] },
       {
         title: k("plug.sources"),
