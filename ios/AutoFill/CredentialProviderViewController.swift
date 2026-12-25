@@ -171,7 +171,7 @@ final class FillModel {
             var draft = ItemDraft(new: .login)
             draft.name = identity.relyingPartyIdentifier
             draft.values = ["username": identity.userName]
-            draft.uris = ["https://" + identity.relyingPartyIdentifier]
+            draft.sites = [SavedSite("https://" + identity.relyingPartyIdentifier)]
             target = try await vault.save(draft)
         }
         try await vault.save(made.passkey, in: target!)
@@ -189,7 +189,7 @@ final class FillModel {
         var draft = item.map(ItemDraft.init(editing:)) ?? ItemDraft(new: .login)
         if item == nil {
             draft.name = title ?? SiteMatch.host(site) ?? site
-            draft.uris = [site.contains("://") ? site : "https://" + site]
+            draft.sites = [SavedSite(site.contains("://") ? site : "https://" + site)]
             draft.values["username"] = user
         }
         draft.values["password"] = password

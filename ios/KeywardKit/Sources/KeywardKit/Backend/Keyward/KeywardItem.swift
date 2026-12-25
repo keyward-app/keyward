@@ -95,7 +95,7 @@ extension Item {
         self.init(
             id: id, kind: kind, name: payload["name"].text ?? payload["username"].text ?? "",
             subtitle: Item.subtitle(kind) { payload[KeywardRecord.wire($0)].plain },
-            uris: KeywardRecord.uris(payload), organizationID: vault.isPersonal ? nil : vault.organizationID, folderID: raw["folder_id"].text,
+            sites: KeywardRecord.uris(payload).map { SavedSite($0) }, organizationID: vault.isPersonal ? nil : vault.organizationID, folderID: raw["folder_id"].text,
             collectionIDs: vault.isPersonal ? [] : [vault.id], isFavorite: raw["favorite"].flag, isTrashed: raw["deleted_at"].text != nil,
             needsReprompt: payload["reprompt"].flag, canEdit: !vault.readOnly, canViewPassword: true,
             hasTOTP: kind == .login && payload["totp"].text?.isEmpty == false, hasPasskey: !payload["passkeys"].array.isEmpty,
@@ -148,7 +148,7 @@ extension ItemDraft {
             put(KeywardRecord.wire(field), value)
         }
         if kind == .login {
-            let uris = uris.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let uris = sites.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             put("url", uris.first ?? "")
             if uris.count > 1 || !payload["urls"].array.isEmpty { payload["urls"] = .array(uris.dropFirst().map(JSON.string)) }
         }

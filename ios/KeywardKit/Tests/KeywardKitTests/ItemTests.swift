@@ -45,6 +45,17 @@ import Testing
         #expect(body["name"].text.flatMap(key.open) == "GitHub work")
     }
 
+    @Test func aSiteRuleChangesAlone() throws {
+        let raw = try login()
+        var draft = ItemDraft(editing: try #require(Item(raw: raw, ring: ring)))
+        #expect(draft.sites == [SavedSite("https://github.com", match: 3)])
+        draft.sites[0].rule = .never
+        draft.sites.append(SavedSite("https://gist.github.com", match: 1))
+        let sites = try draft.body(ring: ring)["login"]["uris"].array
+        #expect(sites[0]["match"] == 5 && sites[0]["uri"] == raw["login"]["uris"].array[0]["uri"])
+        #expect(sites[1]["match"] == 1 && sites[1]["uriChecksum"].text != nil)
+    }
+
     @Test func aNewItemGetsAKeyOfItsOwn() throws {
         var draft = ItemDraft(new: .login)
         draft.name = "New"

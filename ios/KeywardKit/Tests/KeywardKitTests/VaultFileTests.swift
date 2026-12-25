@@ -9,7 +9,7 @@ import Testing
         login.name = "GitHub"
         login.notes = "a \"note\"\nof two lines"
         login.values = ["username": "me", "password": "p,w", "totp": "GEZDGNBV"]
-        login.uris = ["https://github.com", "https://gist.github.com"]
+        login.sites = ["https://github.com", SavedSite("https://gist.github.com", match: 3)]
         login.fields = [CustomField(kind: .hidden, name: "pin", value: "1")]
         login.favorite = true
         login.folderID = "f"
@@ -33,7 +33,7 @@ import Testing
         let login = try #require(read.first { $0.draft.kind == .login })
         #expect(read.count == 2 && login.folder == "Work" && login.draft.favorite)
         #expect(login.draft.values == ["username": "me", "password": "p,w", "totp": "GEZDGNBV"])
-        #expect(login.draft.uris.count == 2 && login.draft.notes.contains("two lines"))
+        #expect(login.draft.sites == [SavedSite("https://github.com"), SavedSite("https://gist.github.com", match: 3)] && login.draft.notes.contains("two lines"))
         #expect(login.draft.fields.map(\.value) == ["1"] && login.draft.passkeys.map(\.rpID) == ["github.com"])
         #expect(login.draft.passwordHistory.map(\.password) == ["before"])
         #expect(VaultFile.new(read, in: vault).isEmpty, "the same file again adds nothing")
@@ -50,7 +50,7 @@ import Testing
     @Test func tablesOfOtherManagersAreRead() throws {
         let chrome = "name,url,username,password,note\r\nexample.com,https://example.com/login,me,\"a,\"\"b\",hi\r\n"
         let one = try #require(VaultFile.read(Data(chrome.utf8)).first?.draft)
-        #expect(one.name == "example.com" && one.values["password"] == "a,\"b" && one.uris == ["https://example.com/login"] && one.notes == "hi")
+        #expect(one.name == "example.com" && one.values["password"] == "a,\"b" && one.sites == ["https://example.com/login"] && one.notes == "hi")
         let apple = "Title,URL,Username,Password,Notes,OTPAuth\nSite (me),https://site.com/,me,pw,,otpauth://totp/x?secret=ABC\n"
         #expect(try VaultFile.read(Data(apple.utf8)).first?.draft.values["totp"] == "otpauth://totp/x?secret=ABC")
         let own = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\nWork,1,note,N,\"x\ny\",,0,,,,\n"

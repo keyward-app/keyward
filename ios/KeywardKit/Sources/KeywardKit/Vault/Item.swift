@@ -50,7 +50,7 @@ public struct Item: Identifiable, Sendable {
     public let kind: ItemKind
     public let name: String
     public let subtitle: String
-    public let uris: [String]
+    public let sites: [SavedSite]
     public let organizationID: String?
     public let folderID: String?
     public let collectionIDs: [String]
@@ -66,6 +66,7 @@ public struct Item: Identifiable, Sendable {
     let record: any ItemRecord
 
     public func value(_ field: String) -> String? { record.value(field) }
+    public var uris: [String] { sites.map(\.text) }
     public var notes: String? { record.notes }
     public var fields: [CustomField] { record.fields }
     public var passkeys: [Passkey] { record.passkeys }
@@ -96,7 +97,7 @@ public struct ItemDraft: Sendable {
     public var name: String
     public var notes: String
     public var values: [String: String]
-    public var uris: [String]
+    public var sites: [SavedSite]
     public var fields: [CustomField]
     public var favorite: Bool
     public var reprompt: Bool
@@ -113,7 +114,7 @@ public struct ItemDraft: Sendable {
         name = ""
         notes = ""
         values = [:]
-        uris = []
+        sites = []
         fields = []
         favorite = false
         reprompt = false
@@ -127,7 +128,7 @@ public struct ItemDraft: Sendable {
         name = item.name
         notes = item.notes ?? ""
         values = Dictionary(uniqueKeysWithValues: item.kind.fieldNames.map { ($0, item.value($0) ?? "") })
-        uris = item.uris
+        sites = item.sites
         fields = item.fields
         favorite = item.isFavorite
         reprompt = item.needsReprompt
@@ -165,7 +166,7 @@ extension ItemDraft {
         try merge(\.name)
         try merge(\.notes)
         for field in kind.fieldNames { try merge(\.values[field]) }
-        try merge(\.uris)
+        try merge(\.sites)
         try merge(\.fields)
         try merge(\.favorite)
         try merge(\.reprompt)

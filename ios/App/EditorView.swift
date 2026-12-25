@@ -26,7 +26,7 @@ struct EditorView: View {
                 }
                 if draft.kind == .note { Section { Field(title: "Note", text: $draft.notes, boxed: false) } }
                 Section {
-                    if draft.kind == .login { more("Sites", "globe", draft.uris.count) { sites } }
+                    if draft.kind == .login { more("Sites", "globe", draft.sites.count) { sites } }
                     if draft.kind != .note { more("Notes", "doc.text", draft.notes.isEmpty ? 0 : 1) { Section { Field(title: "Note", text: $draft.notes, boxed: false) } } }
                     more("Fields", "list.bullet.rectangle", draft.fields.count { $0.kind != .linked }) { extras }
                     more("Options", "slider.horizontal.3", 0) { options }
@@ -73,10 +73,17 @@ struct EditorView: View {
 
     private var sites: some View {
         Section {
-            ForEach(draft.uris.indices, id: \.self) { i in
-                removable { draft.uris.remove(at: i) } field: { Field(title: "Site", text: uri(i), mono: true, keyboard: .URL, boxed: false) }
+            ForEach(draft.sites.indices, id: \.self) { i in
+                removable { draft.sites.remove(at: i) } field: { Field(title: "Site", text: site(i, \.text), mono: true, keyboard: .URL, boxed: false) }
+                if model.account?.server.kind == .bitwarden {
+                    Picker("Suggest", selection: site(i, \.match)) {
+                        Text("By default").tag(Int?.none)
+                        ForEach(SiteRule.allCases, id: \.self) { Text($0.title).tag(Optional($0.rawValue)) }
+                    }
+                    .font(.footnote)
+                }
             }
-            link("Add a site", "plus") { draft.uris.append("") }
+            link("Add a site", "plus") { draft.sites.append("") }
         }
     }
 
@@ -115,8 +122,9 @@ struct EditorView: View {
     }
 
     /// A row may be drawn once more after its removal.
-    private func uri(_ i: Int) -> Binding<String> {
-        Binding { draft.uris.indices.contains(i) ? draft.uris[i] : "" } set: { if draft.uris.indices.contains(i) { draft.uris[i] = $0 } }
+    private func site<T>(_ i: Int, _ path: WritableKeyPath<SavedSite, T>) -> Binding<T> {
+        Binding { (draft.sites.indices.contains(i) ? draft.sites[i] : "")[keyPath: path] }
+            set: { if draft.sites.indices.contains(i) { draft.sites[i][keyPath: path] = $0 } }
     }
 
     private func field(_ i: Int, _ path: WritableKeyPath<CustomField, String>) -> Binding<String> {
@@ -165,6 +173,19 @@ struct EditorView: View {
         Task {
             do { try await model.write { try await $0.save(draft) }; dismiss() } catch { self.error = Failure(error) }
             busy = false
+        }
+    }
+}
+
+private extension SiteRule {
+    var title: LocalizedStringKey {
+        switch self {
+        case .domain: "On the domain"
+        case .host: "On exactly this host"
+        case .startsWith: "When the address starts so"
+        case .exact: "On exactly this address"
+        case .regularExpression: "By a regular expression"
+        case .never: "Never"
         }
     }
 }

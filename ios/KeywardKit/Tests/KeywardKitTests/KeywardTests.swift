@@ -73,7 +73,7 @@ import Testing
         var draft = ItemDraft(editing: item)
         draft.values["password"] = "new"
         draft.values["totp"] = "GEZDGNBVGY3TQOJQ"
-        draft.uris.append("https://gist.github.com")
+        draft.sites.append("https://gist.github.com")
         _ = try await contents.save(draft) { await sent.add($0, $1, $2) }
         let call = try #require(await sent.calls.first), body = try #require(call.body)
         #expect(call.method == "PUT" && call.path == ["items", item.id])

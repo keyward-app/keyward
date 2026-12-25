@@ -70,7 +70,7 @@ extension Item {
         let record = BitwardenRecord(kind: kind, raw: raw, key: key)
         self.init(
             id: id, kind: kind, name: raw["name"].text.flatMap(key.open) ?? "", subtitle: Item.subtitle(kind, record.value),
-            uris: raw["login"]["uris"].array.compactMap { $0["uri"].text.flatMap(key.open) },
+            sites: raw["login"]["uris"].array.compactMap { site in site["uri"].text.flatMap(key.open).map { SavedSite($0, match: site["match"].int) } },
             organizationID: raw["organizationId"].text, folderID: raw["folderId"].text,
             collectionIDs: raw["collectionIds"].array.compactMap(\.text), isFavorite: raw["favorite"].flag,
             isTrashed: raw["deletedDate"].text != nil, needsReprompt: raw["reprompt"].int == 1,
@@ -121,10 +121,15 @@ extension ItemDraft {
         }
         if kind == .login {
             var kept = part["uris"].array.map { (text: $0["uri"].text.flatMap(key.open), raw: $0) }
-            part["uris"] = .array(try uris.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.map { uri in
-                if let at = kept.firstIndex(where: { $0.text == uri }) { return kept.remove(at: at).raw }
+            part["uris"] = .array(try sites.map { SavedSite($0.text.trimmingCharacters(in: .whitespacesAndNewlines), match: $0.match) }.filter { !$0.text.isEmpty }.map { site in
+                let uri = site.text, match = JSON(site.match)
+                if let at = kept.firstIndex(where: { $0.text == uri }) {
+                    var raw = kept.remove(at: at).raw
+                    if raw["match"].int != site.match { raw["match"] = match }
+                    return raw
+                }
                 let checksum = Data(SHA256.hash(data: Data(uri.utf8))).base64EncodedString()
-                return ["uri": try seal(uri), "uriChecksum": try seal(checksum), "match": nil]
+                return ["uri": try seal(uri), "uriChecksum": try seal(checksum), "match": match]
             })
         }
         if original == nil, kind == .login {

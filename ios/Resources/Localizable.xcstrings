@@ -491,6 +491,26 @@
         }
       }
     },
+    "By a regular expression": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По регулярному выражению"
+          }
+        }
+      }
+    },
+    "By default": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
@@ -2141,6 +2161,36 @@
         }
       }
     },
+    "On exactly this address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только на этом адресе"
+          }
+        }
+      }
+    },
+    "On exactly this host": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только на этом хосте"
+          }
+        }
+      }
+    },
+    "On the domain": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На домене"
+          }
+        }
+      }
+    },
     "Once more": {
       "localizations": {
         "ru": {
@@ -2967,6 +3017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Область или регион"
+          }
+        }
+      }
+    },
+    "Suggest": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предлагать"
           }
         }
       }
@@ -4037,6 +4097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Что сохранено"
+          }
+        }
+      }
+    },
+    "When the address starts so": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если адрес так начинается"
           }
         }
       }

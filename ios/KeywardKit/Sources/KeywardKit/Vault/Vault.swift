@@ -235,7 +235,7 @@ public actor Vault {
             draft.name = item.name.isEmpty ? "-" : item.name
             draft.notes = source.notes
             draft.values = source.values
-            draft.uris = source.uris
+            draft.sites = source.sites
             draft.favorite = source.favorite
             draft.reprompt = source.reprompt
             draft.fields = source.fields.map { CustomField(kind: $0.kind, name: $0.name, value: $0.value) }

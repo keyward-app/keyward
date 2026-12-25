@@ -155,7 +155,7 @@ enum AutoFillIndex {
         guard await store.state().isEnabled else { return }
         var out: [any ASCredentialIdentity] = []
         for item in items where item.kind == .login && !item.isTrashed {
-            for uri in item.uris {
+            for uri in item.sites.filter(\.isForSystem).map(\.text) {
                 let site = ASCredentialServiceIdentifier(identifier: uri, type: uri.contains("://") ? .URL : .domain)
                 if item.canViewPassword, !item.subtitle.isEmpty {
                     out.append(ASPasswordCredentialIdentity(serviceIdentifier: site, user: item.subtitle, recordIdentifier: item.id))

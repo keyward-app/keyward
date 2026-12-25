@@ -45,7 +45,7 @@ public enum VaultFile {
         var part: JSON = item.kind == .note ? ["type": 0] : [:]
         for field in item.kind.fieldNames { part[field] = JSON(item.value(field)) }
         if item.kind == .login {
-            part["uris"] = .array(item.uris.map { ["uri": .string($0), "match": nil] })
+            part["uris"] = .array(item.sites.map { ["uri": .string($0.text), "match": JSON($0.match)] })
             part["fido2Credentials"] = .array(try item.record.passkeys.map { try $0.record { $0 } })
         }
         let history = item.record.passwordHistory.map { JSON.object(["password": .string($0.password), "lastUsedDate": .string($0.date)]) }
@@ -96,7 +96,7 @@ public enum VaultFile {
         draft.favorite = item["favorite"].flag
         draft.reprompt = item["reprompt"].int == 1
         for field in kind.fieldNames { draft.values[field] = part[field].text }
-        draft.uris = part["uris"].array.compactMap { $0["uri"].text }
+        draft.sites = part["uris"].array.compactMap { site in site["uri"].text.map { SavedSite($0, match: site["match"].int) } }
         draft.fields = item["fields"].array.map { field in
             var out = CustomField(kind: field["type"].int.flatMap(CustomField.Kind.init) ?? .text, name: field["name"].text ?? "", value: field["value"].text ?? "")
             if !field["linkedId"].isNull { out.raw = ["linkedId": field["linkedId"]] }
@@ -136,10 +136,10 @@ public enum VaultFile {
             var draft = ItemDraft(new: isNote ? .note : .login)
             // Bitwarden keeps several addresses in one cell; 1Password too.
             if !isNote {
-                draft.uris = cell("uri").split(whereSeparator: { $0 == "," || $0.isNewline }).map { $0.trimmingCharacters(in: .whitespaces) }
+                draft.sites = cell("uri").split(whereSeparator: { $0 == "," || $0.isNewline }).map { SavedSite($0.trimmingCharacters(in: .whitespaces)) }
                 draft.values = ["username": cell("username"), "password": cell("password"), "totp": cell("totp")]
             }
-            draft.name = named(cell("name").isEmpty ? draft.uris.first.map { URL(string: $0)?.host() ?? $0 } : cell("name"))
+            draft.name = named(cell("name").isEmpty ? draft.sites.first.map { URL(string: $0.text)?.host() ?? $0.text } : cell("name"))
             draft.notes = cell("notes")
             draft.favorite = cell("favorite") == "1"
             return Entry(draft: draft, folder: cell("folder").isEmpty ? nil : cell("folder"))
@@ -171,7 +171,7 @@ public enum VaultFile {
             [String(kind.rawValue), name, notes ?? ""] + kind.fieldNames.map { value($0) ?? "" } + uris
         }
         var seen = Set(items(snapshot).map { item in same(item.kind, item.name, item.notes, item.uris, item.value) })
-        return entries.filter { seen.insert(same($0.draft.kind, $0.draft.name, $0.draft.notes, $0.draft.uris, $0.draft.values.lookup)).inserted }
+        return entries.filter { seen.insert(same($0.draft.kind, $0.draft.name, $0.draft.notes, $0.draft.sites.map(\.text), $0.draft.values.lookup)).inserted }
     }
 }
 
