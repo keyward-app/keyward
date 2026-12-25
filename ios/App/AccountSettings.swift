@@ -432,14 +432,14 @@ private struct AuthenticatorSetupView: View {
                         if let img = qrImage(s.otpauth) {
                             HStack {
                                 Spacer()
-                                Image(uiImage: img).interpolation(.none).resizable()
-                                    .frame(width: 180, height: 180)
+                                Unseen { Image(uiImage: img).interpolation(.none).resizable().frame(width: 180, height: 180) }
+                                    .frame(width: 180, height: 180).accessibilityElement().accessibilityAddTraits(.isImage)
                                     .accessibilityLabel("QR code")
                                 Spacer()
                             }
                         }
                         HStack {
-                            Text(verbatim: s.key).font(.body.monospaced()).textSelection(.enabled)
+                            Unseen(s.key, touchable: true).font(.body.monospaced()).textSelection(.enabled)
                             Spacer(minLength: 0)
                             Button { Shared.copy(s.key) } label: {
                                 Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
@@ -593,7 +593,7 @@ private struct RecoveryCodeView: View {
             if let code {
                 Section {
                     HStack {
-                        Text(verbatim: code).font(.body.monospaced()).textSelection(.enabled)
+                        Unseen(code, touchable: true).font(.body.monospaced()).textSelection(.enabled)
                         Spacer(minLength: 0)
                         Button { Shared.copy(code) } label: {
                             Image(systemName: "doc.on.doc").foregroundStyle(.secondary)

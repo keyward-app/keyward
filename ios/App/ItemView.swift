@@ -10,7 +10,7 @@ struct ItemView: View {
     @State private var confirmed = false
     @State private var asking: (() -> Void)?
     @State private var password = ""
-    @State private var detailed = false
+    @State private var opened: ItemGroup?
     @State private var tint: Color?
 
     private var item: Item? { model.snapshot?.items.first { $0.id == id } }
@@ -74,8 +74,7 @@ struct ItemView: View {
 
     private func content(_ item: Item) -> some View {
         let names = item.kind.fieldNames.filter { $0 != "totp" && item.value($0)?.isEmpty == false }
-        let extra = names.count > Self.shownFields || !item.uris.isEmpty || !item.passkeys.isEmpty || !item.fields.isEmpty
-            || item.kind != .note && item.notes?.isEmpty == false || !item.passwordHistory.isEmpty
+        let groups = ItemGroup.allCases.filter { $0.count(in: item) > 0 }
         return VStack(spacing: 20) {
             VStack(spacing: 10) {
                 ItemIcon(item: item, size: 84, tint: $tint)
@@ -90,7 +89,7 @@ struct ItemView: View {
             if item.kind == .login { quick(item) }
             if !names.isEmpty || item.hasTOTP {
                 Card {
-                    ForEach(names.prefix(Self.shownFields), id: \.self) { name in
+                    ForEach(names, id: \.self) { name in
                         ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name),
                                  visible: name != "password" || item.canViewPassword, value: item.value(name) ?? "") { guarded(item, $0) }
                     }
@@ -98,28 +97,35 @@ struct ItemView: View {
                 }
             }
             if item.kind == .note, let notes = item.notes, !notes.isEmpty {
-                Card { ValueRow(title: Text("Note"), secret: item.needsReprompt, value: notes) { guarded(item, $0) } }
+                Card { ValueRow(title: Text("Note"), secret: item.needsReprompt, unseen: true, value: notes) { guarded(item, $0) } }
             }
-            if !item.attachments.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Attachments").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
-                    AttachmentsCard(item: item) { guarded(item, $0) }
+            if !groups.isEmpty {
+                Card {
+                    ForEach(groups, id: \.self) { group in
+                        // One address needs no screen of its own.
+                        if group == .sites, item.sites.count == 1 { SiteRow(site: item.sites[0]) } else { line(group, item) }
+                    }
                 }
             }
             Spacer(minLength: 0)
-            if extra {
-                Button { guarded(item) { detailed = true } } label: {
-                    HStack { Text("Details"); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary) }
-                        .padding(.horizontal, 18).frame(minHeight: 54).contentShape(.rect).card()
-                }
-                .buttonStyle(Press()).foregroundStyle(.primary)
-            }
         }
         .padding(16).fitted()
-        .navigationDestination(isPresented: $detailed) { ItemDetails(item: item, names: Array(names.dropFirst(Self.shownFields))) }
+        .navigationDestination(item: $opened) { group in ItemGroupView(item: item, group: group) { guarded(item, $0) } }
     }
 
-    private static let shownFields = 5
+    private func line(_ group: ItemGroup, _ item: Item) -> some View {
+        Button { if group.isOpen { opened = group } else { guarded(item) { opened = group } } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: group.icon).foregroundStyle(Theme.accent).frame(width: 26)
+                Text(group.title)
+                Spacer()
+                if group != .notes { Text(group.count(in: item), format: .number).foregroundStyle(.secondary) }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 32).contentShape(.rect)
+        }
+        .buttonStyle(Press()).foregroundStyle(.primary)
+    }
 
     private func quick(_ item: Item) -> some View {
         HStack(spacing: 12) {
@@ -158,78 +164,98 @@ struct ItemView: View {
     }
 }
 
-/// Everything past the first screen. A guarded item was confirmed before this opens.
-struct ItemDetails: View {
-    let item: Item
-    let names: [String]
+/// What a card names in one line and shows on a screen of its own.
+enum ItemGroup: CaseIterable {
+    case sites, passkeys, fields, notes, attachments, history
 
-    var body: some View {
-        let fields = item.fields.filter { $0.kind != .linked }
-        List {
-            Group {
-                if !names.isEmpty {
-                    Section {
-                        ForEach(names, id: \.self) { name in
-                            ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name), value: item.value(name) ?? "") { $0() }
-                        }
-                    }
-                }
-                if !item.uris.isEmpty {
-                    Section("Sites") {
-                        ForEach(Array(item.uris.enumerated()), id: \.offset) { _, uri in
-                            ValueRow(title: Text("Address"), value: uri, link: Self.link(uri)) { $0() }
-                        }
-                    }
-                }
-                if !item.passkeys.isEmpty {
-                    Section("Passkeys") {
-                        ForEach(item.passkeys, id: \.credentialID) { passkey in
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: passkey.rpID)
-                                    Text(verbatim: passkey.userName ?? "").font(.footnote).foregroundStyle(.secondary)
-                                }
-                            } icon: { Image(systemName: "person.badge.key") }
-                        }
-                    }
-                }
-                if !fields.isEmpty {
-                    Section("Fields") {
-                        ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
-                            ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
-                        }
-                    }
-                }
-                if item.kind != .note, let notes = item.notes, !notes.isEmpty {
-                    Section("Notes") { ValueRow(title: Text("Note"), value: notes) { $0() } }
-                }
-                if !item.passwordHistory.isEmpty, item.canViewPassword {
-                    Section { NavigationLink("Password history: \(item.passwordHistory.count)") { history } }
-                }
-            }
+    func count(in item: Item) -> Int {
+        switch self {
+        case .sites: item.sites.count
+        case .passkeys: item.passkeys.count
+        case .fields: item.fields.count { $0.kind != .linked }
+        case .notes: item.kind != .note && item.notes?.isEmpty == false ? 1 : 0
+        case .attachments: item.attachments.count
+        case .history: item.canViewPassword ? item.passwordHistory.count : 0
         }
-        .page().spokenTitle("Details").navigationBarTitleDisplayMode(.inline)
     }
 
-    private var history: some View {
-        List {
-            ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
-                ValueRow(title: Text(verbatim: String(entry.date.prefix(10))), secret: true, value: entry.password) { $0() }
-            }
+    /// Holds no secret, so a guarded item does not ask for the password here. A file asks when it is opened.
+    var isOpen: Bool { [.sites, .passkeys, .attachments].contains(self) }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .sites: "Sites"
+        case .passkeys: "Passkeys"
+        case .fields: "Fields"
+        case .notes: "Notes"
+        case .attachments: "Attachments"
+        case .history: "Password history"
         }
-        .page().spokenTitle("Password history")
     }
+
+    var icon: String {
+        switch self {
+        case .sites: "globe"
+        case .passkeys: "person.badge.key"
+        case .fields: "list.bullet.rectangle"
+        case .notes: "doc.text"
+        case .attachments: "paperclip"
+        case .history: "clock.arrow.circlepath"
+        }
+    }
+}
+
+private struct SiteRow: View {
+    let site: SavedSite
+
+    var body: some View { ValueRow(title: Text("Address"), value: site.text, link: link) { $0() } }
 
     /// Only web addresses open: a stored one must not launch another scheme.
-    private static func link(_ uri: String) -> URL? {
-        guard let url = URL(string: uri.contains("://") ? uri : "https://" + uri), ["http", "https"].contains(url.scheme) else { return nil }
+    private var link: URL? {
+        guard site.rule != .regularExpression, let url = URL(string: site.text.contains("://") ? site.text : "https://" + site.text),
+              ["http", "https"].contains(url.scheme) else { return nil }
         return url
+    }
+}
+
+/// One group of a card.
+private struct ItemGroupView: View {
+    let item: Item
+    let group: ItemGroup
+    let allow: (@escaping () -> Void) -> Void
+
+    var body: some View {
+        List {
+            switch group {
+            case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
+            case .passkeys:
+                ForEach(item.passkeys, id: \.credentialID) { passkey in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: passkey.rpID)
+                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
+            case .fields:
+                ForEach(Array(item.fields.filter { $0.kind != .linked }.enumerated()), id: \.offset) { _, field in
+                    ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
+                }
+            case .notes: ValueRow(title: Text("Note"), unseen: true, value: item.notes ?? "") { $0() }
+            case .attachments: AttachmentsCard(item: item, allow: allow).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            case .history:
+                ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
+                    ValueRow(title: Text(verbatim: String(entry.date.prefix(10))), secret: true, value: entry.password) { $0() }
+                }
+            }
+        }
+        .page().navigationTitle(group.title).navigationBarTitleDisplayMode(.inline)
     }
 }
 
 struct ValueRow: View {
     let title: Text
     var secret = false
+    /// Shown at once, yet kept out of screenshots.
+    var unseen = false
     var visible = true
     let value: String
     var link: URL?
@@ -242,8 +268,12 @@ struct ValueRow: View {
             Button { allow { Shared.copy(value) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.footnote).foregroundStyle(.secondary)
-                    Text(verbatim: secret && (!shown || captured) ? "••••••••••" : value).font(.body.monospaced())
-                        .multilineTextAlignment(.leading).privacySensitive(secret)
+                    Group {
+                        if secret, !shown || captured { Text(verbatim: "••••••••••") }
+                        else if secret || unseen { Unseen(value).accessibilityElement().accessibilityLabel(Text(verbatim: value)) }
+                        else { Text(verbatim: value) }
+                    }
+                    .font(.body.monospaced()).multilineTextAlignment(.leading).privacySensitive(secret)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }

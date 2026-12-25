@@ -107,10 +107,11 @@ struct AttachmentViewerSheet: View {
         NavigationStack {
             Group {
                 if captured { ContentUnavailableView("Hidden while the screen is recorded", systemImage: "eye.slash") }
-                else if isZip { zipView }
-                else if isTextLike { textView }
-                else if isTextSourceForced { textView }
-                else { quickLookOrFallback }
+                else {
+                    Unseen(touchable: true, fills: true) {
+                        if isZip { zipView } else if isTextLike || isTextSourceForced { textView } else { quickLookOrFallback }
+                    }
+                }
             }
             .navigationTitle(viewer.fileName)
             .navigationBarTitleDisplayMode(.inline)

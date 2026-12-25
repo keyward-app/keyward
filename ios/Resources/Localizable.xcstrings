@@ -931,16 +931,6 @@
         }
       }
     },
-    "Details": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подробности"
-          }
-        }
-      }
-    },
     "Devices": {
       "localizations": {
         "ru": {
@@ -2437,16 +2427,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "История паролей"
-          }
-        }
-      }
-    },
-    "Password history: %lld": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "История паролей: %lld"
           }
         }
       }

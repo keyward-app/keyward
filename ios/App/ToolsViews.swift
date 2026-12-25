@@ -13,7 +13,7 @@ struct GeneratorView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(verbatim: captured ? "••••••••••" : password).font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
+            Unseen(captured ? "••••••••••" : password, touchable: true).font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
             VStack(spacing: 6) {

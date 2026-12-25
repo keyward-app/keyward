@@ -83,7 +83,8 @@ struct Field: View {
             HStack {
                 Group {
                     if secret && (!shown || captured) { SecureField("", text: $text) }
-                    else if secret || keyboard != .default { TextField("", text: $text) }
+                    else if secret { UnseenField(text: $text, keyboard: keyboard, content: content ?? .oneTimeCode, mono: mono, focused: focused) }
+                    else if keyboard != .default { TextField("", text: $text) }
                     else { TextField("", text: $text, selection: $selection, axis: .vertical) }
                 }
                 .font(mono ? .body.monospaced() : .body).tint(Theme.accent)

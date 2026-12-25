@@ -334,7 +334,7 @@ struct CodeLine: View {
             let code = totp.code(at: context.date), left = totp.remaining(at: context.date)
             Button { Shared.copy(code) } label: {
                 HStack {
-                    Text(verbatim: captured ? "••• •••" : totp.steam ? code : code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))
+                    Unseen(captured ? "••• •••" : totp.steam ? code : code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))
                         .font(.kwCode).lineLimit(1).minimumScaleFactor(0.6)
                     Spacer()
                     Text(verbatim: "\(Int(left.rounded(.up)))").font(.footnote.weight(.semibold)).monospacedDigit()
