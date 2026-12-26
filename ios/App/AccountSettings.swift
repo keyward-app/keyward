@@ -1,5 +1,3 @@
-import CoreImage
-import CoreImage.CIFilterBuiltins
 import KeywardKit
 import SwiftUI
 
@@ -38,6 +36,7 @@ private struct AccountProfileSection: View {
     @Environment(AppModel.self) private var model
     @State private var profile: AccountProfile?
     @State private var loading = false
+    @State private var code: String?
 
     var body: some View {
         Section {
@@ -51,9 +50,11 @@ private struct AccountProfileSection: View {
                     Label("Two-step login is on", systemImage: "checkmark.shield").foregroundStyle(.secondary)
                 }
             }
-        }
+            if let code { CodeRow(title: "Your code", code: code) }
+        } footer: { if code != nil { Text("Whoever lets you into an organization sees the same code. Tell it by voice or in person.") } }
         .task {
             guard let vault = model.vault else { return }
+            code = model.decoyIsOpen ? nil : try? await vault.ownCode()
             loading = true
             defer { loading = false }
             do { profile = try await vault.accountProfile() } catch { model.problem = describe(error) }
@@ -431,7 +432,7 @@ private struct AuthenticatorSetupView: View {
             case .setup:
                 if let s = setup {
                     Section {
-                        if let img = qrImage(s.otpauth) {
+                        if let img = QRPicture.make(s.otpauth) {
                             HStack {
                                 Spacer()
                                 Unseen { Image(uiImage: img).interpolation(.none).resizable().frame(width: 180, height: 180) }
@@ -494,15 +495,6 @@ private struct AuthenticatorSetupView: View {
             failure = Failure(error); refusal += 1
         }
         busy = false
-    }
-
-    private func qrImage(_ text: String) -> UIImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(text.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage else { return nil }
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        return CIContext().createCGImage(scaled, from: scaled.extent).map { UIImage(cgImage: $0) }
     }
 }
 

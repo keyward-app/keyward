@@ -1,0 +1,16 @@
+{
+ "token": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+ "user_id": "99999999-8888-4777-8666-555555555555",
+ "public_key": "AdoMrTIOT5Lx8joiTAwd6BxrnsfpjJs7j8BmIPUoXKs2E0oELlVfu7Gio7ZBqXwfuTkEikpVW8SAOJtpgaRZ1X+l0lFanwTd++s33y1/i4VKQ3AP/iB4rSdigliB630pDw==",
+ "answer": {
+  "signed_payload": "eyJvcmdfaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJvcmdfZmluZ2VycHJpbnQiOiJlZmE0YTk5ZDhjNGJjMGQ4NDI5ZjMwODdkMTRjMDAyNiIsIm9yZ19yb2xlIjoibWVtYmVyIiwidmF1bHRfZ3JhbnRzIjpbeyJ2YXVsdF9pZCI6ImFhYWFhYWFhLWJiYmItNGNjYy04ZGRkLWVlZWVlZWVlZWVlZSIsInJvbGUiOiJyZWFkIn1dLCJpbnZpdGVkX2J5IjoiOTk5OTk5OTktODg4OC00Nzc3LTg2NjYtNTU1NTU1NTU1NTU1IiwiaW52aXRlcl9maW5nZXJwcmludCI6IjEyMTIyMDMwYmEwNjk0MDAiLCJ0b2tlbl9oYXNoIjoiZWE4NjZhNzU3ZTRjMzhiYWJmYTgxMjdjYmU5YTQwOWQzZTFmOTNhMDBmZjE0ODhmZjczNWZjZjkxN2FmZmZkMCIsImV4cGlyZXNfYXQiOiIyMDMwLTAxLTAxVDAwOjAwOjAwLjAwMFoifQ==",
+  "payload_sig": "xJ/uWZlvNhpWojpHL2P2xYTSV5MkkjnzPvSnzx/kAD7cXV1M6UqLl78HZPXLgfYM192YHt05YU+JG9Ar9M8QAw==",
+  "inviter_identity_public_key": "M+b8V/LTU7p7aeLNu+T8lCe9uDQQ2o6lry4UMnIFn9I=",
+  "wrapped_org_key": "AVQZ3xfSlmvIf+bq3EMJDBogOGvqDPYnohYtdX4G34Icyi1g095J7u5EVYsOBRHn6svwO0Nes4eUiRtrfw==",
+  "org_name_enc": "AXIZT/hI+9/hSxskbrrOJrFclRrGPSnj/LOX15NfBh3ZdiCUON78",
+  "expires_at": "2030-01-01T00:00:00.000Z"
+ },
+ "token_hash": "ea866a757e4c38babfa8127cbe9a409d3e1f93a00ff1488ff735fcf917afffd0",
+ "org_code": "efa4a99d8c4bc0d8429f3087d14c0026",
+ "inviter_code": "12122030ba069400"
+}

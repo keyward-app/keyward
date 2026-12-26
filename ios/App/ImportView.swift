@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import KeywardKit
 import SwiftUI
 import Vision
@@ -8,6 +9,14 @@ struct CodeImport: Identifiable {
 }
 
 enum QRPicture {
+    static func make(_ text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let scaled = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)) else { return nil }
+        return CIContext().createCGImage(scaled, from: scaled.extent).map { UIImage(cgImage: $0) }
+    }
+
     static func read(_ data: Data) async -> [String] {
         await Task.detached {
             let request = VNDetectBarcodesRequest()

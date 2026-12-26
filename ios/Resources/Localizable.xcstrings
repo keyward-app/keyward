@@ -5780,6 +5780,666 @@
           }
         }
       }
+    },
+    "Can view": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотр"
+          }
+        }
+      }
+    },
+    "Can edit": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение"
+          }
+        }
+      }
+    },
+    "Owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Владелец"
+          }
+        }
+      }
+    },
+    "Administrator": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администратор"
+          }
+        }
+      }
+    },
+    "Member": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участник"
+          }
+        }
+      }
+    },
+    "Your code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш код"
+          }
+        }
+      }
+    },
+    "Waiting for access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждут доступа"
+          }
+        }
+      }
+    },
+    "You are waiting for access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы ждёте доступа"
+          }
+        }
+      }
+    },
+    "Whoever invited you opens this organization and lets you in. Tell them this code by voice or in person.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тот, кто вас пригласил, открывает эту организацию и впускает вас. Скажите ему этот код голосом или при встрече."
+          }
+        }
+      }
+    },
+    "Finish changing the keys": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закончить смену ключей"
+          }
+        }
+      }
+    },
+    "Someone lost access and may still know the old keys.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто-то лишился доступа, но может помнить старые ключи."
+          }
+        }
+      }
+    },
+    "Compare the codes and let in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверить коды и впустить"
+          }
+        }
+      }
+    },
+    "Members": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участники"
+          }
+        }
+      }
+    },
+    "Invite": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пригласить"
+          }
+        }
+      }
+    },
+    "Works until %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действует до %@"
+          }
+        }
+      }
+    },
+    "Cancel the invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить приглашение"
+          }
+        }
+      }
+    },
+    "Unused invitations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неиспользованные приглашения"
+          }
+        }
+      }
+    },
+    "Leave the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти из организации"
+          }
+        }
+      }
+    },
+    "Leave the organization?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти из организации?"
+          }
+        }
+      }
+    },
+    "Leave": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти"
+          }
+        }
+      }
+    },
+    "Its items disappear from your devices. Only a new invitation brings you back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Её записи исчезнут с ваших устройств. Вернуться можно только по новому приглашению."
+          }
+        }
+      }
+    },
+    "you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "вы"
+          }
+        }
+      }
+    },
+    "The keys were replaced": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи подменены"
+          }
+        }
+      }
+    },
+    "It must be the same as on their screen.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он должен совпадать с кодом на экране этого человека."
+          }
+        }
+      }
+    },
+    "Role": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Роль"
+          }
+        }
+      }
+    },
+    "Administrators invite and remove people.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы приглашают и удаляют людей."
+          }
+        }
+      }
+    },
+    "Collections": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коллекции"
+          }
+        }
+      }
+    },
+    "Make the owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать владельцем"
+          }
+        }
+      }
+    },
+    "You stay as an administrator.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы останетесь администратором."
+          }
+        }
+      }
+    },
+    "Hand the organization over?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать организацию?"
+          }
+        }
+      }
+    },
+    "Hand over": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать"
+          }
+        }
+      }
+    },
+    "Only %@ will be able to delete the organization or give it back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить организацию или вернуть её вам сможет только %@."
+          }
+        }
+      }
+    },
+    "Remove from the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из организации"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %@?"
+          }
+        }
+      }
+    },
+    "The keys of the collections change at once. What was already seen or copied stays known: change those passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи коллекций сразу сменятся. То, что человек уже видел или скопировал, он знает: эти пароли лучше сменить."
+          }
+        }
+      }
+    },
+    "Call them or meet: the page of the organization on their screen shows the same code. If it differs, someone stands between you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позвоните или встретьтесь: на странице организации у этого человека тот же код. Если он другой, между вами кто-то стоит."
+          }
+        }
+      }
+    },
+    "The codes match, let in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды совпали, впустить"
+          }
+        }
+      }
+    },
+    "Invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение"
+          }
+        }
+      }
+    },
+    "Works for": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действует"
+          }
+        }
+      }
+    },
+    "Create a link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ссылку"
+          }
+        }
+      }
+    },
+    "Works once, until %@. The link is not kept: it is shown only now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сработает один раз, до %@. Ссылка не хранится: она видна только сейчас."
+          }
+        }
+      }
+    },
+    "Codes to compare": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды для сверки"
+          }
+        }
+      }
+    },
+    "The person sees the same ones before joining. Tell them by voice or in another chat, not where you send the link.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человек увидит такие же перед вступлением. Скажите их голосом или в другом чате, не там, куда шлёте ссылку."
+          }
+        }
+      }
+    },
+    "Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка"
+          }
+        }
+      }
+    },
+    "The person who invites you has the link and the QR code.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка и QR-код есть у того, кто вас приглашает."
+          }
+        }
+      }
+    },
+    "Join": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить"
+          }
+        }
+      }
+    },
+    "Join an organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить в организацию"
+          }
+        }
+      }
+    },
+    "Who invites": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто приглашает"
+          }
+        }
+      }
+    },
+    "Ask the person who invites you to read theirs. If they differ, do not join. Items appear after they let you in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попросите пригласившего прочитать свои. Если они отличаются, не вступайте. Записи появятся, когда он вас впустит."
+          }
+        }
+      }
+    },
+    "Join by invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить по приглашению"
+          }
+        }
+      }
+    },
+    "This is not an invitation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не приглашение."
+          }
+        }
+      }
+    },
+    "This is not a link of an invitation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не ссылка-приглашение."
+          }
+        }
+      }
+    },
+    "This invitation is from %@, another server than this account's.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение с сервера %@, а этот аккаунт на другом."
+          }
+        }
+      }
+    },
+    "The invitation was used, cancelled or is out of date. Ask for a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение уже использовано, отменено или устарело. Попросите новое."
+          }
+        }
+      }
+    },
+    "The invitation was changed on its way. Do not join: ask for a new one in another chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение изменили по дороге. Не вступайте: попросите новое в другом чате."
+          }
+        }
+      }
+    },
+    "You are already in this organization.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы уже в этой организации."
+          }
+        }
+      }
+    },
+    "The server gives other keys for %@ than before. Nothing is shared with them: someone may pretend to be them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер выдаёт для %@ не те ключи, что раньше. Доступ не выдан: возможно, кто-то выдаёт себя за этого человека."
+          }
+        }
+      }
+    },
+    "Some items do not open, so the keys cannot be changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые записи не открываются, поэтому сменить ключи нельзя."
+          }
+        }
+      }
+    },
+    "Suspended": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ приостановлен"
+          }
+        }
+      }
+    },
+    "This server shows the other members to administrators only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальных участников этот сервер показывает только администраторам."
+          }
+        }
+      }
+    },
+    "Administrators of this server see every collection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы на этом сервере видят все коллекции."
+          }
+        }
+      }
+    },
+    "What was already seen or copied stays known: change those passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что человек уже видел или скопировал, он знает: смените эти пароли."
+          }
+        }
+      }
+    },
+    "Call them or meet: the settings of their account show the same words, in keyward as “Your code”, in Bitwarden as the fingerprint phrase. If they differ, someone stands between you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позвоните или встретьтесь: в настройках аккаунта у человека те же слова, в keyward это «Ваш код», в Bitwarden «фраза отпечатка». Если слова другие, между вами кто-то стоит."
+          }
+        }
+      }
+    },
+    "Administrators invite and remove people and see every collection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы приглашают и исключают людей и видят все коллекции."
+          }
+        }
+      }
+    },
+    "After they accept, come back here, compare the words and let them in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда человек примет приглашение, вернитесь сюда, сверьте слова и впустите его."
+          }
+        }
+      }
+    },
+    "Whoever lets you into an organization sees the same code. Tell it by voice or in person.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тот, кто впускает вас в организацию, видит такой же код. Назовите его голосом или при встрече."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

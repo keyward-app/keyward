@@ -12,16 +12,28 @@ struct KeywardContents: VaultContents {
         let isPersonal: Bool
         let readOnly: Bool
         let sealedName: String?
+        /// The key before the last change, while some of the contents are still sealed with it.
+        var previousKey: SymmetricKey?
+        /// Someone who lost the access may still know the key.
+        var needsNewKey = false
+
+        func key(ofVersion version: JSON) -> SymmetricKey {
+            guard let previousKey, let version = version.int, let current = keyVersion.int, version < current else { return key }
+            return previousKey
+        }
     }
 
-    private let raw: JSON
-    private let vaults: [String: Place]
-    private let organizationKeys: [String: SymmetricKey]
-    private let publicKey: Curve25519.KeyAgreement.PublicKey
+    let raw: JSON
+    let vaults: [String: Place]
+    let organizationKeys: [String: SymmetricKey]
+    let keys: KeywardKeys
+    let userID: String
 
-    init(raw: JSON, privateKey: Curve25519.KeyAgreement.PrivateKey) {
+    init(raw: JSON, keys: KeywardKeys, userID: String) {
         self.raw = raw
-        publicKey = privateKey.publicKey
+        self.keys = keys
+        self.userID = userID
+        let privateKey = keys.agreement
         var organizationKeys: [String: SymmetricKey] = [:]
         for organization in raw["orgs"].array {
             guard let id = organization["id"].text, let sealed = organization["wrapped_org_key"].text else { continue }
@@ -35,12 +47,14 @@ struct KeywardContents: VaultContents {
                   let key = try? KeywardCrypto.openSealed(sealed, privateKey: privateKey) else { continue }
             vaults[id] = Place(id: id, organizationID: organization, key: key, keyVersion: vault["key_version"],
                                isPersonal: vault["is_default"].flag && personal.contains(organization),
-                               readOnly: vault["role"].text != "write", sealedName: vault["name_enc"].text)
+                               readOnly: vault["role"].text != "write", sealedName: vault["name_enc"].text,
+                               previousKey: vault["previous_key_enc"].text.flatMap { try? KeywardCrypto.open($0, key: key) }.map { SymmetricKey(data: $0) },
+                               needsNewKey: vault["needs_rotation"].flag)
         }
         self.vaults = vaults
     }
 
-    private func name(_ sealed: String?, _ key: SymmetricKey?) -> String? {
+    func name(_ sealed: String?, _ key: SymmetricKey?) -> String? {
         guard let sealed, let key, let data = try? KeywardCrypto.open(sealed, key: key) else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -53,7 +67,7 @@ struct KeywardContents: VaultContents {
             items: items,
             folders: raw["folders"].array.compactMap { folder in
                 guard let id = folder["id"].text, let vault = folder["vault_id"].text.flatMap({ vaults[$0] }),
-                      let name = name(folder["name_enc"].text, vault.key) else { return nil }
+                      let name = name(folder["name_enc"].text, vault.key) ?? name(folder["name_enc"].text, vault.previousKey) else { return nil }
                 return .init(id: id, name: name, organizationID: vault.isPersonal ? nil : vault.organizationID,
                              readOnly: vault.readOnly, collectionID: vault.isPersonal ? nil : vault.id)
             },
@@ -61,9 +75,10 @@ struct KeywardContents: VaultContents {
                 name(vault.sealedName, vault.key).map { .init(id: vault.id, name: $0, organizationID: vault.organizationID, readOnly: vault.readOnly) }
             },
             organizations: raw["orgs"].array.compactMap { organization in
-                guard let id = organization["id"].text, shared.contains(where: { $0.organizationID == id }),
+                guard let id = organization["id"].text, !organization["is_personal"].flag,
                       let name = name(organization["name_enc"].text, organizationKeys[id]) else { return nil }
-                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: organization["role"].text == "owner")
+                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: organization["role"].text == "owner",
+                             isManaged: ["owner", "admin"].contains(organization["role"].text))
             },
             unreadable: stored.count - items.count, foldersAreShared: true)
     }
@@ -74,8 +89,8 @@ struct KeywardContents: VaultContents {
         let id = UUID().uuidString.lowercased(), key = SymmetricKey(size: .bits256), vaultKey = SymmetricKey(size: .bits256)
         _ = try await call("POST", ["orgs"], [
             "org_id": .string(id), "vault_id": .string(UUID().uuidString.lowercased()),
-            "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: key)), "org_key_sealed": .string(KeywardCrypto.seal(key, to: publicKey)),
-            "vault_name_enc": .string(KeywardCrypto.seal(Data(collection.utf8), key: vaultKey)), "default_vault_key_sealed": .string(KeywardCrypto.seal(vaultKey, to: publicKey)),
+            "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: key)), "org_key_sealed": .string(KeywardCrypto.seal(key, to: keys.agreement.publicKey)),
+            "vault_name_enc": .string(KeywardCrypto.seal(Data(collection.utf8), key: vaultKey)), "default_vault_key_sealed": .string(KeywardCrypto.seal(vaultKey, to: keys.agreement.publicKey)),
         ])
         return id
     }
@@ -112,6 +127,8 @@ struct KeywardContents: VaultContents {
             try await replace(original, payload, favorite: draft.favorite, folderID: draft.folderID, call)
             return original.id
         }
+        // Waiting for access there: it must not land among the personal ones.
+        guard draft.organizationID == nil || !draft.collectionIDs.isEmpty else { throw VaultError.noKeyForItem }
         let id = UUID().uuidString.lowercased()
         var body = try body(payload, id: id, type: draft.kind.keyward, in: vault(draft.collectionIDs.first))
         body["item_id"] = .string(id)

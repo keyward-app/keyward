@@ -461,10 +461,14 @@ final class AppModel {
         var made: String?
         try await write { made = try await $0.createOrganization(name, collection: String(spoken: "General")) }
         guard let organization = snapshot?.organizations.first(where: { $0.id == made }) else { return }
-        // The warning about being added to one is not for one's own.
-        let key = Shared.key("organizations")
-        Shared.defaults.set((Shared.defaults.stringArray(forKey: key) ?? []) + [organization.id], forKey: key)
+        expectOrganization(organization.id)
         space = .organization(organization)
+    }
+
+    /// The warning about being added to one is not for those one made or joined.
+    func expectOrganization(_ id: String) {
+        let key = Shared.key("organizations")
+        Shared.defaults.set((Shared.defaults.stringArray(forKey: key) ?? []) + [id], forKey: key)
     }
 
     /// As far as this account sees it, the trash included.

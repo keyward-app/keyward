@@ -40,8 +40,12 @@ struct BitwardenBackend: Backend {
         }
     }
 
+    /// What a GET is given goes into the query.
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON {
-        try await api.call(method, path, json: body, token: token)
+        if method == "GET", case .object(let fields) = body {
+            return try await api.call(method, path, query: fields.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value.text) }, token: token)
+        }
+        return try await api.call(method, path, json: body, token: token)
     }
 
     /// Public and without a token, so it may follow the redirect a server is set up to answer with.
@@ -91,7 +95,7 @@ struct BitwardenContents: VaultContents {
             },
             organizations: raw["profile"]["organizations"].array.compactMap { v in
                 guard let id = v["id"].text, let name = v["name"].text else { return nil }
-                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: v["type"].int == 0)
+                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: v["type"].int == 0, isManaged: [0, 1].contains(v["type"].int))
             },
             unreadable: ciphers.count - items.count, foldersAreShared: false)
     }

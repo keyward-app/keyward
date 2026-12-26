@@ -101,7 +101,7 @@ extension Item {
     init?(keyward raw: JSON, in vault: KeywardContents.Place) {
         guard let id = raw["id"].text, let type = raw["item_type"].text else { return nil }
         let kind = ItemKind.allCases.first { $0.keyward == type } ?? .note
-        let record = KeywardRecord(raw: raw, vaultID: vault.id, type: type, kind: kind, id: id, key: vault.key)
+        let record = KeywardRecord(raw: raw, vaultID: vault.id, type: type, kind: kind, id: id, key: vault.key(ofVersion: raw["key_version"]))
         guard let payload = record.payload() else { return nil }
         self.init(
             id: id, kind: kind, name: payload["name"].text ?? payload["username"].text ?? "",

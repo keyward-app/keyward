@@ -90,6 +90,9 @@ pub struct VaultSyncDto {
     pub wrapped_vault_key: String,
     pub key_version: i32,
     pub needs_rotation: bool,
+    /// The old key under the new one while a key change is unfinished. Absent from older servers.
+    #[serde(default)]
+    pub previous_key_enc: Option<String>,
     pub revision_date: String,
     pub revision: i64,
 }

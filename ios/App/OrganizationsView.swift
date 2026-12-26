@@ -5,6 +5,7 @@ import SwiftUI
 struct OrganizationsView: View {
     @Environment(AppModel.self) private var model
     @State private var creating = false
+    @State private var joining = false
     @State private var deleting: Snapshot.Named?
 
     var body: some View {
@@ -26,48 +27,18 @@ struct OrganizationsView: View {
                     }
                 }
                 Button { creating = true } label: { Label("New organization", systemImage: "plus") }
+                if model.vault?.invitations == .link, !model.decoyIsOpen { Button { joining = true } label: { Label("Join by invitation", systemImage: "envelope.open") } }
             } footer: { Text("An organization keeps items apart from the personal ones, to share them with others.") }
         }
         .listSectionSpacing(.compact)
         .page().spokenTitle("Organizations").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $creating) { NewOrganization() }
+        .sheet(isPresented: $joining) { JoinView() }
         .sheet(item: $deleting) { DeleteOrganization(organization: $0) }
     }
 }
 
-private struct OrganizationView: View {
-    let id: String
-    @Binding var deleting: Snapshot.Named?
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let organization = model.snapshot?.organizations.first { $0.id == id }
-        List {
-            if let organization {
-                Section {
-                    VStack(spacing: 8) {
-                        Monogram(name: organization.name, size: 72)
-                        Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                        if organization.isOwned { Text("You are the owner").font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                }
-                Section { ContentCount(organization: organization) }
-                Section {
-                    if organization.isOwned {
-                        Button(role: .destructive) { deleting = organization } label: { Label("Delete the organization", systemImage: "trash").foregroundStyle(.red) }
-                    }
-                } footer: { if !organization.isOwned { Text("Only its owner can delete it.") } }
-            }
-        }
-        .listSectionSpacing(.compact)
-        .page().spokenTitle("Organization").navigationBarTitleDisplayMode(.inline)
-        .onChange(of: organization == nil) { _, gone in if gone { dismiss() } }
-    }
-}
-
-private struct ContentCount: View {
+struct ContentCount: View {
     let organization: Snapshot.Named
     @Environment(AppModel.self) private var model
 

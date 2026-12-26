@@ -191,6 +191,13 @@ func describe(_ error: any Error) -> String {
     case VaultFile.Problem.unknown: String(spoken: "This is not an export of a password manager: a JSON file of Bitwarden or a CSV table is needed.")
     case VaultError.onlyOwner: String(spoken: "You are the only owner of an organization. Hand it over to someone else first, then delete the account.")
     case VaultError.noKeyForItem: String(spoken: "There is no key for this organisation.")
+    case SharingError.notAnInvitation: String(spoken: "This is not a link of an invitation.")
+    case SharingError.otherServer(let host): String(spoken: "This invitation is from \(host), another server than this account's.")
+    case SharingError.spent: String(spoken: "The invitation was used, cancelled or is out of date. Ask for a new one.")
+    case SharingError.forged: String(spoken: "The invitation was changed on its way. Do not join: ask for a new one in another chat.")
+    case SharingError.alreadyIn: String(spoken: "You are already in this organization.")
+    case SharingError.changedKeys(let email): String(spoken: "The server gives other keys for \(email) than before. Nothing is shared with them: someone may pretend to be them.")
+    case SharingError.damagedItems: String(spoken: "Some items do not open, so the keys cannot be changed.")
     case PasskeyError.wrongSite: String(spoken: "This passkey belongs to another site.")
     default: error.localizedDescription
     }
