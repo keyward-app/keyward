@@ -157,6 +157,7 @@ struct Monogram: View {
     var icon: String?
     var size: CGFloat = 40
     var fill = Theme.accent
+    var flat = false
 
     var body: some View {
         Group {
@@ -166,7 +167,7 @@ struct Monogram: View {
         .foregroundStyle(.white)
         .frame(width: size, height: size)
         .background(icon == nil ? Self.color(name) : fill, in: .rect(cornerRadius: size * 0.24))
-        .tileShadow()
+        .tileShadow(!flat)
         .accessibilityHidden(true)
     }
 
@@ -247,7 +248,7 @@ extension View {
         background { RoundedRectangle(cornerRadius: Theme.card).fill(Theme.cell).shadow(color: Color(red: 0.1, green: 0.15, blue: 0.35).opacity(0.10), radius: 14, y: 6) }
     }
 
-    func tileShadow() -> some View { shadow(color: .black.opacity(0.14), radius: 5, y: 3) }
+    func tileShadow(_ on: Bool = true) -> some View { shadow(color: .black.opacity(on ? 0.14 : 0), radius: 5, y: 3) }
 
     /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
     @ViewBuilder func glassButton(prominent: Bool = false) -> some View {

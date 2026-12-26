@@ -23,22 +23,11 @@ extension ItemKind {
     }
 }
 
-extension ItemKind {
-    var plural: LocalizedStringKey {
-        switch self {
-        case .login: "Logins"
-        case .note: "Notes"
-        case .card: "Cards"
-        case .identity: "Identities"
-        case .sshKey: "SSH keys"
-        }
-    }
-}
-
 struct NewItemMenu: View {
     let place: Place
     @Binding var new: EditorSeed?
     var generate: (() -> Void)?
+    var folder: (() -> Void)?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -47,10 +36,9 @@ struct NewItemMenu: View {
                 Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, systemImage: kind.icon) }
                     .disabled(place.draft(kind, model) == nil)
             }
-            if let generate {
-                Divider()
-                Button("Generate a password", systemImage: "wand.and.stars", action: generate)
-            }
+            if generate != nil || folder != nil { Divider() }
+            if let folder { Button("New folder", systemImage: "folder.badge.plus", action: folder) }
+            if let generate { Button("Generate a password", systemImage: "wand.and.stars", action: generate) }
         } label: { Image(systemName: "plus") }
         .accessibilityLabel(Text("New item"))
     }
@@ -68,11 +56,27 @@ extension ItemKind {
     }
 }
 
-/// Whose items: the title. How to look for one: frequent logins, folders or types, each a tab of its own.
+/// Whose items: the title. Folders first, then the items used most, on pages like the phone's own home screen.
 struct HomeView: View {
-    enum Layer { case frequent, folders, types }
+    private enum Cell: Identifiable {
+        case folder(FolderTile), item(Item)
 
-    let layer: Layer
+        var id: String {
+            switch self {
+            case .folder(let tile):
+                switch tile.place {
+                case .folder(let named), .collection(let named): "folder " + named.id
+                case .all, .trash: ""
+                }
+            case .item(let item): item.id
+            }
+        }
+    }
+
+    private struct Opened: Equatable {
+        let place: Place
+        let from: UnitPoint
+    }
 
     @Environment(AppModel.self) private var model
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
@@ -80,6 +84,8 @@ struct HomeView: View {
     @State private var page = 0
     @State private var edit: FolderEdit?
     @State private var generating = false
+    @State private var opened: Opened?
+    @Environment(\.accessibilityReduceMotion) private var still
 
     private static let maxPages = 3
 
@@ -96,11 +102,14 @@ struct HomeView: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            switch layer {
-            case .frequent: springboard(model.byUse(Place.kind(.login).items(model)))
-            case .folders: FolderList(edit: $edit).listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent).refreshable { await model.sync() }
-            case .types: TypeList().listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent).refreshable { await model.sync() }
+        let tiles = model.folderTiles, open = opened.flatMap { opened in tiles.first { $0.place == opened.place } }
+        ZStack {
+            springboard(tiles.map(Cell.folder) + model.byUse(model.shown).map(Cell.item), folders: tiles.count)
+                .blur(radius: open == nil ? 0 : 14).opacity(open == nil ? 1 : 0.5)
+                .allowsHitTesting(open == nil).accessibilityHidden(open != nil)
+            if let open, let opened {
+                FolderPanel(tile: open) { show(nil) }
+                    .transition(still ? .opacity : .scale(scale: 0.15, anchor: opened.from).combined(with: .opacity))
             }
         }
         .page().navigationTitle(Text(verbatim: title(model.space))).navigationBarTitleDisplayMode(.inline)
@@ -117,12 +126,12 @@ struct HomeView: View {
                     }
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel(Text("Settings"))
+            ToolbarItem(placement: .primaryAction) {
+                if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
+                else { NewItemMenu(place: .all, new: $new, generate: { generating = true }, folder: ownsFolders ? { edit = .create } : nil) }
             }
-            ToolbarItem(placement: .primaryAction) { NewItemMenu(place: .all, new: $new) { generating = true } }
         }
-        .onChange(of: model.space) { page = 0 }
+        .onChange(of: model.space) { (page, opened) = (0, nil) }
         .navigationDestination(for: Place.self) { PlaceView(place: $0) }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
@@ -135,15 +144,29 @@ struct HomeView: View {
         .folderEditing($edit)
     }
 
+    private var ownsFolders: Bool { model.space == .all || model.space == .personal }
+
+    private func show(_ next: Opened?) {
+        withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { opened = next }
+    }
+
     /// Fills the space it has; the scroll view is there for pull to sync.
-    private func springboard(_ items: [Item]) -> some View {
+    private func springboard(_ cells: [Cell], folders: Int) -> some View {
         GeometryReader { space in
             ScrollView {
-                Group {
-                    if !items.isEmpty { pages(items, space.size.height) }
-                    else if model.items.isEmpty {
-                        ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
-                    } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
+                VStack(spacing: 0) {
+                    Group {
+                        if !cells.isEmpty { GeometryReader { pages(cells, folders, $0.size.height) } }
+                        else if model.items.isEmpty {
+                            ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
+                        } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
+                    }
+                    .frame(maxHeight: .infinity)
+                    Card {
+                        PlaceRow(place: .all, count: model.shown.count)
+                        PlaceRow(place: .trash, count: model.trash.count)
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 12)
                 }
                 .frame(width: space.size.width, height: space.size.height)
             }
@@ -151,15 +174,23 @@ struct HomeView: View {
         }
     }
 
-    private func pages(_ items: [Item], _ height: CGFloat) -> some View {
-        let rows = max(1, Int((height - 44) / 104)), perPage = rows * 4
-        let pages = min(Self.maxPages, (items.count + perPage - 1) / perPage)
+    /// Items stop at a few pages, folders never do: there is no other way to them.
+    private func pages(_ cells: [Cell], _ folders: Int, _ height: CGFloat) -> some View {
+        let row: CGFloat = 104, rows = max(1, Int((height - 36) / row)), perPage = rows * 4
+        func filled(_ count: Int) -> Int { (count + perPage - 1) / perPage }
+        let pages = min(max(Self.maxPages, filled(folders)), filled(cells.count))
         return VStack(spacing: 0) {
             TabView(selection: $page) {
                 ForEach(0..<pages, id: \.self) { index in
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
-                        ForEach(items.dropFirst(index * perPage).prefix(perPage)) { item in
-                            NavigationLink(value: item.id) { ItemCell(item: item) }.buttonStyle(Press())
+                        ForEach(Array(cells.dropFirst(index * perPage).prefix(perPage).enumerated()), id: \.element.id) { at, cell in
+                            switch cell {
+                            case .item(let item): NavigationLink(value: item.id) { ItemCell(item: item) }.buttonStyle(Press())
+                            case .folder(let tile):
+                                Button { show(Opened(place: tile.place, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile) }
+                                    .buttonStyle(Press())
+                                    .contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+                            }
                         }
                     }
                     .padding(.horizontal, 12).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top).tag(index)
@@ -176,20 +207,31 @@ struct HomeView: View {
     }
 }
 
+/// An icon with its name under it, and a smaller line that tells namesakes apart.
+struct TileCell<Icon: View>: View {
+    let title: String
+    let tag: String?
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        VStack(spacing: 7) {
+            icon
+            VStack(spacing: 0) {
+                Text(verbatim: title).font(.caption).lineLimit(1)
+                if let tag { Text(verbatim: tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            .padding(.horizontal, 2)
+        }
+        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: 104, alignment: .top).contentShape(.rect)
+    }
+}
+
 struct ItemCell: View {
     let item: Item
 
     var body: some View {
-        VStack(spacing: 7) {
-            ItemIcon(item: item, size: 62)
-            VStack(spacing: 0) {
-                Text(verbatim: item.label.title).font(.caption).lineLimit(1)
-                if let tag = item.label.tag { Text(verbatim: tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            .padding(.horizontal, 2)
-        }
-        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: 104, alignment: .top)
-        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name)).contentShape(.rect)
+        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: 62) }
+            .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name))
     }
 }
 

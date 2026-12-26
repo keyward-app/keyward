@@ -76,6 +76,7 @@ actor SiteIcons {
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 40
+    var flat = false
     var tint: Binding<Color?>?
     @Environment(AppModel.self) private var model
     @AppStorage("icons", store: Shared.defaults) private var icons = true
@@ -99,10 +100,10 @@ struct ItemIcon: View {
         Group {
             if let logo {
                 Image(uiImage: logo.image).resizable().scaledToFit().frame(width: side(logo), height: side(logo))
-                    .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).tileShadow()
+                    .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).tileShadow(!flat)
                     .accessibilityHidden(true)
-            } else if item.kind == .login { Monogram(name: item.label.title, size: size) }
-            else { Monogram(name: item.name, icon: item.kind.icon, size: size, fill: item.kind.color) }
+            } else if item.kind == .login { Monogram(name: item.label.title, size: size, flat: flat) }
+            else { Monogram(name: item.name, icon: item.kind.icon, size: size, fill: item.kind.color, flat: flat) }
         }
         .task(id: domain) {
             logo = nil

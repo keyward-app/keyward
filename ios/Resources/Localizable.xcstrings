@@ -1381,16 +1381,6 @@
         }
       }
     },
-    "Folders": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Папки"
-          }
-        }
-      }
-    },
     "For a phone in the wrong hands: whoever tries to get in erases everything without knowing it.": {
       "localizations": {
         "ru": {
@@ -1417,16 +1407,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Забыли пароль?"
-          }
-        }
-      }
-    },
-    "Frequent": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Частые"
           }
         }
       }
@@ -4161,16 +4141,6 @@
         }
       }
     },
-    "Types": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Типы"
-          }
-        }
-      }
-    },
     "Unknown": {
       "localizations": {
         "ru": {
@@ -4366,7 +4336,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Хранилище"
+            "value": "Сейф"
           }
         }
       }
@@ -4577,6 +4547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "keyward"
+          }
+        }
+      }
+    },
+    "Folder %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка %@"
           }
         }
       }

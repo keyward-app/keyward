@@ -109,10 +109,9 @@ struct MainView: View {
     var body: some View {
         @Bindable var model = model
         TabView {
-            Tab("Frequent", systemImage: "square.grid.2x2") { NavigationStack { HomeView(layer: .frequent) } }
-            Tab("Folders", systemImage: "folder") { NavigationStack { HomeView(layer: .folders) } }
-            Tab("Types", systemImage: "list.bullet") { NavigationStack { HomeView(layer: .types) } }
+            Tab("Vault", systemImage: "square.grid.2x2") { NavigationStack { HomeView() } }
             Tab("Codes", systemImage: "clock") { NavigationStack { CodesView() } }
+            Tab("Settings", systemImage: "gearshape") { NavigationStack { SettingsView() } }
             Tab(role: .search) { NavigationStack { SearchView() } }
         }
         .sheet(isPresented: $model.offersBiometric) {
