@@ -35,7 +35,7 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Monogram(name: "k", icon: "lock.fill", size: 56).padding(.top, 48)
+                BrandMark(size: 56).padding(.top, 48)
                 switch step {
                 case .password: credentials
                 case .twoFactor(let providers): twoFactor(providers)
@@ -268,7 +268,7 @@ struct LockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            Monogram(name: "k", icon: "lock.fill", size: 56)
+            BrandMark(size: 56)
             Text("Vault is locked").font(.kwTitle)
             if model.profiles.count > 1 {
                 Menu {
