@@ -17,18 +17,34 @@ struct AttachmentsCard: View {
     @State private var failure: Failure?
     @State private var viewer: AttachmentViewer?
     @State private var showFilePicker = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var showPhotoPicker = false
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var capture: Capture?
+    @State private var store = PhotoStore()
+    @State private var shown: Attachment?
+    @State private var chosen: AttachmentKind?
+    @Namespace private var space
 
-    private var isKeyward: Bool { model.account?.server.kind == .keyward }
-    private var canWrite: Bool { item.canEdit && isKeyward }
+    private var canWrite: Bool { item.canEdit && !item.isTrashed }
     private var busy: Bool { uploading || confirmDelete != nil }
 
     var body: some View {
+        let kinds = AttachmentKind.allCases.map { kind in (kind: kind, count: item.attachments.count { $0.kind == kind }) }.filter { $0.count > 0 }
+        let tab = kinds.first { $0.kind == chosen }?.kind ?? kinds.first?.kind ?? .file
+        let listed = item.attachments.filter { $0.kind == tab }
+        let photos = item.attachments.filter(\.isPhoto), others = tab == .media ? [] : listed
         VStack(spacing: 10) {
-            Card {
-                ForEach(item.attachments) { attachment in
+            if kinds.count > 1 { AttachmentTabs(kinds: kinds, chosen: tab) { chosen = $0 } }
+            if tab == .media {
+                PhotoGrid(photos: listed, item: item, store: store, space: space, remove: canWrite && !busy ? { confirmDelete = $0 } : nil) { photo in
+                    allow { if photo.isPhoto { shown = photo } else { open(photo) } }
+                }
+            }
+            if !others.isEmpty || uploading || canWrite { Card {
+                ForEach(others) { attachment in
                     AttachmentRow(
                         attachment: attachment,
+                        page: store.small[attachment.id],
                         downloading: downloading == attachment.id,
                         canRemove: canWrite && !busy
                     ) {
@@ -36,6 +52,8 @@ struct AttachmentsCard: View {
                     } onRemove: {
                         confirmDelete = attachment
                     }
+                    // Files wait for a touch; a PDF of a sane size is fetched for its first page.
+                    .task(id: attachment.id) { if attachment.kind == .pdf, attachment.size < 10 << 20 { await store.loadSmall(attachment, of: item, from: model.vault) } }
                 }
                 if uploading {
                     HStack(spacing: 10) {
@@ -46,21 +64,18 @@ struct AttachmentsCard: View {
                     .padding(.vertical, 2)
                 }
                 if canWrite {
-                    HStack(spacing: 20) {
-                        Button { showFilePicker = true } label: {
-                            Label("Add File", systemImage: "folder")
-                        }
-                        .disabled(busy)
-                        PhotosPicker(selection: $photoItem, matching: .any(of: [.images, .videos])) {
-                            Label("Add Photo", systemImage: "photo")
-                        }
-                        .disabled(busy)
-                        Spacer()
+                    Menu {
+                        if Capture.hasCamera { Button("Take a photo", systemImage: "camera") { start(.photo) } }
+                        if Capture.hasScanner { Button("Scan a document", systemImage: "doc.viewfinder") { start(.document) } }
+                        Button("Choose a photo", systemImage: "photo") { showPhotoPicker = true }
+                        Button("Choose a file", systemImage: "folder") { showFilePicker = true }
+                    } label: {
+                        Label("Add File", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                    .padding(.top, item.attachments.isEmpty && !uploading ? 0 : 4)
+                    .disabled(busy).foregroundStyle(Theme.accent)
+                    .padding(.top, others.isEmpty && !uploading ? 0 : 4)
                 }
-            }
+            } }
             FailureCard(failure: failure)
         }
         .confirmationDialog(
@@ -73,18 +88,33 @@ struct AttachmentsCard: View {
                 Button("Cancel", role: .cancel) { confirmDelete = nil }
             }
         }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $picked, maxSelectionCount: 20, selectionBehavior: .ordered, matching: .any(of: [.images, .videos]))
+        .fullScreenCover(item: $capture) { capture in
+            CaptureView(capture: capture) { data, type in
+                Task { await upload(data: data, name: Self.name(capture == .photo ? "photo" : "scan", type)) }
+            }
+            .ignoresSafeArea()
+        }
         .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data]) { result in
             if case .success(let url) = result { addFile(from: url) }
         }
-        .onChange(of: photoItem) { _, item in
-            if let item { addPhoto(item); photoItem = nil }
+        .onChange(of: item.attachments.map(\.id)) { old, _ in
+            if let added = item.attachments.last(where: { !old.contains($0.id) }) { chosen = added.kind }
+        }
+        .onChange(of: picked) { _, chosen in
+            if !chosen.isEmpty { addPhotos(chosen); picked = [] }
+        }
+        .fullScreenCover(item: $shown) { photo in
+            PhotoViewer(photos: photos, first: photo.id, item: item, store: store, space: space, remove: canWrite ? { gone in
+                try await model.write { try await $0.removeAttachment(from: item, attachmentID: gone.id) }
+            } : nil)
         }
         .sheet(item: $viewer) { v in
             AttachmentViewerSheet(viewer: v)
                 .onDisappear { AttachmentTempStore.shared.delete(v.url) }
         }
         .onChange(of: model.phase) { _, phase in
-            if phase != .unlocked { viewer = nil }
+            if phase != .unlocked { viewer = nil; capture = nil; shown = nil; store.forget() }
         }
     }
 
@@ -96,7 +126,7 @@ struct AttachmentsCard: View {
             defer { downloading = nil }
             do {
                 guard let vault = model.vault else { return }
-                let data = try await vault.downloadAttachment(attachment, cipherID: item.id)
+                let data = try await store.data(attachment, of: item, from: vault)
                 let url = try AttachmentTempStore.shared.write(data, suggestedName: attachment.fileName)
                 viewer = AttachmentViewer(url: url, fileName: attachment.fileName, size: attachment.size, data: data)
             } catch is CancellationError {
@@ -104,6 +134,18 @@ struct AttachmentsCard: View {
                 failure = describeAttachmentError(error)
             }
         }
+    }
+
+    private func start(_ wanted: Capture) {
+        failure = nil
+        if Capture.isDenied {
+            failure = Failure(title: String(spoken: "The camera is not available"), text: String(spoken: "Allow the camera in Settings."))
+        } else { capture = wanted }
+    }
+
+    /// Two photos of one item are told apart by their time.
+    private static func name(_ word: String, _ type: String) -> String {
+        "\(word)-\(Date.now.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .init(identifier: .gregorian)))).\(type)"
     }
 
     private func addFile(from url: URL) {
@@ -127,14 +169,18 @@ struct AttachmentsCard: View {
         }
     }
 
-    private func addPhoto(_ picked: PhotosPickerItem) {
+    private func addPhotos(_ chosen: [PhotosPickerItem]) {
         Task {
-            guard let data = try? await picked.loadTransferable(type: Data.self) else {
-                failure = Failure(title: String(spoken: "Could not read the photo"), text: String(spoken: "The photo could not be loaded."))
-                return
+            for (i, one) in chosen.enumerated() {
+                guard let data = try? await one.loadTransferable(type: Data.self) else {
+                    failure = Failure(title: String(spoken: "Could not read the photo"), text: String(spoken: "The photo could not be loaded."))
+                    return
+                }
+                let type = one.supportedContentTypes.first
+                let word = type?.conforms(to: .movie) == true ? "video" : "photo"
+                await upload(data: data, name: Self.name(chosen.count > 1 ? "\(word)-\(i + 1)" : word, type?.preferredFilenameExtension ?? "jpg"))
+                if failure != nil { return }
             }
-            let ext = picked.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-            await upload(data: data, name: "photo.\(ext)")
         }
     }
 
@@ -170,6 +216,7 @@ struct AttachmentsCard: View {
 
 struct AttachmentRow: View {
     let attachment: Attachment
+    var page: UIImage? = nil
     let downloading: Bool
     var canRemove: Bool = false
     let action: () -> Void
@@ -179,9 +226,7 @@ struct AttachmentRow: View {
         HStack(spacing: 0) {
             Button(action: action) {
                 HStack(spacing: 12) {
-                    Image(systemName: fileIcon(attachment.fileName))
-                        .font(.title3).foregroundStyle(Theme.accent)
-                        .frame(width: 30)
+                    FileBadge(attachment: attachment, page: page)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: attachment.fileName)
                             .font(.body).lineLimit(2).multilineTextAlignment(.leading)
@@ -191,16 +236,13 @@ struct AttachmentRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if downloading {
                         ProgressView().tint(Theme.accent)
-                    } else {
-                        Image(systemName: "arrow.down.circle")
-                            .foregroundStyle(.secondary)
                     }
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(Press()).foregroundStyle(.primary)
             .disabled(downloading)
-            .accessibilityLabel(Text("Download \(attachment.fileName)"))
+            .accessibilityLabel(Text("Open \(attachment.fileName)"))
             if canRemove, let onRemove {
                 Button(role: .destructive, action: onRemove) {
                     Image(systemName: "trash").foregroundStyle(.secondary).frame(width: 44, height: 44)

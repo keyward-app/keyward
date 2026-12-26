@@ -84,6 +84,8 @@ struct Field: View {
     var content: UITextContentType?
     var boxed = true
     var wrong = false
+    /// Offers to empty the field at one touch.
+    var clears = false
     @State private var shown = false
     @State private var selection: TextSelection?
     @Environment(\.isSceneCaptured) private var captured
@@ -106,6 +108,12 @@ struct Field: View {
                 .textInputAutocapitalization(mono || secret || keyboard != .default ? .never : .sentences)
                 .autocorrectionDisabled(mono || secret || keyboard != .default)
                 .accessibilityLabel(Text(title))
+                if clears, !text.isEmpty {
+                    Button { selection = nil; text = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 28)
+                    }
+                    .buttonStyle(.borderless).accessibilityLabel(Text("Clear"))
+                }
                 if secret {
                     Button { shown.toggle() } label: {
                         Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 28)

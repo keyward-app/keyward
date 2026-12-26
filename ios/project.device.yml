@@ -35,7 +35,7 @@ targets:
         CFBundleLocalizations: [en, ru]
         UILaunchScreen: {}
         NSFaceIDUsageDescription: Face ID unlocks your vault.
-        NSCameraUsageDescription: The camera reads QR codes for one-time codes and passkey sign-in.
+        NSCameraUsageDescription: The camera reads QR codes and takes photos and scans for your items.
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

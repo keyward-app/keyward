@@ -422,8 +422,9 @@ public actor Vault {
 
     /// Encrypts and uploads a file, then updates the item. The blob is deleted only when the update surely did not happen.
     public func uploadAttachment(to item: Item, name: String, plainData: Data) async throws {
-        guard account.server.kind == .keyward else { return }
         guard plainData.count <= keywardAttachmentSizeLimit else { throw AttachmentError.tooLargeToUpload }
+        guard !local else { throw APIError.unreachable("") }
+        if let api = (backend as? BitwardenBackend)?.api { return try await upload(to: item.id, name: name, plainData, api) }
         guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
         let aid = UUID().uuidString.lowercased()
         let key = SymmetricKey(size: .bits256)
@@ -447,6 +448,24 @@ public actor Vault {
         }
     }
 
+    private func upload(to itemID: String, name: String, _ plain: Data, _ api: BitwardenAPI) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            let sealed = try item.sealedAttachment(name: name, plain)
+            let made = try await call("POST", ["ciphers", itemID, "attachment", "v2"], sealed.body)
+            guard let aid = made["attachmentId"].text else { throw APIError.unreadable }
+            do {
+                // 1 is a storage of Azure, which only bitwarden.com uses.
+                guard made["fileUploadType"].int ?? 0 == 0 else { throw AttachmentError.badUrl }
+                try await self.authorized { _, token in try await api.putAttachment(itemID: itemID, aid: aid, name: sealed.name, blob: sealed.blob, token: token) }
+            } catch {
+                // Otherwise the item keeps a name with no file behind it.
+                _ = try? await call("DELETE", ["ciphers", itemID, "attachment", aid], nil)
+                throw error
+            }
+        }
+    }
+
     /// A lost answer does not mean a lost write: the item may already name the file, and deleting it then loses it.
     static func surelyNotWritten(_ error: Error) -> Bool {
         switch error {
@@ -458,7 +477,9 @@ public actor Vault {
 
     /// Removes an attachment entry from the item first, then best-effort deletes the blob.
     public func removeAttachment(from item: Item, attachmentID: String) async throws {
-        guard account.server.kind == .keyward else { return }
+        guard account.server.kind == .keyward else {
+            return try await write { _, call in _ = try await call("DELETE", ["ciphers", item.id, "attachment", attachmentID], nil) }
+        }
         guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
         // 1. Update item
         try await write { contents, call in

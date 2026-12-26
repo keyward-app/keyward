@@ -2,7 +2,7 @@ import Foundation
 
 /// Bitwarden's cloud, its self-hosted server and Vaultwarden.
 struct BitwardenBackend: Backend {
-    private let api: BitwardenAPI
+    let api: BitwardenAPI
 
     init(server: Server, deviceID: String) { api = BitwardenAPI(server: server, deviceID: deviceID) }
 

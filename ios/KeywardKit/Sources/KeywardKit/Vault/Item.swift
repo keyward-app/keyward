@@ -124,6 +124,9 @@ public struct ItemDraft: Sendable {
     public let organizationID: String?
     public var collectionIDs: [String]
     public let original: Item?
+    /// Credential IDs of the original's passkeys that go away with this edit.
+    public var removedPasskeys: Set<String> = []
+    public var forgetsHistory = false
     /// Of a new item only, as an import brings them.
     public var passkeys: [Passkey] = []
     public var passwordHistory: [(password: String, date: String)] = []
@@ -191,6 +194,8 @@ extension ItemDraft {
         try merge(\.reprompt)
         try merge(\.folderID)
         try merge(\.collectionIDs)
+        out.removedPasskeys = removedPasskeys
+        out.forgetsHistory = forgetsHistory
         return out
     }
 }

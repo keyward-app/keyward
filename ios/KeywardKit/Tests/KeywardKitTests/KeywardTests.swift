@@ -118,6 +118,26 @@ import Testing
         #expect(old.kind == .bitwarden)
     }
 
+    @Test func secretsAndPasskeysGoAway() throws {
+        var new = ItemDraft(new: .login)
+        new.name = "Full"
+        new.values = ["password": "p", "totp": "GEZDGNBV"]
+        new.passkeys = try ["one", "two"].map { id in
+            try #require(Passkey(record: ["credentialId": .string(id), "rpId": "github.com", "keyValue": "AQID", "counter": "0", "discoverable": "true"]) { $0 })
+        }
+        let vault = KeywardContents.Place(id: "v", organizationID: "o", key: SymmetricKey(size: .bits256), keyVersion: 1, isPersonal: true, readOnly: false, sealedName: nil)
+        let sealed = try KeywardCrypto.seal(new.payload().data(), key: vault.key, aad: KeywardCrypto.itemContext(vault: "v", item: "i", type: "login"))
+        let item = try #require(Item(keyward: ["id": "i", "item_type": "login", "data_enc": .string(sealed)], in: vault))
+        var draft = ItemDraft(editing: item)
+        draft.values["password"] = ""
+        draft.values["totp"] = ""
+        draft.removedPasskeys = ["one"]
+        draft.forgetsHistory = true
+        let payload = try draft.payload()
+        #expect(payload["password"].isNull && payload["totp"].isNull && payload["password_history"].array.isEmpty)
+        #expect(payload["passkeys"].array.map { $0["credentialId"].text } == ["two"])
+    }
+
     /// `KW_SERVER=http://127.0.0.1:3100 KW_EMAIL=… KW_PASSWORD=… swift test`
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KW_SERVER"] != nil))
     func aLiveServerIsRecognisedReadAndWritten() async throws {
