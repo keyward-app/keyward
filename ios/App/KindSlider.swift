@@ -23,7 +23,7 @@ struct KindSlider: View {
                         if kind == chosen { Text(kind.single).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                     }
                     .foregroundStyle(kind == chosen ? Theme.accent : .secondary)
-                    .frame(width: side(kind == chosen, width), height: Self.height - Self.inset * 2)
+                    .frame(width: side(kind == chosen, width), height: Self.height - Self.inset * 2).contentShape(.rect)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Text(kind.single))
                     .accessibilityAddTraits(kind == chosen ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { choose(kind == chosen ? nil : kind) }
