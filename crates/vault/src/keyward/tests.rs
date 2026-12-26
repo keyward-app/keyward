@@ -1262,7 +1262,9 @@ mod recovery_phrase {
         let (url, _, state) = server(Finish::Answers);
         let api = Api::new(&url).unwrap();
         let db = session_for(&url, PASSWORD).await.unwrap();
-        assert_eq!(code(recovery::confirm(&api, &db, &ENTROPY).await), "err.recoveryMismatch");
+        // Alone and active: confirmed before, and the answer was lost.
+        recovery::confirm(&api, &db, &ENTROPY).await.unwrap();
+        assert_eq!(state.lock().unwrap().confirmed, 0);
         state.lock().unwrap().row = row(&ENTROPY, "pending");
         assert_eq!(code(recovery::confirm(&api, &db, &[0x12; 32]).await), "err.recoveryMismatch");
         let good = state.lock().unwrap().row.clone();
@@ -1359,6 +1361,16 @@ mod recovery_phrase {
         let pending = state(&db).pending_id.expect("the id of the pending phrase");
         recovery::create(&api, &db, &second, PASSWORD, None, Some(&pending)).await.unwrap();
         assert_eq!(code(recovery::confirm(&api, &db, &first).await), "err.recoveryMismatch");
+        recovery::confirm(&api, &db, &second).await.unwrap();
+        recovery::confirm(&api, &db, &second).await.unwrap();
+        recovery::create(&api, &db, &first, PASSWORD, None, None).await.unwrap();
+        assert_eq!(code(recovery::confirm(&api, &db, &second).await), "err.recoveryMismatch");
+        recovery::create(&api, &db, &second, PASSWORD, None, None).await.unwrap();
+        recovery::confirm(&api, &db, &first).await.unwrap();
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        let pending = state(&db).pending_id;
+        assert_eq!(pending, None);
+        recovery::create(&api, &db, &second, PASSWORD, None, None).await.unwrap();
         recovery::confirm(&api, &db, &second).await.unwrap();
         sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
         assert_eq!(state(&db).state, "active");

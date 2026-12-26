@@ -101,10 +101,13 @@ pub(super) async fn confirm(api: &Api, db: &Session, entropy: &[u8; 32]) -> anyh
     let keys = derive_recovery_keys(entropy);
     let hash: String = keys.auth_hash.iter().map(|b| format!("{b:02x}")).collect();
     let rows = api.list_recovery_keys(token(db)?).await.map_err(refuse)?;
-    let row = rows
-        .iter()
-        .find(|r| r.auth_hash == hash && r.state == "pending")
-        .ok_or_else(|| keyward_core::fault!("err.recoveryMismatch"))?;
+    let row = rows.iter().find(|r| r.auth_hash == hash).ok_or_else(|| keyward_core::fault!("err.recoveryMismatch"))?;
+    // An active phrase with another one waiting is the old paper; alone, it is
+    // the new one whose answer was lost.
+    let pending = row.state == "pending";
+    if !pending && rows.len() > 1 {
+        return Err(keyward_core::fault!("err.recoveryMismatch"));
+    }
     let opened = open_recovery(
         entropy,
         &profile.user_id,
@@ -118,7 +121,10 @@ pub(super) async fn confirm(api: &Api, db: &Session, entropy: &[u8; 32]) -> anyh
     if !opened.recovery_key_trusted {
         return Err(keyward_core::fault!("err.recoveryBlob"));
     }
-    api.confirm_recovery_key(token(db)?, &row.id, &BASE64.encode(keys.auth)).await.map_err(refuse)
+    if pending {
+        api.confirm_recovery_key(token(db)?, &row.id, &BASE64.encode(keys.auth)).await.map_err(refuse)?;
+    }
+    Ok(())
 }
 
 /// The answer may be lost after the password was saved, also by a proxy that
