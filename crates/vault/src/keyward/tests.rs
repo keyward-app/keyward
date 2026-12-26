@@ -318,6 +318,28 @@ fn clone_world(w: &World) -> World {
 }
 
 #[tokio::test]
+async fn kw_an_unfinished_key_change_hides_nothing() {
+    let mut w = world(&FLOOR);
+    let fresh = [0x0Au8; 32];
+    let public = crypto_box::SecretKey::from(w.secret).public_key();
+    let vault = &mut w.sync["vaults"][0];
+    vault["key_version"] = json!(2);
+    vault["wrapped_vault_key"] = json!(seal_to_public_key(&fresh, &public).unwrap());
+    vault["name_enc"] = json!(seal_blob(b"Personal", &fresh, &[]).unwrap());
+    vault["previous_key_enc"] = json!(seal_blob(&w.personal_key, &fresh, &[]).unwrap());
+    let mut moved = item("v1", &fresh, "i-moved", "login", json!({"name": "Moved", "password": "x"}));
+    moved["key_version"] = json!(2);
+    w.sync["items"].as_array_mut().unwrap().push(moved);
+    let (url, _) = serve(handler(&Arc::new(w)));
+    let db = session_for(&url, PASSWORD).await.unwrap();
+
+    let kw = db.keyward.as_ref().unwrap();
+    let c = read::catalog(kw, &unlock::unlock(PASSWORD, kw).unwrap());
+    assert_eq!(names(&c), ["Filed", "Mail", "Moved", "Team card"]);
+    assert_eq!(c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Work"]);
+}
+
+#[tokio::test]
 async fn kw_item_aad_swap_detected() {
     let w = world(&FLOOR);
     let mut moved = clone_world(&w);

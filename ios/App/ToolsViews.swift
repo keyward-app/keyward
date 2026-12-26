@@ -57,6 +57,8 @@ struct GeneratorView: View {
 struct ScannerView: View {
     /// Set where a Google Authenticator export is welcome.
     var imported: (([GoogleExport.Entry]) -> Void)?
+    /// Links into an organization are read, and nothing else.
+    var invitations = false
     let found: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -114,7 +116,12 @@ struct ScannerView: View {
 
     private func read(_ text: String) {
         guard !done else { return }
-        if let export = GoogleExport(text) {
+        if invitations {
+            guard text.contains("#invite=") else { note = "This is not an invitation."; return }
+            done = true
+            found(text)
+            dismiss()
+        } else if let export = GoogleExport(text) {
             guard imported != nil else { note = "This is a Google Authenticator export. Scan it on the Codes screen."; return }
             if parts.values.first?.batch != export.batch { parts = [:] }
             parts[export.part] = export

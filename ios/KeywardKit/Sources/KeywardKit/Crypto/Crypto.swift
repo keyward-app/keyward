@@ -230,6 +230,8 @@ public enum EncString: Equatable, Sendable, CustomStringConvertible {
     /// For the owner of `key`.
     static func encrypt(_ plain: Data, to key: RSAPrivateKey) throws -> EncString { .asymmetric(ct: try key.encrypt(plain), sha256: false) }
 
+    static func encrypt(_ plain: Data, to key: RSAPublicKey) throws -> EncString { .asymmetric(ct: try key.encrypt(plain), sha256: false) }
+
     public func decrypt(with key: RSAPrivateKey) throws -> Data {
         guard case .asymmetric(let ct, let sha256) = self else { throw CryptoError.malformed }
         return try key.decrypt(ct, sha256: sha256)
@@ -308,6 +310,25 @@ public struct RSAPrivateKey: @unchecked Sendable {
         let algorithm: SecKeyAlgorithm = sha256 ? .rsaEncryptionOAEPSHA256 : .rsaEncryptionOAEPSHA1
         guard let plain = SecKeyCreateDecryptedData(key, algorithm, ct as CFData, nil) else { throw CryptoError.rsa }
         return plain as Data
+    }
+}
+
+/// Someone else's, as servers hand it out: SubjectPublicKeyInfo.
+struct RSAPublicKey: @unchecked Sendable {
+    private let key: SecKey
+
+    init(spki der: Data) throws {
+        var outer = DERReader(der)
+        var body = DERReader(try outer.read(0x30))
+        _ = try body.read(0x30)
+        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary
+        guard let key = SecKeyCreateWithData(try body.read(0x03).dropFirst() as CFData, attributes, nil) else { throw CryptoError.rsa }
+        self.key = key
+    }
+
+    func encrypt(_ plain: Data) throws -> Data {
+        guard let ct = SecKeyCreateEncryptedData(key, .rsaEncryptionOAEPSHA1, plain as CFData, nil) else { throw CryptoError.rsa }
+        return ct as Data
     }
 }
 

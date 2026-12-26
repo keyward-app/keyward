@@ -23,6 +23,8 @@ public struct Snapshot: Sendable {
         public var collectionID: String? = nil
         /// Of an organization: whether this account may delete it.
         public var isOwned = false
+        /// Of an organization: whether this account lets people in and out.
+        public var isManaged = false
     }
 
     public private(set) var items: [Item]
@@ -100,6 +102,10 @@ public struct VaultStorage: Sendable {
     func sync(key: SymmetricKeyPair) throws -> JSON? {
         try read("vault.sealed").map { try JSON.parse(EncString(String(decoding: $0, as: UTF8.self)).decrypt(with: key)) }
     }
+
+    /// The identity keys of other members as first seen here.
+    func identities() throws -> [String: String] { try read("identities.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:] }
+    func saveIdentities(_ seen: [String: String]) throws { try write(JSONEncoder().encode(seen), to: "identities.json") }
 
     func erase() throws {
         for name in ["tokens", "biometric", "pin", "remember"] { try keychain.remove(name) }
@@ -357,6 +363,7 @@ public actor Vault {
     // MARK: Reading
 
     public func snapshot() throws -> Snapshot { try unlocked(contents).snapshot }
+    func opened() throws -> any VaultContents { try unlocked(contents) }
 
     public func item(_ id: String) throws -> Item {
         guard let item = try snapshot().items.first(where: { $0.id == id }) else { throw VaultError.notFound }
@@ -586,7 +593,7 @@ public actor Vault {
         return answer
     }
 
-    private func write<T: Sendable>(_ work: (any VaultContents, Call) async throws -> T) async throws -> T {
+    func write<T: Sendable>(_ work: (any VaultContents, Call) async throws -> T) async throws -> T {
         if local { return try await work(unlocked(contents)) { try await self.applyLocal($0, $1, $2) } }
         let send: Call = { method, path, body in
             try await self.authorized { try await $0.call(method, path, body, token: $1) }
