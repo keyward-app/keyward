@@ -9,7 +9,19 @@ enum Theme {
     static let sky = Color.accentColor
 
     static let cell = tone(light: 0xFFFFFF, dark: 0x1D2028)
+    static let folder = tone(light: 0xF6F8FC, dark: 0x24272E)
     static let back = tone(light: 0xE8ECF4, dark: 0x0B0D12)
+
+    /// The page's own colour with a little blue, violet and teal let in at the corners, row by row.
+    static let glow = [
+        tone(light: 0xD6E2FA, dark: 0x14213F), tone(light: 0xE3E8F6, dark: 0x10162A), tone(light: 0xE6DFF7, dark: 0x1E1836),
+        tone(light: 0xE6ECF6, dark: 0x0D121E), back, tone(light: 0xE9E8F5, dark: 0x11111F),
+        tone(light: 0xDDEEF0, dark: 0x0C1F25), tone(light: 0xE5ECF5, dark: 0x0C131D), tone(light: 0xDCE4F9, dark: 0x131B35),
+    ]
+
+    static let lights: [(color: Color, at: UnitPoint, size: CGFloat)] = [
+        (.blue, UnitPoint(x: 0.1, y: 0.18), 0.6), (.purple, UnitPoint(x: 0.95, y: 0.38), 0.55), (.teal, UnitPoint(x: 0.25, y: 0.85), 0.6),
+    ]
 
     static let wrong = tone(light: 0xFBDDDD, dark: 0x3A1A1E)
 
@@ -245,7 +257,21 @@ private struct Refusal: ViewModifier {
 }
 
 struct Backdrop: View {
-    var body: some View { Theme.back.ignoresSafeArea().accessibilityHidden(true) }
+    var body: some View {
+        MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.55, 0.5], [1, 0.4], [0, 1], [0.5, 1], [1, 1]], colors: Theme.glow)
+            .overlay {
+                // Out-of-focus lights. Drawn soft: a real blur of this size is paid for on every frame of a transition.
+                GeometryReader { space in
+                    let side = max(space.size.width, space.size.height)
+                    ForEach(Array(Theme.lights.enumerated()), id: \.offset) { _, light in
+                        Circle().fill(RadialGradient(colors: [light.color.opacity(0.13), light.color.opacity(0.05), .clear], center: .center, startRadius: 0, endRadius: side * light.size / 2))
+                            .frame(width: side * light.size, height: side * light.size)
+                            .position(x: space.size.width * light.at.x, y: space.size.height * light.at.y)
+                    }
+                }
+            }
+            .clipped().ignoresSafeArea().accessibilityHidden(true)
+    }
 }
 
 extension View {

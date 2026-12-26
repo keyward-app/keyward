@@ -19,6 +19,12 @@ func whatIsNotACardIsNoNetwork(_ number: String) { #expect(CardNetwork(number: n
     #expect(CardNetwork(brand: "Other") == nil)
 }
 
+@Test func aPaymentSystemMayBeTheBankItself() {
+    #expect(Bank(id: "au-ae", name: "American Express AU").network == .amex && Bank(id: "us-discover", name: "Discover").network == .discover)
+    #expect(Bank(id: "us-amex", name: "American Expreess").network == .amex)
+    #expect(Bank(id: "ru-sberbank", name: "Сбербанк").network == nil)
+}
+
 @Test func aBankIsFoundInTheServersList() throws {
     let list = BankList(try JSON.exact(Data(#"{"banks":[{"id":"ru-sberbank","name":"Сбербанк","bins":[[402333,1],[402400,3]]},{"id":"x"}]}"#.utf8)))
     #expect(list.bank(402333)?.id == "ru-sberbank" && list.bank(402402)?.name == "Сбербанк")

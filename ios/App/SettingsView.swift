@@ -59,6 +59,7 @@ struct SettingsView: View {
                 NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
                 Button { picking = true } label: { Label("Open a KeePass file", systemImage: "lock.doc") }
                     .foregroundStyle(.primary)
+                NavigationLink { PlaceView(place: .trash) } label: { Label("Trash", systemImage: "trash").badge(model.trash.count) }
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }

@@ -12,9 +12,9 @@ private struct Sway: ViewModifier {
         // By the clock: an animation that repeats forever goes on after the mode is over.
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !on || still)) { context in
             // Neighbours out of step, or the whole screen rocks as one.
-            let turn = context.date.timeIntervalSinceReferenceDate * 2 * .pi / (0.25 + Double(seed % 4) * 0.015) + Double(seed)
+            let turn = context.date.timeIntervalSinceReferenceDate * 2 * .pi / (0.4 + Double(seed % 4) * 0.025) + Double(seed)
             let swing = on && !still ? sin(turn) : 0
-            content.rotationEffect(.degrees(1.8 * swing)).offset(y: 0.5 * swing)
+            content.rotationEffect(.degrees(1.5 * swing))
         }
     }
 }
@@ -70,15 +70,15 @@ struct NameField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField("Name", text: $typed).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                .focused($editing).submitLabel(.done).onSubmit(commit).fixedSize(horizontal: typed.count < 18, vertical: true)
-            if editing, !typed.isEmpty {
-                Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
+            TextField("Name", text: $typed).font(.title2.weight(.semibold))
+                .focused($editing).submitLabel(.done).onSubmit(commit)
+            if !typed.isEmpty {
+                Button { (typed, editing) = ("", true) } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
                     .buttonStyle(.plain).accessibilityLabel(Text("Clear"))
             }
         }
-        .padding(.horizontal, 18).frame(minWidth: 140, minHeight: 48).glassPlate(in: .capsule)
-        .contentShape(.capsule).onTapGesture { editing = true }
+        .padding(.leading, 20).padding(.trailing, 10).frame(maxWidth: .infinity, minHeight: 56).glassPlate(in: .rect(cornerRadius: Theme.card))
+        .contentShape(.rect(cornerRadius: Theme.card)).onTapGesture { editing = true }
         .onAppear { (typed, saved) = (name, name); if focus { editing = true } }
         .onChange(of: editing) { if !editing { commit() } }
         .onDisappear(perform: commit)
@@ -118,8 +118,8 @@ struct RemoveBadge: View {
 
     var body: some View {
         Button { asking = true } label: {
-            Image(systemName: "minus").font(.system(size: 12, weight: .bold)).foregroundStyle(.black)
-                .frame(width: 23, height: 23).background(Color(white: 0.72).opacity(0.94), in: .circle)
+            Image(systemName: "minus").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.rose)
+                .frame(width: 23, height: 23).background { Circle().fill(Theme.cell).iconGlass(corner: 11.5).tileShadow() }
                 .frame(width: 40, height: 40).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityLabel(Text("Move to trash")).accessibilityValue(Text(verbatim: item.name))
