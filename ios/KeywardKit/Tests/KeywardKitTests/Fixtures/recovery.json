@@ -1,0 +1,80 @@
+{
+  "phrases": [
+    {
+      "entropy_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art"
+    },
+    {
+      "entropy_hex": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+      "phrase": "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title"
+    },
+    {
+      "entropy_hex": "8080808080808080808080808080808080808080808080808080808080808080",
+      "phrase": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless"
+    },
+    {
+      "entropy_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "phrase": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote"
+    }
+  ],
+  "accounts": [
+    {
+      "entropy_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "phrase": "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math era live bid rhythm alien crouch range attend journey unaware",
+      "user_id": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+      "x25519_private": "KCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkc=",
+      "x25519_public": "SS8cuFhH/8e7Qnhl9kxegEHsBJmzeh2pRaFbQQKvAn4=",
+      "identity_seed": "UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=",
+      "identity_public_key": "P3cI1fXMK8YztZ0rOi7ZLnR5IgxvCK3iCL682FgKuTs=",
+      "recovery_enc": "Ie/v5anYD6ZiPXodUmcOoEXTSPt/TMnI3c+d18k64hM=",
+      "recovery_auth": "3HqKw7KUSIwscj0DnYFptGg2yuk5x3PM152AqfsDrOE=",
+      "auth_hash_hex": "aabdffa2bb26922bc2623719b9476c17c315ff4b7f0b1b96e413e24bf47e63cb",
+      "recovery_box_private": "897BJVnuTqV318LJ30416gQFBKuKnuNaN3234FS2RwI=",
+      "recovery_public_key": "FVLiJX2KlWJISwt/e3JkdU2bAWwn8El32AScpdOdwlQ=",
+      "recovery_public_key_sig": "7VDwHSh/3GGWodjoLpCZ3fNJaZ2+eCKL+FSDkApBZpzMGFp8L9ljuhwP7o0750GMY/ix2AeZ6dk5wGE2299mBA==",
+      "blob": "AQABAgMEBQYHCAkKC6RrFVLuzTG2Sg9Fp/ZzrApNIqP2AP1yIz1fzHCul86HKFA99Xwgo2f91UID5TDVJ16+GpVj2VjqIx4lcBcIhZBvUcjay1iwPWo7MgxRcbRG",
+      "finish": {
+        "nonce": "eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpc=",
+        "auth_hash": "yMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5uc=",
+        "kdf_salt": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "kdf_type": "argon2id",
+        "kdf_memory": 65536,
+        "kdf_iters": 3,
+        "kdf_parallel": 4,
+        "protected_private_key": "cHJpdmF0ZQ==",
+        "device_id": "0b0f6f0e-1111-4222-8333-444455556666",
+        "fields_sha256_hex": "cb9ac4aa82ca795c0de9aa81da3658d4922d08a389759944eacfe4c241f33ee4",
+        "signature": "8L5+cb439H1qeXcklZiQQiqvsx2CaJZ8WooA8ARCme/ZGM4eKFXHmo9rKiapNAlr4StfRGWTdxIl64+nw6LiAQ=="
+      }
+    },
+    {
+      "entropy_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "phrase": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+      "user_id": "ffffffff-ffff-4fff-bfff-ffffffffffff",
+      "x25519_private": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+      "x25519_public": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=",
+      "identity_seed": "AgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICE=",
+      "identity_public_key": "Q83AI9ItX54QfRoGk0V9NdHRDrfSHHIRkvVvXeQGZdM=",
+      "recovery_enc": "CMk8B9R6CPg4gHzY6Whb/zXPlvl3eS4BKVxkwXxTbOA=",
+      "recovery_auth": "1wWIvNU157iWu83wKxLuZOUoLTGszFRcfAG+HfwThro=",
+      "auth_hash_hex": "de6f74d7537ce571fe8d0721a2c2b7f74c11f6976f616c80ea5a42111697e8ec",
+      "recovery_box_private": "fJr5SN4SA9XQ+uW8ZK96cZXNU2LIMbf6mjoIjUCMZzU=",
+      "recovery_public_key": "njlTOSCxse/czNnQuXI2HhHIC+UQ5+7IVs3IbUOuSBI=",
+      "recovery_public_key_sig": "y6WVDSUmlQEwOhI8X0JW6RxlTGtt8eQPLr0FaebziPspUHwwwjaLuYerXKYKl/EOR0VQFT/8m2/rCbUEpcn8BQ==",
+      "blob": "AQAAAAAAAAAAAAAAAO4jkfLOQIe6LALLq1oMjsX/wf4ac6lJNx1oPxXNwD1yY4Wv+/TImZ0l6j/qqFGoPhv+F1rdGmUQOKa8OSTrvO4Q9AQwvG8FSczj8dQEXjoc",
+      "finish": {
+        "nonce": "AwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISI=",
+        "auth_hash": "yMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5uc=",
+        "kdf_salt": "/+8=",
+        "kdf_type": "argon2id",
+        "kdf_memory": 65536,
+        "kdf_iters": 10,
+        "kdf_parallel": 4,
+        "protected_private_key": "cHJpdmF0ZQ==",
+        "device_id": "0b0f6f0e-1111-4222-8333-444455556666",
+        "fields_sha256_hex": "bc37eea344b46017d46dbd3f854f9e5b445692df692cc88e16637f26ab701f09",
+        "signature": "bNKE9LwJYIpnjoycXuUWd72xrSBSsUGqmHW0fKxTu3jTP5/XJYKz06FNGApmi6C566eibUkNTIJecwrOQwImAQ=="
+      }
+    }
+  ]
+}
