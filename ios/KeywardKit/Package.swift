@@ -18,6 +18,6 @@ let package = Package(
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"]),
         .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
     ]
 )

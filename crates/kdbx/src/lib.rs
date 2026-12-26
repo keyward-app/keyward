@@ -18,10 +18,13 @@
 //! ```
 
 mod header;
+mod refs;
+mod totp;
 mod traverse;
 
 use std::io::Cursor;
 
+use keepass::db::EntryId;
 use keepass::DatabaseKey;
 pub use uuid::Uuid;
 pub use zeroize::Zeroizing;
@@ -57,6 +60,39 @@ pub struct Entry {
     /// Group path from root to the entry's containing group.
     pub group_path: Vec<String>,
     pub in_recycle_bin: bool,
+    pub has_password: bool,
+    /// An `otp` or `TOTP Seed` field exists; whether it is readable shows on `Database::totp_uri`.
+    pub has_totp: bool,
+    /// A KeePassXC passkey is stored; its private key is never exposed.
+    pub has_passkey: bool,
+    pub tags: Vec<String>,
+    /// Unix seconds (UTC); only when the file says the entry expires.
+    pub expires: Option<i64>,
+    /// Unix seconds (UTC) of the last modification.
+    pub modified: Option<i64>,
+    /// Sorted by name.
+    pub attachments: Vec<AttachmentInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttachmentInfo {
+    pub name: String,
+    pub size: u64,
+}
+
+/// A custom field's name and whether the file marks it protected; the value comes from `Database::field_value`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomField {
+    pub name: String,
+    pub protected: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReadError {
+    #[error("attachment is {size} bytes, the limit is {limit}")]
+    TooLarge { size: u64, limit: u64 },
+    #[error("TOTP cannot be read: {0}")]
+    Totp(String),
 }
 
 // Never print passwords.
@@ -69,6 +105,13 @@ impl std::fmt::Debug for Entry {
             .field("url", &self.url)
             .field("group_path", &self.group_path)
             .field("in_recycle_bin", &self.in_recycle_bin)
+            .field("has_password", &self.has_password)
+            .field("has_totp", &self.has_totp)
+            .field("has_passkey", &self.has_passkey)
+            .field("tags", &self.tags)
+            .field("expires", &self.expires)
+            .field("modified", &self.modified)
+            .field("attachments", &self.attachments)
             .finish()
     }
 }
@@ -85,11 +128,64 @@ impl Database {
         &self.entries
     }
 
-    /// Look up the plaintext password for the entry with the given id.
+    /// Standard fields below are returned with `{REF:..@I:<uuid>}` references expanded.
+    /// `None` for an unknown entry or one without the field.
     pub fn password(&self, id: Uuid) -> Option<Zeroizing<String>> {
-        let entry_id = keepass::db::EntryId::from_uuid(id);
-        self.inner.entry(entry_id)?.get_password().map(|p| Zeroizing::new(p.to_owned()))
+        refs::resolve(&self.inner, id, "Password").map(Zeroizing::new)
     }
+
+    pub fn notes(&self, id: Uuid) -> Option<Zeroizing<String>> {
+        refs::resolve(&self.inner, id, "Notes").map(Zeroizing::new)
+    }
+
+    /// Custom fields sorted by name (keepass-rs keeps fields in a hash map, so file order is lost).
+    /// Standard, TOTP and `KPEX_PASSKEY_*` fields are not included.
+    pub fn custom_fields(&self, id: Uuid) -> Vec<CustomField> {
+        let Some(entry) = self.inner.entry(EntryId::from_uuid(id)) else { return Vec::new() };
+        let mut out: Vec<CustomField> = entry
+            .fields
+            .iter()
+            .filter(|(name, _)| !is_reserved(name))
+            .map(|(name, v)| CustomField { name: name.clone(), protected: v.is_protected() })
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Value of a custom field as stored (references are not expanded); `None` for reserved names too.
+    pub fn field_value(&self, id: Uuid, name: &str) -> Option<Zeroizing<String>> {
+        if is_reserved(name) {
+            return None;
+        }
+        let entry = self.inner.entry(EntryId::from_uuid(id))?;
+        Some(Zeroizing::new(entry.fields.get(name)?.get().clone()))
+    }
+
+    /// `Err(TooLarge)` is decided on the stored size before any copy is made.
+    pub fn attachment(&self, id: Uuid, name: &str, max_bytes: u64) -> Result<Option<Zeroizing<Vec<u8>>>, ReadError> {
+        let Some(entry) = self.inner.entry(EntryId::from_uuid(id)) else { return Ok(None) };
+        let Some(att) = entry.attachment_by_name(name) else { return Ok(None) };
+        let data = att.data.get();
+        let size = data.len() as u64;
+        if size > max_bytes {
+            return Err(ReadError::TooLarge { size, limit: max_bytes });
+        }
+        Ok(Some(Zeroizing::new(data.clone())))
+    }
+
+    /// An `otpauth://` or `steam://` URI built from `otp` or from `TOTP Seed` + `TOTP Settings`.
+    /// `Ok(None)`: no TOTP. `Err(Totp)`: there is one and it is unreadable.
+    pub fn totp_uri(&self, id: Uuid) -> Result<Option<Zeroizing<String>>, ReadError> {
+        let Some(entry) = self.inner.entry(EntryId::from_uuid(id)) else { return Ok(None) };
+        let uri = totp::uri(&entry.fields).map_err(ReadError::Totp)?;
+        Ok(uri.map(Zeroizing::new))
+    }
+}
+
+fn is_reserved(name: &str) -> bool {
+    ["Title", "UserName", "Password", "URL", "Notes"].contains(&name)
+        || totp::FIELDS.contains(&name)
+        || name.starts_with("KPEX_PASSKEY_")
 }
 
 // No Debug for Database: it would print protected field values through keepass internals.
@@ -210,13 +306,28 @@ fn build_database(kp_db: keepass::db::Database) -> Database {
     let recycle_bin = kp_db.meta.recyclebin_uuid;
 
     let entries: Vec<Entry> = traverse::all_entries(&kp_db, recycle_bin)
-        .map(|(e, group_path, in_recycle_bin)| Entry {
-            id: e.id().uuid(),
-            title: e.get_title().map(str::to_owned),
-            username: e.get_username().map(str::to_owned),
-            url: e.get_url().map(str::to_owned),
-            group_path,
-            in_recycle_bin,
+        .map(|(e, group_path, in_recycle_bin)| {
+            let id = e.id().uuid();
+            let mut attachments: Vec<AttachmentInfo> = e
+                .attachments_named()
+                .map(|(name, a)| AttachmentInfo { name: name.to_owned(), size: a.data.get().len() as u64 })
+                .collect();
+            attachments.sort_by(|a, b| a.name.cmp(&b.name));
+            Entry {
+                id,
+                title: refs::resolve(&kp_db, id, "Title"),
+                username: refs::resolve(&kp_db, id, "UserName"),
+                url: refs::resolve(&kp_db, id, "URL"),
+                group_path,
+                in_recycle_bin,
+                has_password: e.fields.get("Password").is_some_and(|v| !v.get().is_empty()),
+                has_totp: totp::present(&e.fields),
+                has_passkey: e.fields.contains_key("KPEX_PASSKEY_PRIVATE_KEY_PEM"),
+                tags: e.tags.clone(),
+                expires: (e.times.expires == Some(true)).then(|| e.times.expiry.and_utc().timestamp()),
+                modified: e.times.last_modification.map(|t| t.and_utc().timestamp()),
+                attachments,
+            }
         })
         .collect();
 

@@ -4,8 +4,8 @@
 //! Files from KeePassXC (GPL) are NOT copied here.
 //!
 //! # Uncovered cases (no fixture available)
-//! - Key file type "raw arbitrary file" (hash of arbitrary file contents) —
-//!   keepass-rs has no fixture; would need save_kdbx4 feature to generate one.
+//! - Key file type "raw arbitrary file" has no keepass-rs fixture; it is covered in
+//!   `entry_tests.rs` with a file generated through the dev-only save_kdbx4 feature.
 //! - XML key file v1 for a KDBX4 database — the KeePassXC fixtures are KDBX2 (unsupported).
 //! - Argon2 version 1.0 (old) — no fixture; all keepass-rs fixtures use version 1.3.
 //! - Custom memory limit trigger with a real Argon2 fixture whose "M" > limit — the

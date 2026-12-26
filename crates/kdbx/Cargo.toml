@@ -12,3 +12,6 @@ uuid = { version = "1", features = ["v4"] }
 thiserror = "2"
 
 [dev-dependencies]
+# save_kdbx4 only to generate test fixtures; the shipped crate never writes files.
+keepass = { version = "=0.18.9", default-features = false, features = ["save_kdbx4"] }
+chrono = "0.4"
