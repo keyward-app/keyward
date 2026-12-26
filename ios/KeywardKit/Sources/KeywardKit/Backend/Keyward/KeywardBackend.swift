@@ -43,6 +43,10 @@ struct KeywardAPI: Sendable {
         try await data("GET", Self.root(server).appending(path: "icons").appending(path: domain).appending(path: "icon.png"), nil, token: token)
     }
 
+    func bankIcon(_ id: String, token: String) async throws -> Data {
+        try await data("GET", HTTP.path(Self.root(server), ["cards", "banks", id]).appending(path: "icon.png"), nil, token: token)
+    }
+
     private func post(_ path: String, _ body: JSON) async throws -> JSON { try await call("POST", [path], body) }
 
     // MARK: Attachment raw-byte operations
@@ -181,6 +185,8 @@ struct KeywardBackend: Backend {
     }
 
     func icon(domain: String, token: String) async throws -> Data? { try await api.icon(domain: domain, token: token) }
+    func banks(prefix: String, token: String) async throws -> JSON { try await api.call("GET", ["cards", "bins", prefix], token: token) }
+    func bankIcon(_ id: String, token: String) async throws -> Data? { try await api.bankIcon(id, token: token) }
 
     func key(password: String, account: Account) throws -> SymmetricKeyPair {
         let key = Self.unlockKey(try MasterKey.derive(password: password, email: account.email, kdf: account.kdf))

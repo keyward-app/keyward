@@ -63,18 +63,15 @@ struct HomeView: View {
 
         var id: String {
             switch self {
-            case .folder(let tile):
-                switch tile.place {
-                case .folder(let named), .collection(let named): "folder " + named.id
-                case .all, .loose, .trash: ""
-                }
+            case .folder(let tile): "folder " + (tile.place.folderID ?? "")
             case .item(let item): item.id
             }
         }
     }
 
     private struct Opened: Equatable {
-        let place: Place
+        /// Not the place itself: that one changes with the folder's name.
+        let id: String?
         let from: UnitPoint
     }
 
@@ -82,9 +79,10 @@ struct HomeView: View {
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
     @State private var new: EditorSeed?
     @State private var page = 0
-    @State private var edit: FolderEdit?
     @State private var generating = false
     @State private var opened: Opened?
+    /// The item grown to be renamed.
+    @State private var grown: String?
     @State private var managing = false
     @State private var target: Place?
     @State private var overHome = false
@@ -110,15 +108,18 @@ struct HomeView: View {
     var body: some View {
         @Bindable var model = model
         // An empty folder stays in the list of folders. One that is open stays open while its last item leaves.
-        let tiles = model.folderTiles.filter { !$0.items.isEmpty || $0.place == opened?.place }, open = opened.flatMap { opened in tiles.first { $0.place == opened.place } }
+        let tiles = model.folderTiles.filter { !$0.items.isEmpty || $0.place.folderID == opened?.id }, open = opened.flatMap { opened in tiles.first { $0.place.folderID == opened.id } }
+        let item = grown.flatMap { id in model.items.first { $0.id == id && !$0.isTrashed } }, covered = open != nil || item != nil
         ZStack {
             springboard(tiles.map(Cell.folder) + model.byUse(model.loose).map(Cell.item), folders: tiles.count)
-                .blur(radius: open == nil ? 0 : 14).opacity(open == nil ? 1 : 0.5)
-                .allowsHitTesting(open == nil).accessibilityHidden(open != nil)
+                .blur(radius: covered ? 14 : 0).opacity(covered ? 0.5 : 1)
+                .allowsHitTesting(!covered).accessibilityHidden(covered)
             if let open, let opened {
-                FolderPanel(tile: open, arranging: $arranging, edit: $edit, choose: { shown = $0 }) { show(nil) }
+                FolderPanel(tile: open, arranging: $arranging, choose: choose) { show(nil) }
+                    .blur(radius: item == nil ? 0 : 14).opacity(item == nil ? 1 : 0.4).allowsHitTesting(item == nil).accessibilityHidden(item != nil)
                     .transition(still ? .opacity : .scale(scale: 0.15, anchor: opened.from).combined(with: .opacity))
             }
+            if let item { ItemPanel(item: item) { grow(nil) }.transition(still ? .opacity : .scale(scale: 0.4).combined(with: .opacity)) }
         }
         .page().navigationTitle(Text(verbatim: title(model.space))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -140,12 +141,12 @@ struct HomeView: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                if arranging { Button("Done") { arranging = false } }
+                if arranging { Button { grow(nil); arranging = false } label: { Image(systemName: "checkmark") }.accessibilityLabel(Text("Done")) }
                 else if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
                 else { NewItemMenu(place: .all, new: $new, generate: { generating = true }) { managing = true } }
             }
         }
-        .onChange(of: model.space) { (page, opened, arranging) = (0, nil, false) }
+        .onChange(of: model.space) { (page, opened, grown, arranging) = (0, nil, nil, false) }
         .onChange(of: dragging) { if dragging { arranging = true } }
         .onDisappear { arranging = false }
         .sensoryFeedback(trigger: arranging) { _, now in now ? .impact : nil }
@@ -160,11 +161,19 @@ struct HomeView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { generating = false } } }
             }
         }
-        .folderEditing($edit)
     }
 
     private func show(_ next: Opened?) {
         withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { opened = next }
+    }
+
+    private func grow(_ id: String?) {
+        withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { grown = id }
+    }
+
+    /// A touched item opens; while icons are arranged, it grows to be renamed.
+    private func choose(_ item: Item) {
+        if !arranging { shown = item.id } else if item.canEdit { grow(item.id) }
     }
 
     /// Fills the space it has; the scroll view is there for pull to sync.
@@ -205,7 +214,9 @@ struct HomeView: View {
 
     /// Items stop at a few pages, folders never do: there is no other way to them.
     private func pages(_ cells: [Cell], _ folders: Int, _ height: CGFloat) -> some View {
-        let row: CGFloat = 104, rows = max(1, Int((height - 36) / row)), perPage = rows * 4
+        // As many rows as fit, drawn out to the card below: nothing is left empty under them.
+        let top: CGFloat = 6, dots: CGFloat = 16, space = height - top - dots
+        let rows = max(1, Int(space / TileCell<EmptyView>.least)), row = space / CGFloat(rows), perPage = rows * 4
         func filled(_ count: Int) -> Int { (count + perPage - 1) / perPage }
         let pages = min(max(Self.maxPages, filled(folders)), filled(cells.count))
         return VStack(spacing: 0) {
@@ -214,19 +225,17 @@ struct HomeView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
                         ForEach(Array(cells.dropFirst(index * perPage).prefix(perPage).enumerated()), id: \.element.id) { at, cell in
                             switch cell {
-                            case .item(let item): ItemTile(item: item, arranging: $arranging) { shown = $0 }
+                            case .item(let item): ItemTile(item: item, arranging: $arranging, open: choose)
                             case .folder(let tile):
-                                HoldButton(arranging: $arranging) { show(Opened(place: tile.place, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile, targeted: target == tile.place, swaying: arranging) }
-                                    .overlay(alignment: .top) {
-                                        if arranging, let folder = tile.folder, !folder.readOnly { FolderNameButton(folder: folder, edit: $edit).padding(.top, 59) }
-                                    }
+                                HoldButton(arranging: $arranging) { show(Opened(id: tile.place.folderID, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile, targeted: target == tile.place, swaying: arranging) }
                                     .takesItems(on: tile.place) { over in
                                         if over { target = tile.place } else if target == tile.place { target = nil }
                                     }
                             }
                         }
                     }
-                    .padding(.horizontal, 12).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
+                    .environment(\.tileHeight, row)
+                    .padding(.horizontal, 12).padding(.top, top).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
                     .onTapGesture { arranging = false }
                     // Each page is a hosting view of its own: a drag over it never reaches a target outside the pages.
                     .takesItems(on: nil) { overHome = $0 }
@@ -239,36 +248,44 @@ struct HomeView: View {
                     ForEach(0..<pages, id: \.self) { Circle().fill(Color.primary.opacity($0 == page ? 0.8 : 0.2)).frame(width: 7, height: 7) }
                 }
             }
-            .frame(height: 28).accessibilityHidden(true)
+            .padding(.horizontal, 12).frame(height: 22).glassPlate(in: .capsule, on: arranging && pages > 1).frame(height: dots).accessibilityHidden(true)
         }
     }
 }
 
 /// The icon alone out of the whole tile: what rises under a held finger, as on the phone's own home screen.
-private struct IconShape: Shape {
-    static let size: CGFloat = 62, corner = size * 0.24
+struct IconShape: Shape {
+    static let size: CGFloat = 60, corner = size * 0.24
 
     func path(in rect: CGRect) -> Path {
         Path(roundedRect: CGRect(x: rect.midX - Self.size / 2, y: rect.minY, width: Self.size, height: Self.size), cornerRadius: Self.corner, style: .continuous)
     }
 }
 
+extension EnvironmentValues { @Entry var tileHeight: CGFloat = 100 }
+
 /// An icon with its name under it, and a smaller line that tells namesakes apart.
 struct TileCell<Icon: View>: View {
     let title: String
     let tag: String?
     @ViewBuilder let icon: Icon
+    @Environment(\.tileHeight) private var height
+
+    /// The icon and both lines, with nothing to spare.
+    static var least: CGFloat {
+        IconShape.size + 1 + UIFont.preferredFont(forTextStyle: .caption1).lineHeight + UIFont.preferredFont(forTextStyle: .caption2).lineHeight
+    }
 
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 2) {
             icon
-            VStack(spacing: 0) {
+            VStack(spacing: -1) {
                 Text(verbatim: title).font(.caption).lineLimit(1)
                 if let tag { Text(verbatim: tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
             .padding(.horizontal, 2)
         }
-        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: 104, alignment: .top).contentShape(.rect)
+        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: height, alignment: .top).contentShape(.rect)
             .contentShape([.dragPreview, .contextMenuPreview], IconShape())
     }
 }
@@ -278,7 +295,7 @@ struct ItemCell: View {
     var swaying = false
 
     var body: some View {
-        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: 62).sways(swaying, seed: item.id.hashValue & 0xff) }
+        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: IconShape.size).sways(swaying, seed: item.id.hashValue & 0xff) }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name))
     }
 }
@@ -287,12 +304,12 @@ struct ItemCell: View {
 struct ItemTile: View {
     let item: Item
     @Binding var arranging: Bool
-    let open: (String) -> Void
+    let open: (Item) -> Void
     @Environment(AppModel.self) private var model
 
     var body: some View {
         // No context menu here: it opens under the finger, and a drag downwards turns into a choice in it, "Move to trash" too.
-        Button { if arranging { arranging = false } else { open(item.id) } } label: { ItemCell(item: item, swaying: arranging) }
+        Button { open(item) } label: { ItemCell(item: item, swaying: arranging) }
             .buttonStyle(Press())
             // Asked for when the icon rises, before the finger has moved. The preview is built outside this view's environment.
             .onDrag {
@@ -300,7 +317,14 @@ struct ItemTile: View {
                 let provider = NSItemProvider()
                 provider.register(ItemDrag(id: item.id))
                 return provider
-            } preview: { ItemIcon(item: item, size: 62, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
+            } preview: { ItemIcon(item: item, size: IconShape.size, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
+            .overlay(alignment: .top) {
+                if arranging, item.canEdit {
+                    Color.clear.frame(width: IconShape.size, height: IconShape.size).allowsHitTesting(false)
+                        .overlay(alignment: .topLeading) { RemoveBadge(item: item).offset(x: -15, y: -15) }
+                        .sways(true, seed: item.id.hashValue & 0xff)
+                }
+            }
     }
 }
 
@@ -318,7 +342,7 @@ struct ItemMenu: View {
         }
         if !item.isTrashed {
             MoveMenu(item: item)
-            if item.canEdit { Button("Move to trash", systemImage: "trash", role: .destructive) { model.change { try await $0.trash(item.id) } } }
+            if item.canEdit { Button("Move to trash", systemImage: "trash", role: .destructive) { model.move(item, .trash) } }
         }
     }
 }

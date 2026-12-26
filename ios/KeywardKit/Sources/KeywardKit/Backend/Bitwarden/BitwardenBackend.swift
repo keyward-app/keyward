@@ -53,6 +53,9 @@ struct BitwardenBackend: Backend {
 
     private static let icons = URLSession(configuration: .ephemeral)
 
+    func banks(prefix: String, token: String) async throws -> JSON { .null }
+    func bankIcon(_ id: String, token: String) async throws -> Data? { nil }
+
     func key(password: String, account: Account) throws -> SymmetricKeyPair {
         let master = try MasterKey.derive(password: password, email: account.email, kdf: account.kdf)
         do { return try SymmetricKeyPair(EncString(account.protectedKey).decrypt(with: master.stretch())) }

@@ -26,6 +26,14 @@ import Testing
         return Snapshot(items: items, folders: [.init(id: "f", name: "Work", organizationID: nil, readOnly: false)], collections: [], organizations: [], unreadable: 0, foldersAreShared: false)
     }
 
+    @Test func aMoveIsSeenBeforeTheServerKnows() throws {
+        let vault = try snapshot(), id = vault.items[0].id
+        let moved = vault.replacing { $0.id == id ? $0.placed(in: nil).thrownAway() : $0 }
+        #expect(moved.items.map(\.id) == vault.items.map(\.id) && moved.folders == vault.folders)
+        #expect(moved.items[0].isTrashed && moved.items[0].folderID == nil && !moved.items[1].isTrashed)
+        #expect(vault.items[0].placed(in: "g").named("New").folderID == "g" && vault.items[0].named("New").name == "New")
+    }
+
     @Test(arguments: [nil, "file password"]) func whatIsWrittenIsReadBack(password: String?) throws {
         let vault = try snapshot(), data = try VaultFile.write(vault, password: password)
         if password != nil { #expect(!String(decoding: data, as: UTF8.self).contains("GitHub"), "nothing in the clear") }

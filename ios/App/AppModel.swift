@@ -30,7 +30,12 @@ final class AppModel {
     /// A KeePass file opened for reading. In memory only: every way out of the unlocked app closes it.
     var keepass: KeePassSession?
     private(set) var account: Account?
+    /// What the server holds, with the moves it has not confirmed yet already made.
     private(set) var snapshot: Snapshot?
+    enum Move { case folder(String?), name(String), trash }
+    private var moves: [(number: Int, item: String, move: Move)] = []
+    private var moveCount = 0
+    private var moving: Task<Void, Never>?
     private var running: Task<Void, Never>?
     var syncing: Bool { running != nil }
     private(set) var hasPIN = false
@@ -266,7 +271,7 @@ final class AppModel {
         guard let vault else { return }
         do {
             let fresh = try await vault.snapshot()
-            if vault === self.vault { snapshot = fresh }
+            if vault === self.vault { snapshot = moved(fresh) }
         } catch { if vault === self.vault { problem = describe(error) } }
     }
 
@@ -441,6 +446,44 @@ final class AppModel {
     func write(_ work: (Vault) async throws -> Void) async throws {
         guard let vault else { throw VaultError.locked }
         try await work(vault)
+        await settle(vault)
+    }
+
+    /// Shown at once, sent after: one by one, so that two quick moves of an item cannot change places.
+    /// When the server refuses, the item goes back and the reason is told.
+    func move(_ item: Item, _ move: Move) {
+        guard let vault else { return }
+        moveCount += 1
+        let number = moveCount, before = moving
+        moves.append((number, item.id, move))
+        withAnimation(.snappy(duration: 0.25)) { snapshot = snapshot.map(moved) }
+        moving = Task {
+            await before?.value
+            do {
+                switch move {
+                case .folder(let folder): try await vault.move(item.id, to: folder)
+                case .name(let name): try await vault.rename(item.id, to: name)
+                case .trash: try await vault.trash(item.id)
+                }
+            } catch { if vault === self.vault { problem = describe(error) } }
+            moves.removeAll { $0.number == number }
+            await settle(vault)
+        }
+    }
+
+    private func moved(_ snapshot: Snapshot) -> Snapshot {
+        moves.isEmpty ? snapshot : snapshot.replacing { item in
+            moves.filter { $0.item == item.id }.reduce(item) { item, change in
+                switch change.move {
+                case .folder(let folder): item.placed(in: folder)
+                case .name(let name): item.named(name)
+                case .trash: item.thrownAway()
+                }
+            }
+        }
+    }
+
+    private func settle(_ vault: Vault) async {
         await reload()
         if vault === self.vault, await vault.isBehind {
             problem = String(spoken: "Saved, but the new version did not load. Pull down to refresh.")
