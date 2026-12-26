@@ -45,6 +45,41 @@ struct KeywardAPI: Sendable {
 
     private func post(_ path: String, _ body: JSON) async throws -> JSON { try await call("POST", [path], body) }
 
+    // MARK: Attachment raw-byte operations
+
+    func putAttachment(itemID: String, aid: String, blob: Data, token: String) async throws {
+        let url = try HTTP.path(Self.root(server), ["items", itemID, "attachments", aid])
+        let (status, body) = try await http.send("PUT", url, body: blob,
+                                                 headers: ["Authorization": "Bearer \(token)",
+                                                           "Content-Type": "application/octet-stream"])
+        try Self.checkAttachmentPut(status, body)
+    }
+
+    static func checkAttachmentPut(_ status: Int, _ body: Data) throws {
+        if (200..<300).contains(status) { return }
+        if status == 404 { throw AttachmentError.noAccess }
+        if status == 409 {
+            let msg = ((try? JSON.exact(body)) ?? .null)["error"]["message"].text ?? ""
+            if msg.contains("quota") { throw AttachmentError.quotaFull }
+            throw AttachmentError.idTaken
+        }
+        try Self.check(status, body)
+    }
+
+    func getAttachment(itemID: String, aid: String, token: String) async throws -> Data {
+        let url = try HTTP.path(Self.root(server), ["items", itemID, "attachments", aid])
+        let (status, body) = try await http.send("GET", url, body: nil, headers: ["Authorization": "Bearer \(token)"])
+        guard (200..<300).contains(status) else { try Self.check(status, body); return body }
+        return body
+    }
+
+    func deleteAttachmentBlob(itemID: String, aid: String, token: String) async throws {
+        let url = try HTTP.path(Self.root(server), ["items", itemID, "attachments", aid])
+        let (status, body) = try await http.send("DELETE", url, body: nil, headers: ["Authorization": "Bearer \(token)"])
+        if status == 404 || status == 204 { return }
+        try Self.check(status, body)
+    }
+
     private func data(_ method: String, _ url: URL, _ body: JSON?, token: String?) async throws -> Data {
         var headers = ["Accept": "application/json"]
         if body != nil { headers["Content-Type"] = "application/json" }
@@ -74,7 +109,7 @@ struct KeywardAPI: Sendable {
 /// keyward-server. The unlock key is the spec's `enc_key`, with a second half
 /// derived from it that seals the copy on this device: one key never serves two ciphers.
 struct KeywardBackend: Backend {
-    private let api: KeywardAPI
+    let api: KeywardAPI
 
     init(server: Server, deviceID: String) { api = KeywardAPI(server: server, deviceID: deviceID) }
 

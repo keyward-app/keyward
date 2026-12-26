@@ -201,6 +201,36 @@
         }
       }
     },
+    "Access was denied.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ запрещён."
+          }
+        }
+      }
+    },
+    "Add File": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить файл"
+          }
+        }
+      }
+    },
+    "Add Photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить фото"
+          }
+        }
+      }
+    },
     "Add to a login": {
       "localizations": {
         "ru": {
@@ -527,6 +557,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "По умолчанию"
+          }
+        }
+      }
+    },
+    "Check your connection and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте соединение и повторите попытку."
+          }
+        }
+      }
+    },
+    "Could not read the file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать файл"
+          }
+        }
+      }
+    },
+    "Could not read the photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать фото"
           }
         }
       }
@@ -1257,6 +1317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Экспорт и импорт"
+          }
+        }
+      }
+    },
+    "File too large": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл слишком большой"
           }
         }
       }
@@ -2121,6 +2191,16 @@
         }
       }
     },
+    "No access": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа"
+          }
+        }
+      }
+    },
     "No folder": {
       "localizations": {
         "ru": {
@@ -2257,6 +2337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Очевидные PIN-коды стирают"
+          }
+        }
+      }
+    },
+    "Offline": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет сети"
           }
         }
       }
@@ -2647,6 +2737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открытый ключ"
+          }
+        }
+      }
+    },
+    "Quota full": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квота исчерпана"
           }
         }
       }
@@ -3401,12 +3501,32 @@
         }
       }
     },
+    "The file could not be read.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл не удалось прочитать."
+          }
+        }
+      }
+    },
     "The file is damaged or was changed on the way.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Файл повреждён или был изменён по дороге."
+          }
+        }
+      }
+    },
+    "The file is larger than 25 MB. Use a smaller file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл больше 25 МБ. Используйте файл поменьше."
           }
         }
       }
@@ -3437,6 +3557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файл сохранён"
+          }
+        }
+      }
+    },
+    "The item was not found or the vault is read-only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись не найдена или хранилище доступно только для чтения."
           }
         }
       }
@@ -3547,6 +3677,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Секрет не читается. Откройте запись"
+          }
+        }
+      }
+    },
+    "The organisation’s attachment quota is full.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Квота вложений организации исчерпана."
+          }
+        }
+      }
+    },
+    "The photo could not be loaded.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото не удалось загрузить."
           }
         }
       }
@@ -4141,6 +4291,16 @@
         }
       }
     },
+    "Uploading…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка…"
+          }
+        }
+      }
+    },
     "Unknown": {
       "localizations": {
         "ru": {
@@ -4557,6 +4717,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Папка %@"
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@»?"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %@"
+          }
+        }
+      }
+    },
+    "The file was not added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл не добавлен"
+          }
+        }
+      }
+    },
+    "The file was not deleted": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл не удалён"
           }
         }
       }

@@ -1,4 +1,5 @@
 import KeywardKit
+import PhotosUI
 import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
@@ -10,9 +11,17 @@ struct AttachmentsCard: View {
     /// Asks for the master password first when the item wants it.
     let allow: (@escaping () -> Void) -> Void
     @Environment(AppModel.self) private var model
-    @State private var downloading: String?        // attachment id being downloaded
+    @State private var downloading: String?
+    @State private var uploading = false
+    @State private var confirmDelete: Attachment?
     @State private var failure: Failure?
     @State private var viewer: AttachmentViewer?
+    @State private var showFilePicker = false
+    @State private var photoItem: PhotosPickerItem?
+
+    private var isKeyward: Bool { model.account?.server.kind == .keyward }
+    private var canWrite: Bool { item.canEdit && isKeyward }
+    private var busy: Bool { uploading || confirmDelete != nil }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -20,11 +29,55 @@ struct AttachmentsCard: View {
                 ForEach(item.attachments) { attachment in
                     AttachmentRow(
                         attachment: attachment,
-                        busy: downloading == attachment.id
-                    ) { allow { open(attachment) } }
+                        downloading: downloading == attachment.id,
+                        canRemove: canWrite && !busy
+                    ) {
+                        allow { open(attachment) }
+                    } onRemove: {
+                        confirmDelete = attachment
+                    }
+                }
+                if uploading {
+                    HStack(spacing: 10) {
+                        ProgressView().tint(Theme.accent)
+                        Text("Uploading\u{2026}").font(.body).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.vertical, 2)
+                }
+                if canWrite {
+                    HStack(spacing: 20) {
+                        Button { showFilePicker = true } label: {
+                            Label("Add File", systemImage: "folder")
+                        }
+                        .disabled(busy)
+                        PhotosPicker(selection: $photoItem, matching: .any(of: [.images, .videos])) {
+                            Label("Add Photo", systemImage: "photo")
+                        }
+                        .disabled(busy)
+                        Spacer()
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                    .padding(.top, item.attachments.isEmpty && !uploading ? 0 : 4)
                 }
             }
             FailureCard(failure: failure)
+        }
+        .confirmationDialog(
+            Text("Delete \u{201c}\(confirmDelete?.fileName ?? "")\u{201d}?"),
+            isPresented: Binding { confirmDelete != nil } set: { if !$0 { confirmDelete = nil } },
+            titleVisibility: .visible
+        ) {
+            if let a = confirmDelete {
+                Button("Delete", role: .destructive) { remove(a) }
+                Button("Cancel", role: .cancel) { confirmDelete = nil }
+            }
+        }
+        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data]) { result in
+            if case .success(let url) = result { addFile(from: url) }
+        }
+        .onChange(of: photoItem) { _, item in
+            if let item { addPhoto(item); photoItem = nil }
         }
         .sheet(item: $viewer) { v in
             AttachmentViewerSheet(viewer: v)
@@ -52,38 +105,110 @@ struct AttachmentsCard: View {
             }
         }
     }
+
+    private func addFile(from url: URL) {
+        guard url.startAccessingSecurityScopedResource() else {
+            failure = Failure(title: String(spoken: "Could not read the file"), text: String(spoken: "Access was denied."))
+            return
+        }
+        Task {
+            defer { url.stopAccessingSecurityScopedResource() }
+            let name = url.lastPathComponent
+            // Check size before reading into memory.
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > keywardAttachmentSizeLimit {
+                failure = describeAttachmentError(AttachmentError.tooLargeToUpload)
+                return
+            }
+            guard let data = try? Data(contentsOf: url) else {
+                failure = Failure(title: String(spoken: "Could not read the file"), text: String(spoken: "The file could not be read."))
+                return
+            }
+            await upload(data: data, name: name)
+        }
+    }
+
+    private func addPhoto(_ picked: PhotosPickerItem) {
+        Task {
+            guard let data = try? await picked.loadTransferable(type: Data.self) else {
+                failure = Failure(title: String(spoken: "Could not read the photo"), text: String(spoken: "The photo could not be loaded."))
+                return
+            }
+            let ext = picked.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+            await upload(data: data, name: "photo.\(ext)")
+        }
+    }
+
+    @MainActor private func upload(data: Data, name: String) async {
+        guard !uploading else { return }
+        if data.count > keywardAttachmentSizeLimit {
+            failure = describeAttachmentError(AttachmentError.tooLargeToUpload)
+            return
+        }
+        uploading = true
+        failure = nil
+        defer { uploading = false }
+        do {
+            try await model.write { try await $0.uploadAttachment(to: item, name: name, plainData: data) }
+        } catch is CancellationError {
+        } catch {
+            failure = describeAttachmentError(error, title: String(spoken: "The file was not added"))
+        }
+    }
+
+    private func remove(_ attachment: Attachment) {
+        confirmDelete = nil
+        Task {
+            do {
+                try await model.write { try await $0.removeAttachment(from: item, attachmentID: attachment.id) }
+            } catch is CancellationError {
+            } catch {
+                failure = describeAttachmentError(error, title: String(spoken: "The file was not deleted"))
+            }
+        }
+    }
 }
 
 struct AttachmentRow: View {
     let attachment: Attachment
-    let busy: Bool
+    let downloading: Bool
+    var canRemove: Bool = false
     let action: () -> Void
+    var onRemove: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: fileIcon(attachment.fileName))
-                    .font(.title3).foregroundStyle(Theme.accent)
-                    .frame(width: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: attachment.fileName)
-                        .font(.body).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(attachment.size, format: .byteCount(style: .file))
-                        .font(.footnote).foregroundStyle(.secondary)
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    Image(systemName: fileIcon(attachment.fileName))
+                        .font(.title3).foregroundStyle(Theme.accent)
+                        .frame(width: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: attachment.fileName)
+                            .font(.body).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(attachment.size, format: .byteCount(style: .file))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if downloading {
+                        ProgressView().tint(Theme.accent)
+                    } else {
+                        Image(systemName: "arrow.down.circle")
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if busy {
-                    ProgressView().tint(Theme.accent)
-                } else {
-                    Image(systemName: "arrow.down.circle")
-                        .foregroundStyle(.secondary)
-                }
+                .contentShape(.rect)
             }
-            .contentShape(.rect)
+            .buttonStyle(Press()).foregroundStyle(.primary)
+            .disabled(downloading)
+            .accessibilityLabel(Text("Download \(attachment.fileName)"))
+            if canRemove, let onRemove {
+                Button(role: .destructive, action: onRemove) {
+                    Image(systemName: "trash").foregroundStyle(.secondary).frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Delete \(attachment.fileName)"))
+            }
         }
-        .buttonStyle(Press()).foregroundStyle(.primary)
-        .disabled(busy)
-        .accessibilityLabel(Text("Download \(attachment.fileName)"))
     }
 }
 
@@ -366,16 +491,31 @@ func fileIcon(_ name: String) -> String {
     }
 }
 
-private func describeAttachmentError(_ error: Error) -> Failure {
-    let text = switch error {
-    case AttachmentError.tooLarge: String(spoken: "The file is larger than 100 MB, too large to open on the phone.")
-    case AttachmentError.badFormat, CryptoError.macMismatch, ZipError.crcMismatch, ZipError.truncated, ZipError.notAZip:
-        String(spoken: "The file is damaged or was changed on the way.")
-    case AttachmentError.badUrl: String(spoken: "The server did not say where the file is.")
-    case ZipError.encrypted: String(spoken: "This file is locked with a password of its own.")
-    case ZipError.zip64NotSupported, ZipError.unsupportedMethod, ZipError.inflatedTooLarge, ZipError.pathTraversal:
-        String(spoken: "This kind of archive does not open here. Share it to another app.")
-    default: describe(error)
+func describeAttachmentError(_ error: Error, title: String = String(spoken: "The file did not open")) -> Failure {
+    switch error {
+    case AttachmentError.tooLargeToUpload:
+        return Failure(title: String(spoken: "File too large"),
+                       text: String(spoken: "The file is larger than 25 MB. Use a smaller file."))
+    case AttachmentError.quotaFull:
+        return Failure(title: String(spoken: "Quota full"),
+                       text: String(spoken: "The organisation\u{2019}s attachment quota is full."))
+    case AttachmentError.noAccess:
+        return Failure(title: String(spoken: "No access"),
+                       text: String(spoken: "The item was not found or the vault is read-only."))
+    case APIError.unreachable:
+        return Failure(title: String(spoken: "Offline"),
+                       text: String(spoken: "Check your connection and try again."))
+    default:
+        let text = switch error {
+        case AttachmentError.tooLarge: String(spoken: "The file is larger than 100 MB, too large to open on the phone.")
+        case AttachmentError.badFormat, CryptoError.macMismatch, ZipError.crcMismatch, ZipError.truncated, ZipError.notAZip:
+            String(spoken: "The file is damaged or was changed on the way.")
+        case AttachmentError.badUrl: String(spoken: "The server did not say where the file is.")
+        case ZipError.encrypted: String(spoken: "This file is locked with a password of its own.")
+        case ZipError.zip64NotSupported, ZipError.unsupportedMethod, ZipError.inflatedTooLarge, ZipError.pathTraversal:
+            String(spoken: "This kind of archive does not open here. Share it to another app.")
+        default: describe(error)
+        }
+        return Failure(title: title, text: text)
     }
-    return Failure(title: String(spoken: "The file did not open"), text: text)
 }

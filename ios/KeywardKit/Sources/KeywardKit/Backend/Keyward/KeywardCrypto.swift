@@ -45,4 +45,24 @@ enum KeywardCrypto {
             out.append(contentsOf: part.utf8)
         }
     }
+
+    /// Ties an attachment blob to its item and id: rotation of the vault key does not re-encrypt files.
+    static func attachmentContext(item: String, attachment: String) -> Data {
+        [item, attachment].reduce(into: Data("keyward:attachment:v1".utf8)) { out, part in
+            withUnsafeBytes(of: UInt32(part.utf8.count).bigEndian) { out.append(contentsOf: $0) }
+            out.append(contentsOf: part.utf8)
+        }
+    }
+
+    /// `0x01 || nonce(12) || ciphertext || tag(16)`, AES-256-GCM. Raw bytes, not base64.
+    static func sealAttachment(_ plain: Data, key: SymmetricKey, aad: Data) throws -> Data {
+        let box = try AES.GCM.seal(plain, using: key, authenticating: aad)
+        return Data([version]) + box.combined!
+    }
+
+    static func openAttachment(_ blob: Data, key: SymmetricKey, aad: Data) throws -> Data {
+        guard blob.first == version else { throw CryptoError.malformed }
+        guard let box = try? AES.GCM.SealedBox(combined: blob.dropFirst()) else { throw CryptoError.malformed }
+        do { return try AES.GCM.open(box, using: key, authenticating: aad) } catch { throw CryptoError.macMismatch }
+    }
 }

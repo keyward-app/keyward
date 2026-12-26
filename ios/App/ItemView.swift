@@ -74,7 +74,10 @@ struct ItemView: View {
 
     private func content(_ item: Item) -> some View {
         let names = item.kind.fieldNames.filter { $0 != "totp" && item.value($0)?.isEmpty == false }
-        let groups = ItemGroup.allCases.filter { $0.count(in: item) > 0 }
+        let isKeyward = model.account?.server.kind == .keyward
+        let groups = ItemGroup.allCases.filter {
+            $0.count(in: item) > 0 || ($0 == .attachments && isKeyward && item.canEdit)
+        }
         return VStack(spacing: 20) {
             VStack(spacing: 10) {
                 ItemIcon(item: item, size: 84, tint: $tint)

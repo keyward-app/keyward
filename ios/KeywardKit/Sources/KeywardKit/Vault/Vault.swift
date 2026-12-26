@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 
@@ -376,14 +377,75 @@ public actor Vault {
         return try await authorized { try await $0.icon(domain: domain, token: $1) }
     }
 
-    /// Downloads and decrypts one attachment. Keyward items have no attachments.
+    /// Downloads and decrypts one attachment.
     public func downloadAttachment(_ attachment: Attachment, cipherID: String) async throws -> Data {
-        guard account.server.kind == .bitwarden else { throw AttachmentError.notBitwarden }
-        guard attachment.size <= attachmentSizeLimit else { throw AttachmentError.tooLarge(attachment.size) }
-        let json = try await authorized { try await $0.call("GET", ["ciphers", cipherID, "attachment", attachment.id], nil, token: $1) }
-        guard let urlString = json["url"].text, let url = URL(string: urlString) else { throw AttachmentError.badUrl }
-        let blob = try await Self.downloadRaw(url)
-        return try Self.decryptBlob(blob, key: attachment.key)
+        switch account.server.kind {
+        case .bitwarden:
+            guard attachment.size <= attachmentSizeLimit else { throw AttachmentError.tooLarge(attachment.size) }
+            let json = try await authorized { try await $0.call("GET", ["ciphers", cipherID, "attachment", attachment.id], nil, token: $1) }
+            guard let urlString = json["url"].text, let url = URL(string: urlString) else { throw AttachmentError.badUrl }
+            let blob = try await Self.downloadRaw(url)
+            guard let key = attachment.key else { throw AttachmentError.badFormat }
+            return try Self.decryptBlob(blob, key: key)
+        case .keyward:
+            guard let attachKey = attachment.attachmentKey else { throw AttachmentError.badFormat }
+            let blob = try await authorized { _, token in
+                guard let kwAPI = (self.backend as? KeywardBackend).map({ $0.api }) else { throw AttachmentError.badFormat }
+                return try await kwAPI.getAttachment(itemID: cipherID, aid: attachment.id, token: token)
+            }
+            let aad = KeywardCrypto.attachmentContext(item: cipherID, attachment: attachment.id)
+            return try KeywardCrypto.openAttachment(blob, key: attachKey, aad: aad)
+        }
+    }
+
+    /// Encrypts and uploads a file, then updates the item. The blob is deleted only when the update surely did not happen.
+    public func uploadAttachment(to item: Item, name: String, plainData: Data) async throws {
+        guard account.server.kind == .keyward else { return }
+        guard plainData.count <= keywardAttachmentSizeLimit else { throw AttachmentError.tooLargeToUpload }
+        guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
+        let aid = UUID().uuidString.lowercased()
+        let key = SymmetricKey(size: .bits256)
+        let aad = KeywardCrypto.attachmentContext(item: item.id, attachment: aid)
+        let blob = try KeywardCrypto.sealAttachment(plainData, key: key, aad: aad)
+        let keyBase64 = key.withUnsafeBytes { Data($0).base64EncodedString() }
+        // 1. PUT blob
+        try await authorized { _, token in try await kwAPI.putAttachment(itemID: item.id, aid: aid, blob: blob, token: token) }
+        // 2. Update item; on failure, best-effort DELETE blob
+        do {
+            try await write { contents, call in
+                guard let kwContents = contents as? KeywardContents else { throw VaultError.notFound }
+                guard let currentItem = contents.snapshot.items.first(where: { $0.id == item.id }) else { throw VaultError.notFound }
+                try await kwContents.addAttachment(to: currentItem, id: aid, name: name, size: Int64(plainData.count), keyBase64: keyBase64, call)
+            }
+        } catch {
+            if Self.surelyNotWritten(error) {
+                _ = try? await authorized { _, token in try? await kwAPI.deleteAttachmentBlob(itemID: item.id, aid: aid, token: token) }
+            }
+            throw error
+        }
+    }
+
+    /// A lost answer does not mean a lost write: the item may already name the file, and deleting it then loses it.
+    static func surelyNotWritten(_ error: Error) -> Bool {
+        switch error {
+        case APIError.conflict, APIError.refused, APIError.unauthorized, APIError.rateLimited, APIError.sessionEnded: true
+        case is VaultError: true
+        default: false
+        }
+    }
+
+    /// Removes an attachment entry from the item first, then best-effort deletes the blob.
+    public func removeAttachment(from item: Item, attachmentID: String) async throws {
+        guard account.server.kind == .keyward else { return }
+        guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
+        // 1. Update item
+        try await write { contents, call in
+            guard let kwContents = contents as? KeywardContents else { throw VaultError.notFound }
+            guard let currentItem = contents.snapshot.items.first(where: { $0.id == item.id }) else { throw VaultError.notFound }
+            try await kwContents.removeAttachment(from: currentItem, id: attachmentID, call)
+        }
+        // 2. Best-effort DELETE blob
+        _ = try? await authorized { _, token in try? await kwAPI.deleteAttachmentBlob(itemID: item.id, aid: attachmentID, token: token) }
     }
 
     private static func downloadRaw(_ url: URL) async throws -> Data {

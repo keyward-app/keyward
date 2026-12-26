@@ -49,7 +49,18 @@ struct KeywardRecord: ItemRecord {
         payload()?["password_history"].array.compactMap { entry in entry["password"].text.map { ($0, entry["replaced_at"].text ?? "") } } ?? []
     }
 
-    var attachments: [Attachment] { [] }
+    var attachments: [Attachment] {
+        guard let list = payload()?["attachments"].array, !list.isEmpty else { return [] }
+        return list.compactMap { entry in
+            guard let aid = entry["id"].text,
+                  let name = entry["name"].text,
+                  let keyB64 = entry["key"].text,
+                  let keyData = Data(base64Encoded: keyB64),
+                  keyData.count == 32,
+                  let size = entry["size"].int else { return nil }
+            return Attachment(id: aid, fileName: name, size: Int64(size), attachmentKey: SymmetricKey(data: keyData))
+        }
+    }
 
     /// `cardholderName` is `cardholder_name` there, as every name in its API.
     static func wire(_ field: String) -> String {

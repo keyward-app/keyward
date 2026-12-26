@@ -122,6 +122,27 @@ struct KeywardContents: VaultContents {
 
     func add(_ entries: [VaultFile.Entry], _ call: Call) async throws { try await addEach(entries, call) }
 
+    // MARK: Attachments
+
+    /// Exposed for testing only: the SymmetricKey for a vault by its id.
+    func vaultKey(for vaultID: String) -> SymmetricKey? { vaults[vaultID]?.key }
+
+    func addAttachment(to item: Item, id: String, name: String, size: Int64, keyBase64: String, _ call: Call) async throws {
+        let record = try item.keyward()
+        guard var payload = record.payload() else { throw VaultError.damaged }
+        var list = payload["attachments"].array
+        list.append(["id": .string(id), "name": .string(name), "size": .int(Int64(size)), "key": .string(keyBase64)])
+        payload["attachments"] = .array(list)
+        try await replace(item, payload, favorite: item.isFavorite, folderID: item.folderID, call)
+    }
+
+    func removeAttachment(from item: Item, id: String, _ call: Call) async throws {
+        let record = try item.keyward()
+        guard var payload = record.payload() else { throw VaultError.damaged }
+        payload["attachments"] = .array(payload["attachments"].array.filter { $0["id"].text != id })
+        try await replace(item, payload, favorite: item.isFavorite, folderID: item.folderID, call)
+    }
+
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws {
         guard let folder = raw["folders"].array.first(where: { $0["id"].text == id }) else { throw VaultError.notFound }
         let vault = try vault(folder["vault_id"].text)
