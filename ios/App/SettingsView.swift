@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var leaving = false
     @State private var fills = true
+    @State private var picking = false
 
     private func avatar(_ account: Account?, _ size: CGFloat) -> some View {
         let email = account?.email ?? ""
@@ -56,6 +57,8 @@ struct SettingsView: View {
             Section {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
                 NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
+                Button { picking = true } label: { Label("Open a KeePass file", systemImage: "lock.doc") }
+                    .foregroundStyle(.primary)
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }
@@ -73,6 +76,9 @@ struct SettingsView: View {
         .listSectionSpacing(.compact)
         .page().spokenTitle("Settings").navigationBarTitleDisplayMode(.inline)
         .task { fills = await ASCredentialIdentityStore.shared.state().isEnabled }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { picked in
+            Task { await model.openKeePass(picked) }
+        }
         .alert("Sign out and erase the vault from this phone?", isPresented: $leaving) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
             Button("Cancel", role: .cancel) {}

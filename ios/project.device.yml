@@ -23,6 +23,8 @@ targets:
     sources: [App, Shared, Resources]
     dependencies:
       - package: KeywardKit
+      - package: KeywardKit
+        product: KeywardKdbx
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: dev.loper.keyward } }
     info:
       path: App/Info.plist

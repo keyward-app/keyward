@@ -4,11 +4,20 @@ import PackageDescription
 let package = Package(
     name: "KeywardKit",
     platforms: [.iOS(.v18), .macOS(.v15)],
-    products: [.library(name: "KeywardKit", targets: ["KeywardKit"])],
+    products: [
+        .library(name: "KeywardKit", targets: ["KeywardKit"]),
+        // Separate from KeywardKit and linked by the app only: the AutoFill extension's memory limit is tight.
+        .library(name: "KeywardKdbx", targets: ["KeywardKdbx"]),
+    ],
     targets: [
         .target(name: "CArgon2", cSettings: [.define("ARGON2_NO_THREADS")]),
         .target(name: "CSealedBox", dependencies: ["CArgon2"]),
+        // If SwiftPM says Frameworks/Kdbxffi.xcframework does not exist, run scripts/ios-kdbx-xcframework.sh
+        // from the repository root (it also generates Sources/KeywardKdbx/Generated).
+        .binaryTarget(name: "kdbxffiFFI", path: "Frameworks/Kdbxffi.xcframework"),
+        .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"]),
         .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
     ]
 )
