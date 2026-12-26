@@ -151,6 +151,16 @@
         }
       }
     },
+    "Active %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активность: %@"
+          }
+        }
+      }
+    },
     "Add a field": {
       "localizations": {
         "ru": {
@@ -941,6 +951,16 @@
         }
       }
     },
+    "Device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройство"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "ru": {
@@ -1037,6 +1057,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Почта для кодов"
+          }
+        }
+      }
+    },
+    "End": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить"
+          }
+        }
+      }
+    },
+    "End %lld sessions?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить сеансы (%lld)?"
+          }
+        }
+      }
+    },
+    "End all %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить все %lld"
+          }
+        }
+      }
+    },
+    "End all other sessions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить все остальные сеансы"
+          }
+        }
+      }
+    },
+    "End the session": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить сеанс"
+          }
+        }
+      }
+    },
+    "End this session?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить этот сеанс?"
           }
         }
       }
@@ -1401,6 +1481,16 @@
         }
       }
     },
+    "Group by": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Группировать"
+          }
+        }
+      }
+    },
     "Has a passkey": {
       "localizations": {
         "ru": {
@@ -1467,6 +1557,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Я помню мастер-пароль и пройду второй шаг входа без этого телефона"
+          }
+        }
+      }
+    },
+    "IP address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP-адрес"
+          }
+        }
+      }
+    },
+    "IP at sign-in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP при входе"
           }
         }
       }
@@ -1667,6 +1777,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Язык"
+          }
+        }
+      }
+    },
+    "Last active": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последняя активность"
           }
         }
       }
@@ -2511,6 +2631,16 @@
         }
       }
     },
+    "Place": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место"
+          }
+        }
+      }
+    },
     "Postal code": {
       "localizations": {
         "ru": {
@@ -2851,6 +2981,16 @@
         }
       }
     },
+    "Sessions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеансы"
+          }
+        }
+      }
+    },
     "Set up": {
       "localizations": {
         "ru": {
@@ -2897,6 +3037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показать"
+          }
+        }
+      }
+    },
+    "Show all %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать все %lld"
           }
         }
       }
@@ -2967,6 +3117,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти на всех устройствах?"
+          }
+        }
+      }
+    },
+    "Signed in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход"
+          }
+        }
+      }
+    },
+    "Signed in %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход: %@"
+          }
+        }
+      }
+    },
+    "Signing in there again will need the master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы войти там снова, понадобится мастер-пароль."
           }
         }
       }
@@ -3357,6 +3537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Картинку не удалось открыть."
+          }
+        }
+      }
+    },
+    "The place is guessed from the IP address and may be wrong, above all with a VPN.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место определено по IP-адресу и может быть неточным, особенно с VPN."
           }
         }
       }
@@ -3761,6 +3951,16 @@
         }
       }
     },
+    "This server does not tell IP addresses and cannot end a single session.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сервер не сообщает IP-адреса и не умеет завершать отдельный сеанс."
+          }
+        }
+      }
+    },
     "Threads": {
       "localizations": {
         "ru": {
@@ -3977,6 +4177,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Неизвестно"
+          }
+        }
+      }
+    },
+    "Unknown address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неизвестный адрес"
+          }
+        }
+      }
+    },
+    "Unknown place": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неизвестное место"
           }
         }
       }
@@ -4287,6 +4507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Неверный мастер-пароль"
+          }
+        }
+      }
+    },
+    "You are signed in only here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход выполнен только здесь."
           }
         }
       }

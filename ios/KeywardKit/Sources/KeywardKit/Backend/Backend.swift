@@ -31,6 +31,12 @@ protocol Backend: Sendable {
     /// The server's own icon service, so no third party learns which sites are in the vault.
     func icon(domain: String, token: String) async throws -> Data?
 
+    /// Where the account is signed in, as far as this server tells.
+    func sessions(token: String) async throws -> [Session]
+    /// Ends these sessions only. Never called unless `endsOneSession`.
+    func endSessions(_ ids: [String], token: String) async throws
+    var endsOneSession: Bool { get }
+
     /// The key a password opens, without the network. `APIError.badPassword` when it does not.
     func key(password: String, account: Account) throws -> SymmetricKeyPair
     /// What the copy on this device is sealed with.
@@ -59,6 +65,9 @@ struct Done: Sendable {
 
 extension Backend {
     func revision(token: String) async throws -> JSON { .null }
+    func sessions(token: String) async throws -> [Session] { [] }
+    func endSessions(_ ids: [String], token: String) async throws { throw APIError.status(404) }
+    var endsOneSession: Bool { false }
 }
 
 /// An unlocked vault as one server keeps it. Writes only send: `Vault` brings the copy up to date after them.

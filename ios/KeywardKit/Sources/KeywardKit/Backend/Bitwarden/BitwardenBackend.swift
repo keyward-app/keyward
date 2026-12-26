@@ -31,6 +31,15 @@ struct BitwardenBackend: Backend {
     func sync(token: String) async throws -> JSON { try await api.sync(token: token) }
     func revision(token: String) async throws -> JSON { try await api.call("GET", ["accounts", "revision-date"], token: token) }
 
+    /// No addresses and no way to end one session: Bitwarden's API has neither.
+    func sessions(token: String) async throws -> [Session] {
+        try await api.call("GET", ["devices"], token: token)["data"].array.compactMap { d in
+            guard let id = d["id"].text else { return nil }
+            return Session(id: id, name: d["name"].text, family: .init(bitwarden: d["type"].int ?? -1), isCurrent: d["identifier"].text == api.deviceID,
+                           began: Session.date(d["creationDate"]), seen: Session.date(d["revisionDate"]))
+        }
+    }
+
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON {
         try await api.call(method, path, json: body, token: token)
     }

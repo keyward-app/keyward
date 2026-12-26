@@ -18,8 +18,10 @@ struct AccountSettingsView: View {
             if model.account?.server.kind == .bitwarden {
                 Section {
                     NavigationLink { TwoFactorView() } label: { Label("Two-step login", systemImage: "lock.shield") }
-                    NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
                 }
+            }
+            Section {
+                NavigationLink { SessionsView() } label: { Label("Sessions", systemImage: "laptopcomputer.and.iphone") }
             }
             Section {
                 DeleteAccountRow()
@@ -633,103 +635,6 @@ private struct RecoveryCodeView: View {
             failure = Failure(error); refusal += 1
         }
         busy = false
-    }
-}
-
-// MARK: - Devices
-
-private struct DevicesView: View {
-    @Environment(AppModel.self) private var model
-    @State private var devices: [DeviceInfo] = []
-    @State private var loading = false
-    @State private var failure: Failure?
-    @State private var showSignOutAll = false
-    @State private var signOutPassword = ""
-
-    var body: some View {
-        List {
-            if loading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            }
-            if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
-            }
-            if !devices.isEmpty {
-                Section {
-                    ForEach(devices) { device in
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text(verbatim: device.name ?? family(device)).font(.body)
-                                if device.isCurrent {
-                                    Text("This device").font(.caption).foregroundStyle(.secondary)
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
-                                        .background(.secondary.opacity(0.15), in: .capsule)
-                                }
-                            }
-                            Text(verbatim: family(device)).font(.footnote).foregroundStyle(.secondary)
-                            if let date = device.creationDate {
-                                Text(verbatim: formattedDate(date)).font(.footnote).foregroundStyle(.tertiary)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-            Section {
-                Button(role: .destructive) { showSignOutAll = true } label: {
-                    Label("Sign out everywhere", systemImage: "arrow.right.square").foregroundStyle(.red)
-                }
-                .accessibilityLabel("Sign out everywhere")
-            }
-        }
-        .listSectionSpacing(.compact)
-        .page().spokenTitle("Devices").navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-        .alert("Sign out of all devices?", isPresented: $showSignOutAll) {
-            SecureField("Master password", text: $signOutPassword)
-            Button("Sign out everywhere", role: .destructive) {
-                let pw = signOutPassword; signOutPassword = ""
-                Task { await signOutAll(password: pw) }
-            }
-            Button("Cancel", role: .cancel) { signOutPassword = "" }
-        } message: {
-            Text("Every session ends, including this one.")
-        }
-    }
-
-    private func load() async {
-        guard let vault = model.vault else { return }
-        loading = true
-        do { devices = try await vault.listDevices().sorted { $0.isCurrent && !$1.isCurrent } }
-        catch { failure = Failure(error) }
-        loading = false
-    }
-
-    private func signOutAll(password: String) async {
-        guard let vault = model.vault else { return }
-        do {
-            try await vault.signOutEverywhere(password: password)
-            await model.signOut()
-        } catch { failure = Failure(error) }
-    }
-
-    private func family(_ device: DeviceInfo) -> String {
-        switch device.family {
-        case .phone: String(spoken: "Phone")
-        case .browser: String(spoken: "Browser")
-        case .desktop: String(spoken: "Computer")
-        case .commandLine: String(spoken: "Command line")
-        case .other: String(spoken: "Other device")
-        }
-    }
-
-    private func formattedDate(_ iso: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) {
-            return date.formatted(date: .abbreviated, time: .omitted)
-        }
-        return iso
     }
 }
 

@@ -36,27 +36,6 @@ public struct EmailTwoFactorSetup: Sendable {
     let verification: JSON
 }
 
-public struct DeviceInfo: Identifiable, Sendable {
-    public let id: String
-    public let name: String?
-    public let kind: Int
-    public let creationDate: String?
-    public let isCurrent: Bool
-
-    public enum Family: Sendable { case phone, browser, desktop, commandLine, other }
-
-    /// Bitwarden's DeviceType, by number.
-    public var family: Family {
-        switch kind {
-        case 0, 1, 15: .phone
-        case 2...5, 9...13, 17...20: .browser
-        case 6...8, 16: .desktop
-        case 23...25: .commandLine
-        default: .other
-        }
-    }
-}
-
 // MARK: - Vault account operations
 
 extension Vault {
@@ -186,17 +165,19 @@ extension Vault {
         return code
     }
 
-    // MARK: Devices (Bitwarden only)
+    // MARK: Sessions
 
-    public func listDevices() async throws -> [DeviceInfo] {
-        guard account.server.kind == .bitwarden else { return [] }
-        let deviceID = try storage.deviceID()
-        let v = try await online { try await $0.call("GET", ["devices"], nil, token: $1) }
-        return v["data"].array.compactMap { d in
-            guard let id = d["id"].text else { return nil }
-            return DeviceInfo(id: id, name: d["name"].text, kind: d["type"].int ?? 0,
-                              creationDate: d["creationDate"].text, isCurrent: d["identifier"].text == deviceID)
+    public nonisolated var endsOneSession: Bool { backend.endsOneSession }
+
+    /// This device first, then the ones seen last.
+    public func sessions() async throws -> [Session] {
+        try await online { try await $0.sessions(token: $1) }.sorted {
+            $0.isCurrent != $1.isCurrent ? $0.isCurrent : ($0.seen ?? $0.began ?? .distantPast) > ($1.seen ?? $1.began ?? .distantPast)
         }
+    }
+
+    public func endSessions(_ ids: [String]) async throws {
+        try await online { try await $0.endSessions(ids, token: $1) }
     }
 
     public func signOutEverywhere(password: String) async throws {

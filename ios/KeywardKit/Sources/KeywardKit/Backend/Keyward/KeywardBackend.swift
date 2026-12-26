@@ -23,7 +23,8 @@ struct KeywardAPI: Sendable {
 
     func login(email: String, authHash: String) async throws -> (tokens: Tokens, protectedKey: String) {
         do {
-            let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID)])
+            let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID),
+                                                   "device_name": "keyward iOS", "platform": "ios"])
             guard let key = v["protected_private_key"].text else { throw APIError.unreadable }
             return (try Self.tokens(v), key)
         } catch APIError.unauthorized { throw APIError.badPassword }
@@ -125,6 +126,23 @@ struct KeywardBackend: Backend {
 
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON {
         try await api.call(method, path, body, token: token)
+    }
+
+    var endsOneSession: Bool { true }
+
+    func sessions(token: String) async throws -> [Session] {
+        guard case .array(let all) = try await api.call("GET", ["auth", "sessions"], token: token)["sessions"] else { throw APIError.unreadable }
+        return try all.map { s in
+            guard let id = s["id"].text else { throw APIError.unreadable }
+            let place = s["place"]["country"].text.map { Session.Place(country: $0, city: s["place"]["city"].text) }
+            return Session(id: id, name: s["device_name"].text, family: .init(keyward: s["platform"].text), isCurrent: s["current"] == .bool(true),
+                           began: Session.date(s["created_at"]), seen: Session.date(s["last_seen_at"]),
+                           firstAddress: s["created_ip"].text, address: s["last_ip"].text, place: place)
+        }
+    }
+
+    func endSessions(_ ids: [String], token: String) async throws {
+        _ = try await api.call("POST", ["auth", "sessions", "revoke"], ["ids": .array(ids.map(JSON.string))], token: token)
     }
 
     func icon(domain: String, token: String) async throws -> Data? { try await api.icon(domain: domain, token: token) }

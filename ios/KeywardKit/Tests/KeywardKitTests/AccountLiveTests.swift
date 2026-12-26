@@ -59,7 +59,7 @@ import Testing
         #expect(try storage.account()?.kdf != now)
 
         if server.kind == .bitwarden {
-            #expect(try await vault.listDevices().contains { $0.isCurrent }, "this phone is in the list")
+            #expect(try await vault.sessions().contains { $0.isCurrent }, "this phone is in the list")
             let setup = try await vault.authenticatorSetup(password: second)
             let code = try #require(TOTP(setup.key)).code()
             try await vault.authenticatorEnable(password: second, setup: setup, code: code)
