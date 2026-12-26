@@ -10,6 +10,12 @@ pub mod crypto;
 mod keyward;
 pub use keyward::recovery::NewPhrase;
 pub use keyward_kw::client::is_secure as keyward_address_is_secure;
+
+/// Validate a recovery phrase typed by the user. Returns an error key if the
+/// words are wrong before any network call.
+pub fn parse_recovery_phrase(typed: &str) -> anyhow::Result<()> {
+    keyward::recovery::parse(typed).map(|_| ())
+}
 mod legacy;
 mod session;
 mod sync;
