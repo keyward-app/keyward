@@ -25,7 +25,7 @@ use super::KwSession;
 type Key = Zeroizing<[u8; 32]>;
 
 /// Payload names with a place of their own; anything else is a field.
-const KNOWN: [&str; 11] = [
+pub(super) const KNOWN: [&str; 11] = [
     "name", "notes", "url", "urls", "fields", "passkeys", "password_history", "reprompt", "schema_version", "tags",
     "folder_id",
 ];
@@ -35,7 +35,7 @@ const IDENTITY: [&str; 18] = [
     "address2", "address3", "city", "state", "postal_code", "country", "ssn", "passport_number", "license_number",
 ];
 
-fn own_names(kind: ItemKind) -> &'static [&'static str] {
+pub(super) fn own_names(kind: ItemKind) -> &'static [&'static str] {
     match kind {
         ItemKind::Login => &["username", "password", "totp"],
         ItemKind::Card => &CARD,
@@ -45,7 +45,7 @@ fn own_names(kind: ItemKind) -> &'static [&'static str] {
     }
 }
 
-fn kind_of(item_type: &str) -> ItemKind {
+pub(super) fn kind_of(item_type: &str) -> ItemKind {
     match item_type {
         "login" => ItemKind::Login,
         "card" => ItemKind::Card,
@@ -55,7 +55,7 @@ fn kind_of(item_type: &str) -> ItemKind {
     }
 }
 
-fn plain(v: &Value) -> Option<String> {
+pub(super) fn plain(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
@@ -64,21 +64,22 @@ fn plain(v: &Value) -> Option<String> {
     }
 }
 
-fn text(p: &Value, name: &str) -> Option<String> {
+pub(super) fn text(p: &Value, name: &str) -> Option<String> {
     p.get(name).and_then(plain).filter(|s| !s.is_empty())
 }
 
-struct Place {
-    org_id: String,
-    key: Key,
-    personal: bool,
-    read_only: bool,
+pub(super) struct Place {
+    pub(super) org_id: String,
+    pub(super) key: Key,
+    pub(super) key_version: i32,
+    pub(super) personal: bool,
+    pub(super) read_only: bool,
     name: Option<String>,
 }
 
 pub(crate) struct Contents<'a> {
-    sync: &'a keyward_kw::model::SyncResp,
-    places: HashMap<String, Place>,
+    pub(super) sync: &'a keyward_kw::model::SyncResp,
+    pub(super) places: HashMap<String, Place>,
     org_names: HashMap<String, String>,
 }
 
@@ -121,13 +122,14 @@ impl<'a> Contents<'a> {
                     read_only: vault.role != "write",
                     name: name_of(&vault.name_enc, &key),
                     key,
+                    key_version: vault.key_version,
                 },
             );
         }
         Some(Self { sync, places, org_names })
     }
 
-    fn payload(&self, item: &ItemDto) -> Option<(Value, &Place)> {
+    pub(super) fn payload(&self, item: &ItemDto) -> Option<(Value, &Place)> {
         let place = self.places.get(&item.vault_id)?;
         let aad = item_aad(&item.vault_id, &item.id, &item.item_type);
         let bytes = Zeroizing::new(open(&item.data_enc, &place.key, &aad).ok()?);

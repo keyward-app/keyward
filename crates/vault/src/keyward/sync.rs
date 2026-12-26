@@ -6,7 +6,7 @@ use keyward_kw::client::{Api, Error};
 
 use crate::session::Session;
 
-fn failed(e: Error) -> anyhow::Error {
+pub(super) fn failed(e: Error) -> anyhow::Error {
     match e {
         Error::Unauthorized => keyward_core::fault!("err.sessionEnded"),
         Error::Insecure => keyward_core::fault!("err.serverNeedsHttps"),
@@ -16,7 +16,7 @@ fn failed(e: Error) -> anyhow::Error {
 
 /// Trades the refresh token for a new pair and saves it before anything else is
 /// asked: the server takes the old one back as theft and ends the session.
-async fn refresh(
+pub(super) async fn refresh(
     api: &Api,
     db: &mut Session,
     persist: &mut impl FnMut(&Session) -> anyhow::Result<()>,

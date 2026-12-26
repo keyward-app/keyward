@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::model::{LoginResp, PreloginResp, RefreshResp, SyncResp};
+use crate::model::{FolderDto, ItemDto, LoginResp, PreloginResp, RefreshResp, SyncResp};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -184,6 +184,79 @@ impl Api {
         org.get("is_personal")
             .and_then(Value::as_bool)
             .ok_or_else(|| Error::Other { status: 200, message: "the organisation has no is_personal".into() })
+    }
+
+    /// One authenticated call. A body goes as JSON.
+    async fn authed(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        access_token: &str,
+        body: Option<&Value>,
+    ) -> Result<reqwest::Response, Error> {
+        let mut req = self.http.request(method, self.url(path)).bearer_auth(access_token);
+        if let Some(body) = body {
+            req = req.json(body);
+        }
+        req.send().await.map_err(|e| Error::Unreachable(e.to_string()))
+    }
+
+    /// A call whose answer is a status and nothing else (200, 204).
+    async fn authed_empty(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        access_token: &str,
+    ) -> Result<(), Error> {
+        let res = self.authed(method, path, access_token, None).await?;
+        let status = res.status().as_u16();
+        if (200..300).contains(&status) {
+            return Ok(());
+        }
+        Err(classify(status, &res.text().await.unwrap_or_default()))
+    }
+
+    /// Creates an item; `body` is what the server's `POST /items` takes.
+    pub async fn create_item(&self, access_token: &str, body: &Value) -> Result<ItemDto, Error> {
+        parse(self.authed(reqwest::Method::POST, "/items", access_token, Some(body)).await?).await
+    }
+
+    /// Replaces an item; `body` carries the `revision_date` it was based on,
+    /// and a stale one is a [`Error::Conflict`].
+    pub async fn update_item(&self, access_token: &str, id: &str, body: &Value) -> Result<ItemDto, Error> {
+        parse(self.authed(reqwest::Method::PUT, &format!("/items/{id}"), access_token, Some(body)).await?).await
+    }
+
+    pub async fn trash_item(&self, access_token: &str, id: &str) -> Result<(), Error> {
+        self.authed_empty(reqwest::Method::DELETE, &format!("/items/{id}"), access_token).await
+    }
+
+    pub async fn restore_item(&self, access_token: &str, id: &str) -> Result<(), Error> {
+        self.authed_empty(reqwest::Method::POST, &format!("/items/{id}/restore"), access_token).await
+    }
+
+    pub async fn delete_item_forever(&self, access_token: &str, id: &str) -> Result<(), Error> {
+        self.authed_empty(reqwest::Method::DELETE, &format!("/items/{id}/hard"), access_token).await
+    }
+
+    pub async fn create_folder(&self, access_token: &str, vault_id: &str, name_enc: &str) -> Result<FolderDto, Error> {
+        let body = serde_json::json!({ "vault_id": vault_id, "name_enc": name_enc });
+        parse(self.authed(reqwest::Method::POST, "/folders", access_token, Some(&body)).await?).await
+    }
+
+    pub async fn rename_folder(
+        &self,
+        access_token: &str,
+        id: &str,
+        name_enc: &str,
+        revision_date: &str,
+    ) -> Result<FolderDto, Error> {
+        let body = serde_json::json!({ "name_enc": name_enc, "revision_date": revision_date });
+        parse(self.authed(reqwest::Method::PUT, &format!("/folders/{id}"), access_token, Some(&body)).await?).await
+    }
+
+    pub async fn delete_folder(&self, access_token: &str, id: &str) -> Result<(), Error> {
+        self.authed_empty(reqwest::Method::DELETE, &format!("/folders/{id}"), access_token).await
     }
 
     /// The platform string for the current build target.

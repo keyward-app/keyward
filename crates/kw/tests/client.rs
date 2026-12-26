@@ -343,3 +343,71 @@ async fn a_redirect_does_not_carry_the_password_proof_away() {
     assert!(Api::new(&base).unwrap().login("me@example.com", "proof", &device).await.is_err());
     assert!(other.accept().is_err(), "the redirect was followed");
 }
+
+// ── Writes ────────────────────────────────────────────────────────────────────
+
+const ITEM: &str = r#"{"id":"i1","vault_id":"v1","folder_id":null,"item_type":"login","data_enc":"d","key_version":1,"meta":{},"favorite":false,"archived_at":null,"deleted_at":null,"blind_idx":[],"revision_date":"2024-01-02","revision":6}"#;
+const FOLDER: &str = r#"{"id":"f9","vault_id":"v1","name_enc":"n","revision_date":"2024-01-02","revision":6}"#;
+
+/// Every write call goes to the method and path the server routes, with its body as given.
+#[tokio::test]
+async fn writes_hit_the_right_method_and_path_with_their_body() {
+    let seen: Arc<Mutex<Vec<String>>> = Default::default();
+    let log = seen.clone();
+    let base = serve(Arc::new(move |method, path, _, body| {
+        log.lock().unwrap().push(format!("{method} {path} {body}"));
+        match (method, path) {
+            ("POST", "/api/v1/items") => (201, ITEM),
+            ("PUT", "/api/v1/items/i1") => (200, ITEM),
+            ("POST", "/api/v1/folders") => (201, FOLDER),
+            ("PUT", "/api/v1/folders/f9") => (200, FOLDER),
+            ("DELETE", "/api/v1/items/i1/hard" | "/api/v1/folders/f9") => (204, ""),
+            ("DELETE", "/api/v1/items/i1") | ("POST", "/api/v1/items/i1/restore") => (200, ""),
+            _ => (404, "{}"),
+        }
+    }))
+    .await;
+    let api = Api::new(&base).unwrap();
+    let body = serde_json::json!({"item_id": "i1", "revision_date": "2024-01-01"});
+
+    assert_eq!(api.create_item("t", &body).await.unwrap().revision_date, "2024-01-02");
+    api.update_item("t", "i1", &body).await.unwrap();
+    api.trash_item("t", "i1").await.unwrap();
+    api.restore_item("t", "i1").await.unwrap();
+    api.delete_item_forever("t", "i1").await.unwrap();
+    assert_eq!(api.create_folder("t", "v1", "n").await.unwrap().id, "f9");
+    api.rename_folder("t", "f9", "n2", "2024-01-01").await.unwrap();
+    api.delete_folder("t", "f9").await.unwrap();
+
+    let b = body.to_string();
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            format!("POST /api/v1/items {b}"),
+            format!("PUT /api/v1/items/i1 {b}"),
+            "DELETE /api/v1/items/i1 ".to_string(),
+            "POST /api/v1/items/i1/restore ".to_string(),
+            "DELETE /api/v1/items/i1/hard ".to_string(),
+            r#"POST /api/v1/folders {"name_enc":"n","vault_id":"v1"}"#.to_string(),
+            r#"PUT /api/v1/folders/f9 {"name_enc":"n2","revision_date":"2024-01-01"}"#.to_string(),
+            "DELETE /api/v1/folders/f9 ".to_string(),
+        ]
+    );
+}
+
+/// What the server refuses with comes back as the error of its kind.
+#[tokio::test]
+async fn write_errors_are_classified() {
+    for (status, reply, want) in [
+        (409, r#"{"error":{"code":"conflict","message":"stale"}}"#, "conflict: stale"),
+        (401, r#"{"error":{"code":"unauthorized","message":"x"}}"#, "unauthorized"),
+        (403, r#"{"error":{"code":"forbidden","message":"read only"}}"#, "server error 403: read only"),
+    ] {
+        let base = serve(Arc::new(move |_, _, _, _| (status, reply))).await;
+        let api = Api::new(&base).unwrap();
+        let body = serde_json::json!({});
+        assert_eq!(api.update_item("t", "i1", &body).await.unwrap_err().to_string(), want);
+        assert_eq!(api.trash_item("t", "i1").await.unwrap_err().to_string(), want);
+        assert_eq!(api.delete_folder("t", "f9").await.unwrap_err().to_string(), want);
+    }
+}

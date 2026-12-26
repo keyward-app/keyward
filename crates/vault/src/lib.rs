@@ -769,6 +769,9 @@ impl Vault {
     /// is not lost.
     /// Moves an item into the trash.
     pub async fn trash_item(&self, entry_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_trash_item(entry_id).await;
+        }
         self.bitwarden_only()?;
         self.retry_write(|server, token| {
             let id = entry_id.to_string();
@@ -782,6 +785,9 @@ impl Vault {
 
     /// Brings an item back out of the trash.
     pub async fn restore_item(&self, entry_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_restore_item(entry_id).await;
+        }
         self.bitwarden_only()?;
         self.retry_write(|server, token| {
             let id = entry_id.to_string();
@@ -799,6 +805,9 @@ impl Vault {
     /// item to a single press, and the interface must have nothing of the
     /// kind.
     pub async fn purge_items(&self, entry_ids: &[String]) -> anyhow::Result<usize> {
+        if self.is_keyward() {
+            return self.kw_purge_items(entry_ids).await;
+        }
         self.bitwarden_only()?;
         if entry_ids.is_empty() {
             return Ok(0);
@@ -841,6 +850,9 @@ impl Vault {
         collection_ids: Vec<String>,
         edit: ItemEdit,
     ) -> anyhow::Result<String> {
+        if self.is_keyward() {
+            return self.kw_create_item(kind, folder_id, org_id, collection_ids, edit).await;
+        }
         self.bitwarden_only()?;
         let name = edit.name.clone().unwrap_or_default();
         if name.trim().is_empty() {
@@ -1101,6 +1113,9 @@ impl Vault {
     }
 
     pub async fn update_item(&self, entry_id: &str, edit: ItemEdit) -> anyhow::Result<PendingEdit> {
+        if self.is_keyward() {
+            return self.kw_update_item(entry_id, edit).await;
+        }
         self.bitwarden_only()?;
         if edit.is_empty() {
             return Err(keyward_core::fault!("err.nothingToSave"));
@@ -1943,6 +1958,9 @@ impl Vault {
 
     /// Creates a folder of one's own.
     pub async fn create_folder(&self, name: &str) -> anyhow::Result<String> {
+        if self.is_keyward() {
+            return self.kw_create_folder(name).await;
+        }
         self.bitwarden_only()?;
         let sealed = self.user_text(name)?;
         let (server, token) = self.server_and_token()?;
@@ -1953,6 +1971,9 @@ impl Vault {
     }
 
     pub async fn rename_folder(&self, folder_id: &str, name: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_rename_folder(folder_id, name).await;
+        }
         self.bitwarden_only()?;
         let sealed = self.user_text(name)?;
         let (server, token) = self.server_and_token()?;
@@ -1963,6 +1984,9 @@ impl Vault {
 
     /// Deletes a folder. Its items stay, without a folder.
     pub async fn delete_folder(&self, folder_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_delete_folder(folder_id).await;
+        }
         self.bitwarden_only()?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::folders::delete(&server, &token, folder_id).await?;
@@ -2820,7 +2844,8 @@ mod keyward_account_tests {
     async fn a_method_of_bitwarden_is_not_supported_by_a_keyward_server() {
         let mut v = Vault::for_account(Account::with_kind("http://127.0.0.1:1", "me@example.net", None, ServerKind::Keyward));
         let refused = [
-            ("trash_item", v.trash_item("i").await.err()),
+            ("set_item_collections", v.set_item_collections("i", vec![]).await.err()),
+            ("set_hosts", v.set_hosts("i", "h").await.err()),
             ("create_org", v.create_org("n", "a@b.c").await.err()),
             ("create_collection", v.create_collection("o", "n").await.err()),
             ("two_factor_status", v.two_factor_status().await.err()),
@@ -2838,5 +2863,28 @@ mod keyward_account_tests {
         // A Bitwarden account does not meet the guard.
         let bw = Vault::for_account(Account::new("http://127.0.0.1:1", "me@example.net", None));
         assert!(bw.bitwarden_only().is_ok());
+    }
+
+    /// The writes a keyward account does have are not met by the guard: a
+    /// locked vault is what stops them, before any request.
+    #[tokio::test]
+    async fn the_writes_a_keyward_server_supports_reach_its_code() {
+        let v = Vault::for_account(Account::with_kind("http://127.0.0.1:1", "me@example.net", None, ServerKind::Keyward));
+        let edit = || ItemEdit { name: Some("n".into()), ..Default::default() };
+        let ids = ["i".to_string()];
+        let refused = [
+            ("trash_item", v.trash_item("i").await.err()),
+            ("restore_item", v.restore_item("i").await.err()),
+            ("purge_items", v.purge_items(&ids).await.err()),
+            ("create_item", v.create_item(1, None, None, vec![], edit()).await.err()),
+            ("update_item", v.update_item("i", edit()).await.err()),
+            ("create_folder", v.create_folder("n").await.err()),
+            ("rename_folder", v.rename_folder("f", "n").await.err()),
+            ("delete_folder", v.delete_folder("f").await.err()),
+        ];
+        for (method, err) in refused {
+            let err = err.unwrap_or_else(|| panic!("{method} went through"));
+            assert_eq!(err.to_string(), "err.vaultLocked", "{method}");
+        }
     }
 }
