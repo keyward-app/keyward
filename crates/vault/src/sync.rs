@@ -28,7 +28,7 @@ pub(crate) fn invalidate<T>(id: &str, forget: impl FnOnce() -> T) -> T {
 }
 
 pub(crate) async fn synchronize(
-    id: &str, server: &str, identity: &str,
+    id: &str, server: &str, identity: &str, kind: keyward_core::accounts::ServerKind,
     load: impl FnOnce() -> anyhow::Result<Session>,
     mut persist: impl FnMut(&Session) -> anyhow::Result<()>,
 ) -> anyhow::Result<usize> {
@@ -40,13 +40,18 @@ pub(crate) async fn synchronize(
         let _publication = lock.publication.lock().unwrap_or_else(|e| e.into_inner());
         (load()?, lock.epoch.load(std::sync::atomic::Ordering::SeqCst))
     };
-    run(server, identity, &mut db, |db| {
+    let persist = |db: &Session| {
         let _publication = lock.publication.lock().unwrap_or_else(|e| e.into_inner());
         if lock.epoch.load(std::sync::atomic::Ordering::SeqCst) != epoch {
             return Err(keyward_core::fault!("err.sessionEnded"));
         }
         persist(db)
-    }).await
+    };
+    // A keyward account never reaches Bitwarden's request code.
+    match kind {
+        keyward_core::accounts::ServerKind::Keyward => crate::keyward::sync::run(server, &mut db, persist).await,
+        keyward_core::accounts::ServerKind::Bitwarden => run(server, identity, &mut db, persist).await,
+    }
 }
 
 async fn refresh(identity: &str, db: &mut Session, persist: &mut impl FnMut(&Session) -> anyhow::Result<()>) -> anyhow::Result<()> {
@@ -202,10 +207,10 @@ mod tests {
             (200,serde_json::json!({"access_token":fresh,"refresh_token":"rotated"}).to_string()),
             (200,body()),(200,body())]);
         let saved = Arc::new(Mutex::new(session()));
-        let first = synchronize("concurrent-test",&url,&url,
+        let first = synchronize("concurrent-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().clone()),
             |db| { *saved.lock().unwrap()=db.clone(); Ok(()) });
-        let second = synchronize("concurrent-test",&url,&url,
+        let second = synchronize("concurrent-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().clone()),
             |db| { *saved.lock().unwrap()=db.clone(); Ok(()) });
         let (first,second) = tokio::join!(first,second);
@@ -253,7 +258,7 @@ mod tests {
             }
         });
         let saved = Arc::new(Mutex::new(Some(session())));
-        let operation = synchronize("logout-test",&url,&url,
+        let operation = synchronize("logout-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().as_ref().unwrap().clone()),
             |db| { *saved.lock().unwrap()=Some(db.clone()); Ok(()) });
         let logout = async {

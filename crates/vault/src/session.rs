@@ -66,15 +66,25 @@ pub(crate) struct Session {
     pub entries: Vec<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snapshot: Option<keyward_bw::Sync>,
+    /// What a keyward-server account keeps; Bitwarden's members above stay
+    /// empty for it, and a Bitwarden session has none of this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyward: Option<crate::keyward::KwSession>,
 }
 impl Session {
     #[cfg(test)]
     pub fn new() -> Self { Self::default() }
     pub fn needs_login(&self) -> bool {
+        if let Some(kw) = &self.keyward {
+            return self.access_token.is_none() || self.refresh_token.is_none() || kw.user_id.is_empty();
+        }
         self.access_token.is_none() || self.refresh_token.is_none() || self.iterations.is_none()
             || self.kdf.is_none() || self.protected_key.is_none()
     }
     pub fn entry_count(&self) -> usize {
+        if let Some(kw) = &self.keyward {
+            return kw.sync.as_ref().map_or(0, |s| s.items.len());
+        }
         self.snapshot.as_ref().map(|s| s.ciphers.len()).unwrap_or(self.entries.len())
     }
 }
@@ -542,6 +552,22 @@ pub(crate) mod tests {
         numeric["kdf"] = serde_json::json!(9);
         assert!(serde_json::from_value::<Session>(numeric).is_err());
         assert!(serde_json::from_str::<Session>("{}").is_err(), "truncated metadata is not a fresh empty session");
+    }
+
+    #[test]
+    fn bitwarden_session_file_unchanged() {
+        // A Bitwarden session writes no `keyward` member, so a file from before
+        // the member existed and one written now are the same bytes; and the
+        // old file reads with none.
+        let mut db = session("r");
+        db.kdf = Some(KdfType::Pbkdf2);
+        db.protected_key = Some("2.k".into());
+        let written = serde_json::to_value(&db).unwrap();
+        assert!(written.get("keyward").is_none());
+        let back: Session = serde_json::from_value(written.clone()).unwrap();
+        assert!(back.keyward.is_none());
+        assert_eq!(serde_json::to_value(&back).unwrap(), written);
+        assert!(!back.needs_login());
     }
 
     #[test]

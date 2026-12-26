@@ -705,6 +705,7 @@ impl crate::Vault {
     /// sensor: a passkey the site already knows, a target that is not a live
     /// login.
     pub fn passkey_check(&self, req: &CreationRequest, target: &PasskeyTarget) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let snapshot = self.snapshot();
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         check_excluded(&snapshot, &ring, req)?;
@@ -737,6 +738,7 @@ impl crate::Vault {
         req: &AssertionRequest,
         verified: bool,
     ) -> anyhow::Result<Assertion> {
+        self.bitwarden_only()?;
         let snapshot = self.snapshot();
         let cipher = snapshot
             .ciphers
@@ -766,6 +768,7 @@ impl crate::Vault {
         target: &PasskeyTarget,
         verified: bool,
     ) -> anyhow::Result<Attestation> {
+        self.bitwarden_only()?;
         let snapshot = self.snapshot();
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         check_excluded(&snapshot, &ring, req)?;

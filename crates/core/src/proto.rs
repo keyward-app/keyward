@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::Account;
+use crate::accounts::{Account, ServerKind};
 use crate::detail::{ItemDetail, SecretField};
 use crate::edits::{ItemEdit, PendingEdit};
 use crate::items::Catalog;
@@ -45,6 +45,10 @@ pub enum Request {
         /// installations it is not.
         #[serde(default)]
         identity_url: Option<String>,
+        /// The kind of server. Old clients that do not send this default to
+        /// Bitwarden.
+        #[serde(default)]
+        kind: Option<ServerKind>,
     },
     /// The current settings, so that the form can open already filled in.
     Config,
@@ -491,7 +495,7 @@ impl std::fmt::Debug for Request {
             Self::Accounts => write!(f, "Accounts"),
             Self::SwitchAccount { id } => write!(f, "SwitchAccount {{ id: {id:?} }}"),
             Self::Logout { id } => write!(f, "Logout {{ id: {id:?} }}"),
-            Self::Setup { base_url, email, identity_url } => write!(
+            Self::Setup { base_url, email, identity_url, .. } => write!(
                 f,
                 "Setup {{ base_url: {base_url:?}, email: {email:?}, identity_url: {identity_url:?} }}"
             ),
@@ -983,5 +987,20 @@ mod tests {
             payload: serde_json::json!({"token": "very-secret"}),
         };
         assert!(!format!("{r:?}").contains("very-secret"));
+    }
+
+    #[test]
+    fn setup_without_kind_parses_as_bitwarden() {
+        let json = r#"{"op":"setup","base_url":"https://vault.bitwarden.com","email":"me@x.com"}"#;
+        let req: Request = serde_json::from_str(json).unwrap();
+        assert!(matches!(req, Request::Setup { kind: None, .. }));
+    }
+
+    #[test]
+    fn setup_with_kind_keyward_stores_keyward() {
+        use crate::accounts::ServerKind;
+        let json = r#"{"op":"setup","base_url":"https://kw.example.com","email":"me@x.com","kind":"keyward"}"#;
+        let req: Request = serde_json::from_str(json).unwrap();
+        assert!(matches!(req, Request::Setup { kind: Some(ServerKind::Keyward), .. }));
     }
 }

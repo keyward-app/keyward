@@ -1,0 +1,273 @@
+//! HTTP client for keyward-server (/api/v1).
+//!
+//! Tokens and hashes are never logged.
+
+use std::time::Duration;
+
+use serde_json::Value;
+use thiserror::Error;
+
+use crate::model::{LoginResp, PreloginResp, RefreshResp, SyncResp};
+
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+// ── Error ─────────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Error)]
+pub enum Error {
+    /// Wrong email or password (server: `invalid_credentials`).
+    #[error("bad credentials")]
+    BadCredentials,
+    /// Valid request but the token is missing or expired (`unauthorized`).
+    #[error("unauthorized")]
+    Unauthorized,
+    /// Too many requests (429).
+    #[error("rate limited")]
+    RateLimited,
+    /// Server refused because KDF parameters are too weak.
+    #[error("KDF parameters too weak")]
+    WeakKdf,
+    /// Conflict (409): stale item or other resource conflict.
+    #[error("conflict: {0}")]
+    Conflict(String),
+    /// Network-level failure: server unreachable, TLS error, timeout.
+    #[error("server unreachable: {0}")]
+    Unreachable(String),
+    /// The address is not https: the password proof and tokens would travel in
+    /// the clear.
+    #[error("the server address is not https")]
+    Insecure,
+    /// Any other non-success response.
+    #[error("server error {status}: {message}")]
+    Other { status: u16, message: String },
+}
+
+// ── Device ────────────────────────────────────────────────────────────────────
+
+/// This device as the server records it.
+pub struct Device<'a> {
+    /// Stable UUID string identifying this installation.
+    pub id: &'a str,
+    /// Human-readable name shown in the account's device list.
+    pub name: &'a str,
+    /// OS platform string: `"macos"`, `"windows"`, or `"linux"`.
+    pub platform: &'a str,
+}
+
+// ── Api ───────────────────────────────────────────────────────────────────────
+
+/// Stateless HTTP client for one keyward-server base URL.
+///
+/// A `device_id` is generated once at construction and reused for every
+/// request that requires it (refresh), so the server sees one stable device.
+pub struct Api {
+    http: reqwest::Client,
+    base: String,
+    device_id: String,
+}
+
+impl Api {
+    /// Build a client targeting `base_url` (e.g. `"https://keys.example.com"`).
+    pub fn new(base_url: &str) -> Result<Self, Error> {
+        if !is_secure(base_url) {
+            return Err(Error::Insecure);
+        }
+        // No redirects: a 307 would carry the password proof to another host.
+        let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(TIMEOUT)
+            .user_agent(concat!("keyward/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        Ok(Self {
+            http,
+            base: base_url.trim_end_matches('/').to_owned(),
+            device_id: random_uuid(),
+        })
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}/api/v1{}", self.base, path)
+    }
+
+    /// Fetch the KDF parameters for `email` without sending credentials.
+    pub async fn prelogin(&self, email: &str) -> Result<PreloginResp, Error> {
+        let res = self
+            .http
+            .post(self.url("/prelogin"))
+            .json(&serde_json::json!({ "email": email }))
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    /// Exchange credentials for tokens.
+    ///
+    /// `auth_hash_b64` is the base64-encoded password hash the caller derived.
+    pub async fn login(
+        &self,
+        email: &str,
+        auth_hash_b64: &str,
+        device: &Device<'_>,
+    ) -> Result<LoginResp, Error> {
+        let body = serde_json::json!({
+            "email": email,
+            "auth_hash": auth_hash_b64,
+            "device_id": device.id,
+            "device_name": device.name,
+            "platform": device.platform,
+        });
+        let res = self
+            .http
+            .post(self.url("/login"))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    /// Rotate tokens using a refresh token.
+    pub async fn refresh(&self, refresh_token: &str) -> Result<RefreshResp, Error> {
+        let body = serde_json::json!({
+            "refresh_token": refresh_token,
+            "device_id": self.device_id,
+        });
+        let res = self
+            .http
+            .post(self.url("/refresh"))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    /// Invalidate the current session on the server.
+    pub async fn logout(&self, access_token: &str) -> Result<(), Error> {
+        let res = self
+            .http
+            .post(self.url("/logout"))
+            .bearer_auth(access_token)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        let status = res.status().as_u16();
+        if status == 204 || status == 200 {
+            return Ok(());
+        }
+        let body = res.text().await.unwrap_or_default();
+        Err(classify(status, &body))
+    }
+
+    /// Download all data changed since `since` (Unix ms). `None` = full sync.
+    pub async fn sync(
+        &self,
+        access_token: &str,
+        since: Option<i64>,
+    ) -> Result<SyncResp, Error> {
+        let mut req = self.http.get(self.url("/sync")).bearer_auth(access_token);
+        if let Some(ts) = since {
+            req = req.query(&[("since", ts)]);
+        }
+        let res = req.send().await.map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    /// Whether the organisation is the account's personal one (a sync does
+    /// not say).
+    pub async fn org_is_personal(&self, access_token: &str, org_id: &str) -> Result<bool, Error> {
+        let res = self
+            .http
+            .get(self.url(&format!("/orgs/{org_id}")))
+            .bearer_auth(access_token)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        let org: Value = parse(res).await?;
+        org.get("is_personal")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| Error::Other { status: 200, message: "the organisation has no is_personal".into() })
+    }
+
+    /// The platform string for the current build target.
+    pub fn platform() -> &'static str {
+        #[cfg(target_os = "macos")]
+        return "macos";
+        #[cfg(target_os = "windows")]
+        return "windows";
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        return "linux";
+    }
+}
+
+/// Whether the address keeps the traffic from being read on the way: https, or
+/// this computer itself.
+pub fn is_secure(base_url: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base_url) else { return false };
+    match url.scheme() {
+        "https" => url.host_str().is_some(),
+        "http" => matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+        _ => false,
+    }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+async fn parse<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Result<T, Error> {
+    let status = res.status().as_u16();
+    let body = res.text().await.unwrap_or_default();
+    if (200..300).contains(&status) {
+        return serde_json::from_str(&body)
+            .map_err(|e| Error::Other { status, message: format!("parse error: {e}") });
+    }
+    Err(classify(status, &body))
+}
+
+fn classify(status: u16, body: &str) -> Error {
+    let code = error_code(body);
+    match status {
+        401 if code.as_deref() == Some("invalid_credentials") => Error::BadCredentials,
+        401 => Error::Unauthorized,
+        429 => Error::RateLimited,
+        422 if code.as_deref() == Some("kdf_too_weak") => Error::WeakKdf,
+        409 => Error::Conflict(error_message(body).unwrap_or_else(|| "conflict".into())),
+        _ => Error::Other { status, message: error_message(body).unwrap_or_else(|| body.to_owned()) },
+    }
+}
+
+fn error_code(body: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(body).ok()?;
+    v.get("error")?.get("code")?.as_str().map(str::to_owned)
+}
+
+fn error_message(body: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(body).ok()?;
+    v.get("error")?.get("message")?.as_str().map(str::to_owned)
+}
+
+/// The server wants `8-4-4-4-12` hex digits for a device id.
+pub fn is_uuid(s: &str) -> bool {
+    let groups: Vec<&str> = s.split('-').collect();
+    groups.len() == 5
+        && groups.iter().zip([8, 4, 4, 4, 12]).all(|(g, n)| g.len() == n && g.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Generate a random UUID v4 string without pulling in the `uuid` crate.
+pub fn random_uuid() -> String {
+    use rand::RngCore as _;
+    let mut b = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut b);
+    // Set version 4 and variant bits.
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    format!(
+        "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
+        u32::from_be_bytes([b[0], b[1], b[2], b[3]]),
+        u16::from_be_bytes([b[4], b[5]]),
+        u16::from_be_bytes([b[6], b[7]]),
+        u16::from_be_bytes([b[8], b[9]]),
+        u64::from_be_bytes([0, 0, b[10], b[11], b[12], b[13], b[14], b[15]]),
+    )
+}

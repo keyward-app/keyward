@@ -1317,8 +1317,13 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             }
         }
 
-        Request::Setup { base_url, email, identity_url } => {
-            let account = Account::new(&base_url, &email, identity_url.as_deref());
+        Request::Setup { base_url, email, identity_url, kind } => {
+            let mut account = Account::with_kind(
+                &base_url,
+                &email,
+                identity_url.as_deref(),
+                kind.unwrap_or_default(),
+            );
             if account.base_url.is_empty() || account.email.is_empty() {
                 return Response::error(keyward_core::fault!("err.setupNeedsUrlAndLogin"));
             }
@@ -1327,6 +1332,17 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             }
 
             let mut st = shared.lock().await;
+            // The window does not say the kind: a known account keeps its own.
+            let known = st.vaults.get(&account.id).map(|v| v.account().kind);
+            if let (None, Some(known)) = (kind, known) {
+                account.kind = known;
+            }
+            if account.kind == keyward_core::accounts::ServerKind::Keyward && !keyward_vault::keyward_address_is_secure(&account.base_url) {
+                return Response::error(keyward_core::fault!("err.serverNeedsHttps"));
+            }
+            if known.is_some_and(|k| k != account.kind) {
+                st.logout(&account.id);
+            }
             st.vaults
                 .entry(account.id.clone())
                 .or_insert_with(|| Vault::for_account(account.clone()));

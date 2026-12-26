@@ -303,7 +303,7 @@ async fn vault_setup(
     email: String,
     identity_url: Option<String>,
 ) -> Result<VaultState, String> {
-    vault_op(Request::Setup { base_url, email, identity_url }).await
+    vault_op(Request::Setup { base_url, email, identity_url, kind: None }).await
 }
 
 #[tauri::command]
