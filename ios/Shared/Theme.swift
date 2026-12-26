@@ -174,7 +174,7 @@ struct Monogram: View {
         }
         .foregroundStyle(.white)
         .frame(width: size, height: size)
-        .background(icon == nil ? Self.color(name) : fill, in: .rect(cornerRadius: size * 0.24))
+        .background(icon == nil ? Self.color(name) : fill, in: .rect(cornerRadius: size * 0.24)).iconGlass(corner: size * 0.24)
         .tileShadow(!flat)
         .accessibilityHidden(true)
     }
@@ -257,6 +257,21 @@ extension View {
     }
 
     func tileShadow(_ on: Bool = true) -> some View { shadow(color: .black.opacity(on ? 0.14 : 0), radius: 5, y: 3) }
+
+    /// The light along the edge and over the top half that the phone's own icons have.
+    func iconGlass(corner: CGFloat) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: corner).fill(LinearGradient(colors: [.white.opacity(0.2), .clear, .black.opacity(0.1)], startPoint: .top, endPoint: .bottom)).allowsHitTesting(false)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: corner)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.65), .white.opacity(0.08), .white.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8).allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder func glassPlate(in shape: some Shape, on: Bool = true) -> some View {
+        if !on { self } else if #available(iOS 26, *) { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
+    }
 
     /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
     @ViewBuilder func glassButton(prominent: Bool = false) -> some View {

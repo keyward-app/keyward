@@ -48,14 +48,14 @@ protocol ItemRecord: Sendable {
 public struct Item: Identifiable, Sendable {
     public let id: String
     public let kind: ItemKind
-    public let name: String
+    public private(set) var name: String
     public let subtitle: String
     public let sites: [SavedSite]
     public let organizationID: String?
-    public let folderID: String?
+    public private(set) var folderID: String?
     public let collectionIDs: [String]
     public let isFavorite: Bool
-    public let isTrashed: Bool
+    public private(set) var isTrashed: Bool
     public let needsReprompt: Bool
     public let canEdit: Bool
     public let canViewPassword: Bool
@@ -64,6 +64,25 @@ public struct Item: Identifiable, Sendable {
     /// When the server last saw it change, ISO 8601.
     public let changed: String
     let record: any ItemRecord
+
+    /// How the item will look once the server has moved it.
+    public func placed(in folder: String?) -> Item {
+        var moved = self
+        moved.folderID = folder
+        return moved
+    }
+
+    public func named(_ name: String) -> Item {
+        var renamed = self
+        renamed.name = name
+        return renamed
+    }
+
+    public func thrownAway() -> Item {
+        var thrown = self
+        thrown.isTrashed = true
+        return thrown
+    }
 
     public func value(_ field: String) -> String? { record.value(field) }
     public var uris: [String] { sites.map(\.text) }

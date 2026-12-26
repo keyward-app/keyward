@@ -27,6 +27,13 @@ enum Place: Hashable {
         }
     }
 
+    var folderID: String? {
+        switch self {
+        case .folder(let named), .collection(let named): named.id
+        case .all, .loose, .trash: nil
+        }
+    }
+
     @MainActor func items(_ model: AppModel) -> [Item] {
         switch self {
         case .all: model.shown
@@ -218,18 +225,12 @@ extension AppModel {
         item.canEdit ? snapshot?.folders(for: ItemDraft(editing: item)).filter { !$0.readOnly } ?? [] : []
     }
 
-    func change(_ work: @escaping (Vault) async throws -> Void) {
-        Task { do { try await write(work) } catch { problem = describe(error) } }
-    }
-
-    func move(_ item: Item, to folder: String?) { change { try await $0.move(item.id, to: folder) } }
-
     /// `place` is what the item was dropped on; nil is the home screen itself.
     func drop(_ dragged: ItemDrag, on place: Place?) {
         guard let item = items.first(where: { $0.id == dragged.id }) else { return }
         if place == .trash {
             guard item.canEdit else { return refuse() }
-            return change { try await $0.trash(item.id) }
+            return move(item, .trash)
         }
         let folder: String?
         switch place {
@@ -243,7 +244,7 @@ extension AppModel {
         }
         guard folder != item.folderID else { return }
         guard item.canEdit else { return refuse() }
-        move(item, to: folder)
+        move(item, .folder(folder))
     }
 
     private func refuse() {
@@ -261,12 +262,12 @@ struct MoveMenu: View {
         if !folders.isEmpty {
             Menu("Move to folder", systemImage: "folder") {
                 ForEach(folders) { folder in
-                    Button { model.move(item, to: folder.id) } label: {
+                    Button { model.move(item, .folder(folder.id)) } label: {
                         if folder.id == item.folderID { Label { Text(verbatim: folder.name) } icon: { Image(systemName: "checkmark") } } else { Text(verbatim: folder.name) }
                     }
                     .disabled(folder.id == item.folderID)
                 }
-                if item.folderID != nil { Button("No folder", systemImage: "tray") { model.move(item, to: nil) } }
+                if item.folderID != nil { Button("No folder", systemImage: "tray") { model.move(item, .folder(nil)) } }
             }
         }
     }
@@ -330,7 +331,7 @@ struct FolderCell: View {
     var targeted = false
     var swaying = false
 
-    private static let size: CGFloat = 62, small: CGFloat = 22, gap: CGFloat = 6
+    private static let size = IconShape.size, small: CGFloat = 21, gap: CGFloat = 6
 
     var body: some View {
         TileCell(title: tile.name, tag: tile.tag) {
@@ -340,7 +341,7 @@ struct FolderCell: View {
             .padding(Self.gap).frame(width: Self.size, height: Self.size, alignment: .topLeading)
             .overlay { if tile.items.isEmpty { Image(systemName: "folder").font(.title2).foregroundStyle(.tertiary) } }
             .background(targeted ? Theme.accent.opacity(0.45) : .clear, in: .rect(cornerRadius: Self.size * 0.24))
-            .background(Theme.cell, in: .rect(cornerRadius: Self.size * 0.24)).tileShadow()
+            .glassPlate(in: .rect(cornerRadius: Self.size * 0.24))
             .scaleEffect(targeted ? 1.12 : 1).animation(.easeOut(duration: 0.16), value: targeted)
             .sways(swaying, seed: tile.name.hashValue & 0xff)
         }
@@ -379,20 +380,19 @@ struct TrashZone: View {
 struct FolderPanel: View {
     let tile: FolderTile
     @Binding var arranging: Bool
-    @Binding var edit: FolderEdit?
-    let choose: (String) -> Void
+    let choose: (Item) -> Void
     let close: () -> Void
     @Environment(AppModel.self) private var model
     @State private var leaving = false
 
-    private static let columns = 4, row: CGFloat = 104, inset: CGFloat = 16
+    private static let columns = 4, row: CGFloat = 100, inset: CGFloat = 16
 
     var body: some View {
         GeometryReader { space in
             let rows = CGFloat((tile.items.count + Self.columns - 1) / Self.columns)
             VStack(spacing: 14) {
                 VStack(spacing: 2) {
-                    if arranging, let folder = tile.folder, !folder.readOnly { FolderNameButton(folder: folder, font: .title.weight(.semibold), edit: $edit) }
+                    if arranging, let folder = tile.folder, !folder.readOnly { NameField(name: folder.name) { rename(folder.id, $0) } }
                     else { Text(verbatim: tile.name).font(.title.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) }
                     if let tag = tile.tag { Text(verbatim: tag).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 }
@@ -410,12 +410,12 @@ struct FolderPanel: View {
                         .frame(height: min(rows * Self.row + Self.inset, space.size.height * 0.74))
                     }
                 }
-                .frame(maxWidth: .infinity).background(Theme.cell.opacity(0.72), in: .rect(cornerRadius: 34)).clipShape(.rect(cornerRadius: 34))
+                .frame(maxWidth: .infinity).clipShape(.rect(cornerRadius: 34)).glassPlate(in: .rect(cornerRadius: 34))
                 .contentShape(.rect).onTapGesture { arranging = false }
                 .takesItems(on: tile.place)
             }
             .padding(.horizontal, 16).frame(width: space.size.width, height: space.size.height)
-            .contentShape(.rect).onTapGesture { if arranging { arranging = false } else { close() } }
+            .contentShape(.rect).onTapGesture(perform: close)
             .takesItems(on: nil) { leaving = $0 }
             .task(id: leaving) {
                 guard leaving, (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
@@ -423,6 +423,10 @@ struct FolderPanel: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
+    }
+
+    private func rename(_ id: String, _ name: String) {
+        Task { do { try await model.write { try await $0.renameFolder(id, to: name) } } catch { model.problem = describe(error) } }
     }
 }
 

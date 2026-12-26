@@ -23,7 +23,7 @@ public struct Snapshot: Sendable {
         public var collectionID: String? = nil
     }
 
-    public let items: [Item]
+    public private(set) var items: [Item]
     public let folders: [Named]
     public let collections: [Named]
     public let organizations: [Named]
@@ -42,6 +42,13 @@ public struct Snapshot: Sendable {
         self.organizations = sorted(organizations, \.name)
         self.unreadable = unreadable
         self.foldersAreShared = foldersAreShared
+    }
+
+    /// The same vault with some items changed. The order stays until the next copy from the server.
+    public func replacing(_ change: (Item) -> Item) -> Snapshot {
+        var changed = self
+        changed.items = items.map(change)
+        return changed
     }
 
     /// Folders the item can go to.
@@ -119,6 +126,7 @@ public actor Vault {
     private(set) var local = false
     let backend: any Backend
     private var refreshing: Task<Tokens, Error>?
+    private var banks: [String: BankList] = [:]
     /// Pulls are numbered as they start: a slow one must not bring back what a later one replaced.
     private var pulls = 0
     private var shownPull = 0
@@ -377,6 +385,20 @@ public actor Vault {
         return try await authorized { try await $0.icon(domain: domain, token: $1) }
     }
 
+    /// The bank of a card. The server learns only the first three digits, which many banks share.
+    public func bank(of item: Item) async throws -> Bank? {
+        guard !local, item.kind == .card, let bin = item.value("number").flatMap(Card.bin) else { return nil }
+        let prefix = String(String(bin).prefix(3))
+        if let list = banks[prefix] { return list.bank(bin) }
+        let list = BankList(try await authorized { try await $0.banks(prefix: prefix, token: $1) })
+        banks[prefix] = list
+        return list.bank(bin)
+    }
+
+    public func icon(of bank: Bank) async throws -> Data? {
+        try await authorized { try await $0.bankIcon(bank.id, token: $1) }
+    }
+
     /// Downloads and decrypts one attachment.
     public func downloadAttachment(_ attachment: Attachment, cipherID: String) async throws -> Data {
         switch account.server.kind {
@@ -497,6 +519,15 @@ public actor Vault {
             guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
             var draft = ItemDraft(editing: item)
             draft.folderID = folder
+            _ = try await contents.save(draft, call)
+        }
+    }
+
+    public func rename(_ itemID: String, to name: String) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            var draft = ItemDraft(editing: item)
+            draft.name = name
             _ = try await contents.save(draft, call)
         }
     }

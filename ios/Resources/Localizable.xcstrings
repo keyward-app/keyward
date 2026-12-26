@@ -5110,6 +5110,36 @@
           }
         }
       }
+    },
+    "Move “%@” to the trash?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать «%@» в корзину?"
+          }
+        }
+      }
+    },
+    "It can be restored from there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оттуда можно восстановить."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -38,6 +38,22 @@ actor SiteIcons {
         return logo
     }
 
+    /// The bank's logo for a card, kept under the item: the card may change, and then `changed` does too.
+    func logo(card: Item, vault: Vault) async -> SiteLogo? {
+        let name = Self.name(card)
+        if let task = loading[name] { return await task.value }
+        let task = Task { () -> SiteLogo? in
+            guard let bank = try? await vault.bank(of: card), let data = try? await vault.icon(of: bank), let image = UIImage(data: data) else { return nil }
+            return SiteLogo(image: image, solid: true, tint: Self.tint(image))
+        }
+        loading[name] = task
+        let logo = await task.value
+        if loading[name] == task { await MainActor.run { Self.ready[name] = logo } }
+        return logo
+    }
+
+    static func name(_ card: Item) -> String { "card \(card.id) \(card.changed)" }
+
     func forget() async {
         loading = [:]
         blank = nil
@@ -51,7 +67,9 @@ actor SiteIcons {
               let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
                                       space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
         context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return [0, side - 1, side * (side - 1), side * side - 1].allSatisfy { pixels[$0] > 200 }
+        // One step in from the corner: a logo with rounded corners of its own is cut by the tile's rounder ones anyway.
+        let near = 1, far = side - 2
+        return [(near, near), (far, near), (near, far), (far, far)].allSatisfy { pixels[$0.1 * side + $0.0] > 200 }
     }
 
     /// The average of the pixels, weighted by how colourful they are.
@@ -87,6 +105,9 @@ struct ItemIcon: View {
     @Environment(AppModel.self) private var model
     @AppStorage("icons", store: Shared.defaults) private var icons = true
     @State private var logo: SiteLogo?
+    @State private var network: CardNetwork?
+
+    private var key: String? { item.kind == .card ? SiteIcons.name(item) : domain }
 
     private var domain: String? {
         guard icons, item.kind == .login, let uri = item.uris.first,
@@ -104,18 +125,45 @@ struct ItemIcon: View {
 
     var body: some View {
         Group {
-            if let logo = logo ?? domain.flatMap({ SiteIcons.ready[$0] }) {
+            if let logo = logo ?? key.flatMap({ SiteIcons.ready[$0] }) {
                 Image(uiImage: logo.image).resizable().scaledToFit().frame(width: side(logo), height: side(logo))
-                    .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).tileShadow(!flat)
-                    .accessibilityHidden(true)
-            } else if item.kind == .login { Monogram(name: item.label.title, size: size, flat: flat) }
+                    .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).iconGlass(corner: size * 0.24)
+                    .overlay(alignment: .bottomTrailing) { if let network, size >= 40 { NetworkMark(network: network, size: size) } }
+                    .tileShadow(!flat).accessibilityHidden(true)
+            } else if let network { NetworkTile(network: network, size: size).tileShadow(!flat) } else if item.kind == .login { Monogram(name: item.label.title, size: size, flat: flat) }
             else { Monogram(name: item.name, icon: item.kind.icon, size: size, fill: item.kind.color, flat: flat) }
         }
-        .task(id: domain) {
+        .task(id: key) {
             logo = nil
-            guard let domain, let vault = model.vault else { return }
-            logo = await SiteIcons.shared.logo(domain: domain, vault: vault)
+            network = item.cardNetwork
+            guard let vault = model.vault else { return }
+            if item.kind == .card { logo = await SiteIcons.shared.logo(card: item, vault: vault) }
+            else if let domain { logo = await SiteIcons.shared.logo(domain: domain, vault: vault) }
             if let logo { tint?.wrappedValue = logo.tint ?? .gray }
         }
+    }
+}
+
+/// The payment system alone, for a card whose bank is not known.
+private struct NetworkTile: View {
+    let network: CardNetwork
+    let size: CGFloat
+
+    var body: some View {
+        let full = network == .amex
+        Image("Network-\(network.rawValue)").resizable().scaledToFit().padding(full ? 0 : size * 0.13)
+            .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).iconGlass(corner: size * 0.24)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The payment system in the corner of the bank's logo.
+private struct NetworkMark: View {
+    let network: CardNetwork
+    let size: CGFloat
+
+    var body: some View {
+        Image("Network-\(network.rawValue)").resizable().scaledToFit().padding(size * 0.035)
+            .frame(width: size * 0.4, height: size * 0.25).background(.white, in: .rect(cornerRadius: size * 0.07)).padding(size * 0.06)
     }
 }

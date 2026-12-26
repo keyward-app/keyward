@@ -30,6 +30,9 @@ protocol Backend: Sendable {
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON
     /// The server's own icon service, so no third party learns which sites are in the vault.
     func icon(domain: String, token: String) async throws -> Data?
+    /// Banks by the first three digits of their cards. Null from a server that keeps no such list.
+    func banks(prefix: String, token: String) async throws -> JSON
+    func bankIcon(_ id: String, token: String) async throws -> Data?
 
     /// Where the account is signed in, as far as this server tells.
     func sessions(token: String) async throws -> [Session]
