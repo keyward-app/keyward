@@ -37,6 +37,7 @@ struct KeywardApp: App {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.adding = nil } } }
                 }
             }
+            .sheet(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
             .environment(model)
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
