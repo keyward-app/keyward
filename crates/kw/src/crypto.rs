@@ -55,6 +55,11 @@ pub struct KdfParams {
 }
 
 impl KdfParams {
+    /// The KDF type name as it appears on the wire (always "argon2id" for now).
+    pub fn kdf_type_str(&self) -> &'static str {
+        "argon2id"
+    }
+
     /// Reject values below the §3.2 floors (downgrade-defense).
     pub fn check(&self) -> Result<(), CryptoError> {
         if self.memory < KDF_MEMORY_MIN {

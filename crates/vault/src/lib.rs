@@ -8,6 +8,7 @@
 mod account;
 pub mod crypto;
 mod keyward;
+pub use keyward::recovery::NewPhrase;
 pub use keyward_kw::client::is_secure as keyward_address_is_secure;
 mod legacy;
 mod session;

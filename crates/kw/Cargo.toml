@@ -22,6 +22,8 @@ sha2 = "0.10"
 subtle = "2"
 unicode-normalization = "0.1"
 zeroize = { version = "1", features = ["derive"] }
+bip39 = "2"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
 
 [dev-dependencies]
 tokio.workspace = true
