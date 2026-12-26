@@ -302,8 +302,9 @@ async fn vault_setup(
     base_url: String,
     email: String,
     identity_url: Option<String>,
+    kind: Option<keyward_core::accounts::ServerKind>,
 ) -> Result<VaultState, String> {
-    vault_op(Request::Setup { base_url, email, identity_url, kind: None }).await
+    vault_op(Request::Setup { base_url, email, identity_url, kind }).await
 }
 
 #[tauri::command]

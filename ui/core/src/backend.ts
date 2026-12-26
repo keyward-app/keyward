@@ -56,6 +56,11 @@ export type Capabilities = {
   clipboardClears: boolean;
 };
 
+/// The kind of server an account lives on; left out for a Bitwarden one.
+export enum ServerKind {
+  Keyward = "keyward",
+}
+
 /// Where a sign-in stands after a call: through, or asking for more.
 export enum LoginStepKind {
   Done = "done",
@@ -114,7 +119,7 @@ export interface Backend {
 
   /// `identityUrl`: a self-hosted server's separate identity service, where
   /// the person gave one (only with `caps.chooseServer`).
-  login(input: { server?: string; identityUrl?: string; email: string; password: string }): Promise<LoginStep>;
+  login(input: { server?: string; identityUrl?: string; kind?: ServerKind; email: string; password: string }): Promise<LoginStep>;
   twoFactor(input: { provider: TwoFactorProvider; code: string; remember: boolean }): Promise<LoginStep>;
   unlock(password: string): Promise<void>;
   /// Touch ID and the like; present only where `caps.biometric`.

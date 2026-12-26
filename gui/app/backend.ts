@@ -23,6 +23,7 @@ import {
   TwoFactorProvider,
   SessionState,
   LoginStepKind,
+  type ServerKind,
   SecretField,
   Permission,
   OrgRole,
@@ -553,9 +554,9 @@ export class DaemonBackend implements Backend {
     return this.adding ? { state: SessionState.NeedsSetup } : s;
   }
 
-  async login(input: { server?: string; identityUrl?: string; email: string; password: string }) {
+  async login(input: { server?: string; identityUrl?: string; kind?: ServerKind; email: string; password: string }) {
     if (!input.server) throw new Error("the desktop app needs a server to sign in to");
-    await invoke<VaultState>("vault_setup", { baseUrl: input.server, email: input.email, identityUrl: input.identityUrl ?? null });
+    await invoke<VaultState>("vault_setup", { baseUrl: input.server, email: input.email, identityUrl: input.identityUrl ?? null, kind: input.kind ?? null });
     // The account now exists and is the active one: the gate follows it.
     this.adding = false;
     const r = step(await invoke<LoginReply>("vault_login", { password: input.password }));
