@@ -67,12 +67,12 @@ final class AppModel {
 
     private var spaceID: String?
 
-    /// Whose items the home shows. An organization that is gone gives way to everything.
+    /// Whose items the home shows. An organization that is gone gives way to the personal ones.
     var space: Space {
         get {
-            guard let spaceID, let organizations = snapshot?.organizations, !organizations.isEmpty else { return .all }
-            if spaceID == Space.personalID { return .personal }
-            return organizations.first { $0.id == spaceID }.map(Space.organization) ?? .all
+            guard let organizations = snapshot?.organizations, !organizations.isEmpty else { return .all }
+            if spaceID == Space.allID { return .all }
+            return organizations.first { $0.id == spaceID }.map(Space.organization) ?? .personal
         }
         set {
             spaceID = newValue.id
@@ -80,7 +80,7 @@ final class AppModel {
         }
     }
 
-    /// Items of the chosen space, trash included.
+    /// Items of the chosen space, thrown away ones included.
     private var spaceItems: [Item] {
         let all = snapshot?.items ?? []
         switch space {
@@ -91,7 +91,8 @@ final class AppModel {
     }
 
     var shown: [Item] { spaceItems.filter { !$0.isTrashed } }
-    var trash: [Item] { spaceItems.filter(\.isTrashed) }
+    /// One for every space: it is opened from the settings.
+    var trash: [Item] { snapshot?.items.filter(\.isTrashed) ?? [] }
 
     /// Favourites, then what was opened last, then what was changed last.
     func byUse(_ items: [Item]) -> [Item] {

@@ -183,10 +183,11 @@ import Testing
     // `python3 -c "import zipfile; ..."`: one entry "a..b.txt", empty, method 8.
     let name = Data("a..b.txt".utf8), packed = Data([0x03, 0x00])
     func le(_ v: UInt32, _ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: v >> (8 * UInt32($0))) }) }
-    let sizes = le(0, 4) + le(UInt32(packed.count), 4) + le(0, 4)
-    let local = le(0x04034b50, 4) + le(20, 2) + le(0, 2) + le(8, 2) + le(0, 4) + sizes + le(UInt32(name.count), 2) + le(0, 2) + name + packed
-    let central = le(0x02014b50, 4) + le(20, 2) + le(20, 2) + le(0, 2) + le(8, 2) + le(0, 4) + sizes + le(UInt32(name.count), 2) + le(0, 14) + le(0, 2) + name
-    let end = le(0x06054b50, 4) + le(0, 4) + le(1, 2) + le(1, 2) + le(UInt32(central.count), 4) + le(UInt32(local.count), 4) + le(0, 2)
+    func join(_ parts: [Data]) -> Data { Data(parts.joined()) }
+    let sizes = join([le(0, 4), le(UInt32(packed.count), 4), le(0, 4)])
+    let local = join([le(0x04034b50, 4), le(20, 2), le(0, 2), le(8, 2), le(0, 4), sizes, le(UInt32(name.count), 2), le(0, 2), name, packed])
+    let central = join([le(0x02014b50, 4), le(20, 2), le(20, 2), le(0, 2), le(8, 2), le(0, 4), sizes, le(UInt32(name.count), 2), le(0, 14), le(0, 2), name])
+    let end = join([le(0x06054b50, 4), le(0, 4), le(1, 2), le(1, 2), le(UInt32(central.count), 4), le(UInt32(local.count), 4), le(0, 2)])
     let zip = ZipReader(data: local + central + end)
     let entry = try #require(zip.entries().first)
     #expect(entry.path == "a..b.txt")

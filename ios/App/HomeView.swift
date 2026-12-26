@@ -80,6 +80,7 @@ struct HomeView: View {
     @State private var new: EditorSeed?
     @State private var page = 0
     @State private var generating = false
+    @State private var filter: ItemKind?
     @State private var opened: Opened?
     /// The item grown to be renamed.
     @State private var grown: String?
@@ -111,8 +112,8 @@ struct HomeView: View {
         let tiles = model.folderTiles.filter { !$0.items.isEmpty || $0.place.folderID == opened?.id }, open = opened.flatMap { opened in tiles.first { $0.place.folderID == opened.id } }
         let item = grown.flatMap { id in model.items.first { $0.id == id && !$0.isTrashed } }, covered = open != nil || item != nil
         ZStack {
-            springboard(tiles.map(Cell.folder) + model.byUse(model.loose).map(Cell.item), folders: tiles.count)
-                .blur(radius: covered ? 14 : 0).opacity(covered ? 0.5 : 1)
+            springboard(tiles)
+                .blur(radius: covered ? 18 : 0).opacity(covered ? 0.8 : 1)
                 .allowsHitTesting(!covered).accessibilityHidden(covered)
             if let open, let opened {
                 FolderPanel(tile: open, arranging: $arranging, choose: choose) { show(nil) }
@@ -129,9 +130,9 @@ struct HomeView: View {
             if !organizations.isEmpty {
                 ToolbarTitleMenu {
                     Picker("Vault", selection: $model.space) {
-                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
                         Label(title(.personal), systemImage: "person").tag(Space.personal)
                         ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
+                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
                     }
                 }
             }
@@ -146,12 +147,11 @@ struct HomeView: View {
                 else { NewItemMenu(place: .all, new: $new, generate: { generating = true }) { managing = true } }
             }
         }
-        .onChange(of: model.space) { (page, opened, grown, arranging) = (0, nil, nil, false) }
+        .onChange(of: model.space) { (page, opened, grown, arranging, filter) = (0, nil, nil, false, nil) }
+        .onChange(of: filter) { page = 0 }
         .onChange(of: dragging) { if dragging { arranging = true } }
         .onDisappear { arranging = false }
         .sensoryFeedback(trigger: arranging) { _, now in now ? .impact : nil }
-        .navigationDestination(for: Place.self) { PlaceView(place: $0) }
-        .navigationDestination(for: String.self) { ItemView(id: $0) }
         .navigationDestination(item: $shown) { ItemView(id: $0) }
         .navigationDestination(isPresented: $managing) { FoldersView() }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
@@ -177,8 +177,14 @@ struct HomeView: View {
     }
 
     /// Fills the space it has; the scroll view is there for pull to sync.
-    private func springboard(_ cells: [Cell], folders: Int) -> some View {
-        GeometryReader { space in
+    private func springboard(_ tiles: [FolderTile]) -> some View {
+        let present = Set(model.shown.map(\.kind)), kinds = [ItemKind.login, .card, .note, .identity, .sshKey].filter(present.contains)
+        let kind = filter.flatMap { present.contains($0) ? $0 : nil }
+        // One kind is taken out of the folders too, and goes on for as many pages as it needs.
+        let cells = kind.map { kind in model.byUse(model.shown.filter { $0.kind == kind }).map(Cell.item) } ?? tiles.map(Cell.folder) + model.byUse(model.loose).map(Cell.item)
+        // Without the slider nothing else leads to the items past the last page.
+        let folders = kind == nil && kinds.count > 1 ? tiles.count : cells.count
+        return GeometryReader { space in
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
@@ -188,13 +194,11 @@ struct HomeView: View {
                         } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    Card {
-                        PlaceRow(place: .all, count: model.shown.count)
-                        PlaceRow(place: .trash, count: model.trash.count)
-                    }
+                    // As tall as the trash that comes up here.
+                    Group { if kinds.count > 1 { KindSlider(kinds: kinds, chosen: Binding { kind } set: { filter = $0 }) } else { Color.clear } }
+                    .frame(maxWidth: .infinity).frame(height: 84).contentShape(.rect).onTapGesture { arranging = false }
                     .opacity(dragging ? 0 : 1)
                     .overlay { if dragging { TrashZone(items: model.trash, targeted: target == .trash).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) } }
-                    .overlay { if arranging, !dragging { Color.clear.contentShape(.rect).onTapGesture { arranging = false }.accessibilityHidden(true) } }
                     .padding(.horizontal, 16).padding(.bottom, 12).contentShape(.rect)
                     .takesItems(on: .trash) { over in
                         if over { target = .trash } else if target == .trash { target = nil }
@@ -214,15 +218,15 @@ struct HomeView: View {
 
     /// Items stop at a few pages, folders never do: there is no other way to them.
     private func pages(_ cells: [Cell], _ folders: Int, _ height: CGFloat) -> some View {
-        // As many rows as fit, drawn out to the card below: nothing is left empty under them.
-        let top: CGFloat = 6, dots: CGFloat = 16, space = height - top - dots
-        let rows = max(1, Int(space / TileCell<EmptyView>.least)), row = space / CGFloat(rows), perPage = rows * 4
+        // As many rows as fit with air between them, drawn out to the slider below.
+        let top: CGFloat = 10, dots: CGFloat = 18, space = height - top - dots
+        let rows = max(1, Int(space / (TileCell<EmptyView>.least + 3))), row = space / CGFloat(rows), perPage = rows * 4
         func filled(_ count: Int) -> Int { (count + perPage - 1) / perPage }
         let pages = min(max(Self.maxPages, filled(folders)), filled(cells.count))
         return VStack(spacing: 0) {
             TabView(selection: $page) {
                 ForEach(0..<pages, id: \.self) { index in
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 0) {
                         ForEach(Array(cells.dropFirst(index * perPage).prefix(perPage).enumerated()), id: \.element.id) { at, cell in
                             switch cell {
                             case .item(let item): ItemTile(item: item, arranging: $arranging, open: choose)
@@ -235,7 +239,7 @@ struct HomeView: View {
                         }
                     }
                     .environment(\.tileHeight, row)
-                    .padding(.horizontal, 12).padding(.top, top).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
+                    .padding(.horizontal, 16).padding(.top, top).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
                     .onTapGesture { arranging = false }
                     // Each page is a hosting view of its own: a drag over it never reaches a target outside the pages.
                     .takesItems(on: nil) { overHome = $0 }
@@ -244,11 +248,12 @@ struct HomeView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             HStack(spacing: 8) {
-                if pages > 1 {
+                if pages > 8 { Text(verbatim: "\(page + 1) / \(pages)").font(.caption2).monospacedDigit().foregroundStyle(.secondary) }
+                else if pages > 1 {
                     ForEach(0..<pages, id: \.self) { Circle().fill(Color.primary.opacity($0 == page ? 0.8 : 0.2)).frame(width: 7, height: 7) }
                 }
             }
-            .padding(.horizontal, 12).frame(height: 22).glassPlate(in: .capsule, on: arranging && pages > 1).frame(height: dots).accessibilityHidden(true)
+            .frame(height: dots).accessibilityHidden(true)
         }
     }
 }
@@ -273,11 +278,11 @@ struct TileCell<Icon: View>: View {
 
     /// The icon and both lines, with nothing to spare.
     static var least: CGFloat {
-        IconShape.size + 1 + UIFont.preferredFont(forTextStyle: .caption1).lineHeight + UIFont.preferredFont(forTextStyle: .caption2).lineHeight
+        IconShape.size + 5 + UIFont.preferredFont(forTextStyle: .caption1).lineHeight + UIFont.preferredFont(forTextStyle: .caption2).lineHeight
     }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 6) {
             icon
             VStack(spacing: -1) {
                 Text(verbatim: title).font(.caption).lineLimit(1)
@@ -292,10 +297,9 @@ struct TileCell<Icon: View>: View {
 
 struct ItemCell: View {
     let item: Item
-    var swaying = false
 
     var body: some View {
-        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: IconShape.size).sways(swaying, seed: item.id.hashValue & 0xff) }
+        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: IconShape.size) }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name))
     }
 }
@@ -309,8 +313,16 @@ struct ItemTile: View {
 
     var body: some View {
         // No context menu here: it opens under the finger, and a drag downwards turns into a choice in it, "Move to trash" too.
-        Button { open(item) } label: { ItemCell(item: item, swaying: arranging) }
+        Button { open(item) } label: { ItemCell(item: item) }
             .buttonStyle(Press())
+            // Inside what is dragged: outside it, the minus stays under the risen icon.
+            .overlay(alignment: .top) {
+                if arranging, item.canEdit {
+                    Color.clear.frame(width: IconShape.size, height: IconShape.size).allowsHitTesting(false)
+                        .overlay(alignment: .topLeading) { RemoveBadge(item: item).offset(x: -15, y: -15) }
+                }
+            }
+            .sways(arranging, seed: item.id.hashValue & 0xff)
             // Asked for when the icon rises, before the finger has moved. The preview is built outside this view's environment.
             .onDrag {
                 arranging = true
@@ -318,13 +330,6 @@ struct ItemTile: View {
                 provider.register(ItemDrag(id: item.id))
                 return provider
             } preview: { ItemIcon(item: item, size: IconShape.size, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
-            .overlay(alignment: .top) {
-                if arranging, item.canEdit {
-                    Color.clear.frame(width: IconShape.size, height: IconShape.size).allowsHitTesting(false)
-                        .overlay(alignment: .topLeading) { RemoveBadge(item: item).offset(x: -15, y: -15) }
-                        .sways(true, seed: item.id.hashValue & 0xff)
-                }
-            }
     }
 }
 
@@ -351,7 +356,8 @@ struct ItemMenu: View {
 struct ItemRowLink: View {
     let item: Item
     var body: some View {
-        NavigationLink(value: item.id) { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
+        // Not by value: from a screen that was itself opened by a plain link such a link does nothing.
+        NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
     }
 }
 
@@ -399,7 +405,9 @@ struct PlaceView: View {
             .page().navigationTitle(place.title).navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Name, login or site")
             .refreshable { await model.sync() }
-            .toolbar { if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) } }
+            .toolbar {
+                if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) }
+            }
             .sheet(item: $new) { EditorView(draft: $0.draft) }
     }
 }

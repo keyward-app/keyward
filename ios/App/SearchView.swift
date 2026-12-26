@@ -71,7 +71,7 @@ struct SearchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .page().spokenTitle("Search").navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, tokens: $tags, prompt: Text("Name, login, site or tag")) { tag in
-            Label { Text(verbatim: tag.name) } icon: { Image(systemName: tag.icon) }
+            Label { Text(verbatim: [tag.name, organization(tag)].compactMap(\.self).joined(separator: " · ")) } icon: { Image(systemName: tag.icon) }
         }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
     }
@@ -108,6 +108,14 @@ struct SearchView: View {
         }
     }
 
+    /// Whose the folder or the collection is, when it is not your own.
+    private func organization(_ tag: SearchTag) -> String? {
+        switch tag {
+        case .folder(let place), .collection(let place): model.snapshot?.organizations.first { $0.id == place.organizationID }?.name
+        default: nil
+        }
+    }
+
     private func chip(_ hint: Hint) -> some View {
         Button {
             // A word that led to this tag is spent; any other word keeps narrowing.
@@ -117,6 +125,7 @@ struct SearchView: View {
             HStack(spacing: 6) {
                 Image(systemName: hint.tag.icon).font(.footnote).foregroundStyle(Theme.accent)
                 Text(verbatim: hint.tag.name).lineLimit(1).frame(maxWidth: 180).fixedSize()
+                if let organization = organization(hint.tag) { Text(verbatim: organization).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 110).fixedSize() }
                 Text(hint.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 40)
