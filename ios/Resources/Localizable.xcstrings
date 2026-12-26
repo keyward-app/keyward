@@ -5010,6 +5010,106 @@
           }
         }
       }
+    },
+    "Folders": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки"
+          }
+        }
+      }
+    },
+    "Move to folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в папку"
+          }
+        }
+      }
+    },
+    "This item cannot be moved there: folders are open only to items of their own vault that you may edit.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сюда запись не переместить: в папку можно класть только записи её же сейфа, которые тебе разрешено менять."
+          }
+        }
+      }
+    },
+    "Site name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название сайта"
+          }
+        }
+      }
+    },
+    "Created": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создан"
+          }
+        }
+      }
+    },
+    "Display name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отображаемое имя"
+          }
+        }
+      }
+    },
+    "Shown when you choose a passkey. The site itself does not see the change.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видно при выборе ключа доступа. Сам сайт изменения не увидит."
+          }
+        }
+      }
+    },
+    "Delete the passkey": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить ключ доступа"
+          }
+        }
+      }
+    },
+    "Delete the passkey?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить ключ доступа?"
+          }
+        }
+      }
+    },
+    "You will not be able to sign in to the site with it. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти с ним на сайт больше не получится. Отменить это нельзя."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

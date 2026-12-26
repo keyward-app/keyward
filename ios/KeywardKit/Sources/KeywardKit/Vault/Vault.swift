@@ -484,6 +484,23 @@ public actor Vault {
         }
     }
 
+    public func remove(passkey credentialID: String, from itemID: String) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            try await contents.remove(passkey: credentialID, from: item, call)
+        }
+    }
+
+    /// Out of any folder when `folder` is nil.
+    public func move(_ itemID: String, to folder: String?) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            var draft = ItemDraft(editing: item)
+            draft.folderID = folder
+            _ = try await contents.save(draft, call)
+        }
+    }
+
     public func trash(_ id: String) async throws { try await write { try await $0.trash(id, $1) } }
     public func restore(_ id: String) async throws { try await write { try await $0.restore(id, $1) } }
     public func deleteForever(_ id: String) async throws { try await write { try await $0.deleteForever(id, $1) } }

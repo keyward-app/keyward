@@ -95,6 +95,7 @@ import Testing
         let payload = try item.payload(adding: passkey)
         #expect(payload["passkeys"].array.compactMap { Passkey(record: $0) { $0 } } == [passkey])
         #expect(payload["password"] == "old")
+        #expect(try item.payload(removing: passkey.credentialID)["password"] == "old")
     }
 
     @Test func theDeviceCopyHasItsOwnKey() throws {

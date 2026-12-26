@@ -27,7 +27,7 @@ struct NewItemMenu: View {
     let place: Place
     @Binding var new: EditorSeed?
     var generate: (() -> Void)?
-    var folder: (() -> Void)?
+    var folders: (() -> Void)?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -36,8 +36,8 @@ struct NewItemMenu: View {
                 Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, systemImage: kind.icon) }
                     .disabled(place.draft(kind, model) == nil)
             }
-            if generate != nil || folder != nil { Divider() }
-            if let folder { Button("New folder", systemImage: "folder.badge.plus", action: folder) }
+            if generate != nil || folders != nil { Divider() }
+            if let folders { Button("Folders", systemImage: "folder", action: folders) }
             if let generate { Button("Generate a password", systemImage: "wand.and.stars", action: generate) }
         } label: { Image(systemName: "plus") }
         .accessibilityLabel(Text("New item"))
@@ -56,7 +56,7 @@ extension ItemKind {
     }
 }
 
-/// Whose items: the title. Folders first, then the items used most, on pages like the phone's own home screen.
+/// Whose items: the title. Folders first, then the items outside them, on pages like the phone's own home screen.
 struct HomeView: View {
     private enum Cell: Identifiable {
         case folder(FolderTile), item(Item)
@@ -66,7 +66,7 @@ struct HomeView: View {
             case .folder(let tile):
                 switch tile.place {
                 case .folder(let named), .collection(let named): "folder " + named.id
-                case .all, .trash: ""
+                case .all, .loose, .trash: ""
                 }
             case .item(let item): item.id
             }
@@ -85,6 +85,13 @@ struct HomeView: View {
     @State private var edit: FolderEdit?
     @State private var generating = false
     @State private var opened: Opened?
+    @State private var managing = false
+    @State private var target: Place?
+    @State private var overHome = false
+    /// An item is being dragged: the trash is up from below, and gone with the release.
+    @State private var dragging = false
+    @State private var arranging = false
+    @State private var shown: String?
     @Environment(\.accessibilityReduceMotion) private var still
 
     private static let maxPages = 3
@@ -102,13 +109,14 @@ struct HomeView: View {
 
     var body: some View {
         @Bindable var model = model
-        let tiles = model.folderTiles, open = opened.flatMap { opened in tiles.first { $0.place == opened.place } }
+        // An empty folder stays in the list of folders. One that is open stays open while its last item leaves.
+        let tiles = model.folderTiles.filter { !$0.items.isEmpty || $0.place == opened?.place }, open = opened.flatMap { opened in tiles.first { $0.place == opened.place } }
         ZStack {
-            springboard(tiles.map(Cell.folder) + model.byUse(model.shown).map(Cell.item), folders: tiles.count)
+            springboard(tiles.map(Cell.folder) + model.byUse(model.loose).map(Cell.item), folders: tiles.count)
                 .blur(radius: open == nil ? 0 : 14).opacity(open == nil ? 1 : 0.5)
                 .allowsHitTesting(open == nil).accessibilityHidden(open != nil)
             if let open, let opened {
-                FolderPanel(tile: open) { show(nil) }
+                FolderPanel(tile: open, arranging: $arranging, edit: $edit, choose: { shown = $0 }) { show(nil) }
                     .transition(still ? .opacity : .scale(scale: 0.15, anchor: opened.from).combined(with: .opacity))
             }
         }
@@ -126,14 +134,25 @@ struct HomeView: View {
                     }
                 }
             }
+            if !arranging {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel(Text("Settings"))
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
-                if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
-                else { NewItemMenu(place: .all, new: $new, generate: { generating = true }, folder: ownsFolders ? { edit = .create } : nil) }
+                if arranging { Button("Done") { arranging = false } }
+                else if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
+                else { NewItemMenu(place: .all, new: $new, generate: { generating = true }) { managing = true } }
             }
         }
-        .onChange(of: model.space) { (page, opened) = (0, nil) }
+        .onChange(of: model.space) { (page, opened, arranging) = (0, nil, false) }
+        .onChange(of: dragging) { if dragging { arranging = true } }
+        .onDisappear { arranging = false }
+        .sensoryFeedback(trigger: arranging) { _, now in now ? .impact : nil }
         .navigationDestination(for: Place.self) { PlaceView(place: $0) }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
+        .navigationDestination(item: $shown) { ItemView(id: $0) }
+        .navigationDestination(isPresented: $managing) { FoldersView() }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
         .sheet(isPresented: $generating) {
             NavigationStack {
@@ -143,8 +162,6 @@ struct HomeView: View {
         }
         .folderEditing($edit)
     }
-
-    private var ownsFolders: Bool { model.space == .all || model.space == .personal }
 
     private func show(_ next: Opened?) {
         withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { opened = next }
@@ -161,12 +178,24 @@ struct HomeView: View {
                             ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
                         } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
                     }
-                    .frame(maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Card {
                         PlaceRow(place: .all, count: model.shown.count)
                         PlaceRow(place: .trash, count: model.trash.count)
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    .opacity(dragging ? 0 : 1)
+                    .overlay { if dragging { TrashZone(items: model.trash, targeted: target == .trash).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) } }
+                    .overlay { if arranging, !dragging { Color.clear.contentShape(.rect).onTapGesture { arranging = false }.accessibilityHidden(true) } }
+                    .padding(.horizontal, 16).padding(.bottom, 12).contentShape(.rect)
+                    .takesItems(on: .trash) { over in
+                        if over { target = .trash } else if target == .trash { target = nil }
+                    }
+                    .task(id: overHome || target != nil) {
+                        let over = overHome || target != nil
+                        // Between two targets there is a moment over neither.
+                        if !over, (try? await Task.sleep(for: .milliseconds(200))) == nil { return }
+                        withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.2)) { dragging = over }
+                    }
                 }
                 .frame(width: space.size.width, height: space.size.height)
             }
@@ -185,15 +214,23 @@ struct HomeView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
                         ForEach(Array(cells.dropFirst(index * perPage).prefix(perPage).enumerated()), id: \.element.id) { at, cell in
                             switch cell {
-                            case .item(let item): NavigationLink(value: item.id) { ItemCell(item: item) }.buttonStyle(Press())
+                            case .item(let item): ItemTile(item: item, arranging: $arranging) { shown = $0 }
                             case .folder(let tile):
-                                Button { show(Opened(place: tile.place, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile) }
-                                    .buttonStyle(Press())
-                                    .contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+                                HoldButton(arranging: $arranging) { show(Opened(place: tile.place, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile, targeted: target == tile.place, swaying: arranging) }
+                                    .overlay(alignment: .top) {
+                                        if arranging, let folder = tile.folder, !folder.readOnly { FolderNameButton(folder: folder, edit: $edit).padding(.top, 59) }
+                                    }
+                                    .takesItems(on: tile.place) { over in
+                                        if over { target = tile.place } else if target == tile.place { target = nil }
+                                    }
                             }
                         }
                     }
-                    .padding(.horizontal, 12).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top).tag(index)
+                    .padding(.horizontal, 12).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
+                    .onTapGesture { arranging = false }
+                    // Each page is a hosting view of its own: a drag over it never reaches a target outside the pages.
+                    .takesItems(on: nil) { overHome = $0 }
+                    .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -204,6 +241,15 @@ struct HomeView: View {
             }
             .frame(height: 28).accessibilityHidden(true)
         }
+    }
+}
+
+/// The icon alone out of the whole tile: what rises under a held finger, as on the phone's own home screen.
+private struct IconShape: Shape {
+    static let size: CGFloat = 62, corner = size * 0.24
+
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: CGRect(x: rect.midX - Self.size / 2, y: rect.minY, width: Self.size, height: Self.size), cornerRadius: Self.corner, style: .continuous)
     }
 }
 
@@ -223,15 +269,57 @@ struct TileCell<Icon: View>: View {
             .padding(.horizontal, 2)
         }
         .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: 104, alignment: .top).contentShape(.rect)
+            .contentShape([.dragPreview, .contextMenuPreview], IconShape())
     }
 }
 
 struct ItemCell: View {
     let item: Item
+    var swaying = false
 
     var body: some View {
-        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: 62) }
+        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: 62).sways(swaying, seed: item.id.hashValue & 0xff) }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name))
+    }
+}
+
+/// An item on the home screen or in an open folder: a touch opens it, a held one is dragged.
+struct ItemTile: View {
+    let item: Item
+    @Binding var arranging: Bool
+    let open: (String) -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        // No context menu here: it opens under the finger, and a drag downwards turns into a choice in it, "Move to trash" too.
+        Button { if arranging { arranging = false } else { open(item.id) } } label: { ItemCell(item: item, swaying: arranging) }
+            .buttonStyle(Press())
+            // Asked for when the icon rises, before the finger has moved. The preview is built outside this view's environment.
+            .onDrag {
+                arranging = true
+                let provider = NSItemProvider()
+                provider.register(ItemDrag(id: item.id))
+                return provider
+            } preview: { ItemIcon(item: item, size: 62, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
+    }
+}
+
+struct ItemMenu: View {
+    let item: Item
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if item.kind == .login, !item.needsReprompt {
+            if !item.subtitle.isEmpty { Button("Copy username", systemImage: "person") { Shared.copy(item.subtitle) } }
+            if item.canViewPassword, let password = item.value("password") {
+                Button("Copy password", systemImage: "key") { Shared.copy(password) }
+            }
+            if let totp = item.totp { Button("Copy code", systemImage: "clock") { Shared.copy(totp.code()) } }
+        }
+        if !item.isTrashed {
+            MoveMenu(item: item)
+            if item.canEdit { Button("Move to trash", systemImage: "trash", role: .destructive) { model.change { try await $0.trash(item.id) } } }
+        }
     }
 }
 
@@ -239,16 +327,7 @@ struct ItemCell: View {
 struct ItemRowLink: View {
     let item: Item
     var body: some View {
-        NavigationLink(value: item.id) { ItemRow(item: item) }
-            .contextMenu {
-                if item.kind == .login, !item.needsReprompt {
-                    if !item.subtitle.isEmpty { Button("Copy username", systemImage: "person") { Shared.copy(item.subtitle) } }
-                    if item.canViewPassword, let password = item.value("password") {
-                        Button("Copy password", systemImage: "key") { Shared.copy(password) }
-                    }
-                    if let totp = item.totp { Button("Copy code", systemImage: "clock") { Shared.copy(totp.code()) } }
-                }
-            }
+        NavigationLink(value: item.id) { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
     }
 }
 

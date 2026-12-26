@@ -137,6 +137,12 @@ extension Item {
         if payload["username"].text == nil, let name = passkey.userName, !name.isEmpty { payload["username"] = .string(name) }
         return payload
     }
+
+    func payload(removing credentialID: String) throws -> JSON {
+        var payload = try openPayload()
+        payload["passkeys"] = .array(payload["passkeys"].array.filter { Passkey(record: $0) { $0 }?.credentialID != credentialID })
+        return payload
+    }
 }
 
 extension ItemDraft {

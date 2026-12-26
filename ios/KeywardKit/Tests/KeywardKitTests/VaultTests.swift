@@ -249,6 +249,12 @@ private struct FakeBackend: Backend {
             let again = try await reopened(storage, "1470")
             #expect(try await again.item(id).value("password") == "two")
             #expect(try await again.snapshot().folders.map(\.name) == ["Home"])
+            let home = try await again.snapshot().folders[0].id
+            try await again.move(id, to: home)
+            #expect(try await again.item(id).folderID == home)
+            try await again.move(id, to: nil)
+            #expect(try await again.item(id).folderID == nil)
+            #expect(try await again.item(id).value("password") == "two")
             try await again.trash(id)
             #expect(try await again.item(id).isTrashed)
             try await again.restore(id)
