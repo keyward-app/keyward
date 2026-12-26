@@ -109,6 +109,12 @@ import Testing
 
     @Test func refusalsHaveTheirOwnWords() {
         #expect(throws: APIError.conflict) { try KeywardAPI.check(409, Data(#"{"error":{"code":"conflict","message":"stale item"}}"#.utf8)) }
+        // Only a refused token is worth a refresh and a repeat: a wrong password sent twice counts twice toward the lock.
+        for (code, error) in [("unauthorized", APIError.unauthorized), ("invalid_credentials", .badPassword),
+                              ("second_factor_required", .badTwoFactor), ("second_factor_invalid", .badTwoFactor)] {
+            #expect(throws: error) { try KeywardAPI.check(401, Data(#"{"error":{"code":"\#(code)","message":"no"}}"#.utf8)) }
+        }
+        #expect(throws: APIError.unauthorized) { try KeywardAPI.check(401, Data()) }
         #expect(throws: APIError.refused("no")) { try KeywardAPI.check(400, Data(#"{"error":{"code":"validation_error","message":"no"}}"#.utf8)) }
     }
 

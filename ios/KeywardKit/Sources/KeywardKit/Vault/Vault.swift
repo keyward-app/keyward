@@ -428,7 +428,7 @@ public actor Vault {
     /// A lost answer does not mean a lost write: the item may already name the file, and deleting it then loses it.
     static func surelyNotWritten(_ error: Error) -> Bool {
         switch error {
-        case APIError.conflict, APIError.refused, APIError.unauthorized, APIError.rateLimited, APIError.sessionEnded: true
+        case APIError.conflict, APIError.refused, APIError.unauthorized, APIError.badPassword, APIError.badTwoFactor, APIError.rateLimited, APIError.sessionEnded: true
         case is VaultError: true
         default: false
         }
