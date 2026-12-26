@@ -92,9 +92,45 @@ import Testing
 
     @Test func aSecondFactorIsAskedThenRefused() throws {
         let body = #"{"error":"invalid_grant","error_description":"Two factor required.","TwoFactorProviders":["0",1]}"#
-        guard case .twoFactor(let providers) = try read(400, body) else { Issue.record("expected a second factor"); return }
+        guard case .twoFactor(let providers, _) = try read(400, body) else { Issue.record("expected a second factor"); return }
         #expect(providers == [0, 1])
         #expect(throws: APIError.badTwoFactor) { try read(400, body, typed: true) }
+    }
+
+    private func pages(_ providers: String) throws -> TwoFactorPages {
+        let body = #"{"TwoFactorProviders":["7","2"],"TwoFactorProviders2":\#(providers)}"#
+        guard case .twoFactor(_, let answers) = try read(400, body) else { throw APIError.unreadable }
+        return TwoFactorPages(vault: URL(string: "https://vault.example.com/sub")!, answers: answers)
+    }
+
+    @Test func aSecurityKeyIsAskedForOnThePageOfTheServer() throws {
+        let pages = try pages(#"{"7":{"challenge":"q-_>>>???","rpId":"vault.example.com","allowCredentials":[{"id":"AQ","type":"public-key"}]}}"#)
+        let url = try #require(try pages.page(for: 7, title: "Ключ >>>???", button: "b", back: "c"))
+        #expect(url.absoluteString.hasPrefix("https://vault.example.com/sub/webauthn-mobile-connector.html?data="))
+        #expect(!url.absoluteString.contains("+"))
+        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(query.map(\.name) == ["data", "parent", "v"])
+        let sent = try JSON.parse(try #require(Data(base64Encoded: query[0].value!)))
+        #expect(sent["headerText"].text == "Ключ >>>???")
+        #expect(sent["callbackUri"].text == "bitwarden://webauthn-callback")
+        #expect(try JSON.parse(Data(sent["data"].text!.utf8))["allowCredentials"] == .array([.object(["id": .string("AQ"), "type": .string("public-key")])]))
+        #expect(try pages.page(for: 2, title: "", button: "", back: "") == nil)
+    }
+
+    @Test(arguments: [("https://api-1a2b.duosecurity.com/oauth/v1/authorize?a=b", true), ("https://api-1a2b.duofederal.com/oauth/v1/authorize", true),
+                      ("http://api-1a2b.duosecurity.com/oauth/v1/authorize", false), ("https://api-1a2b.duosecurity.com.evil.example/oauth/v1/authorize", false),
+                      ("https://api-x.duosecurity.com@evil.example/oauth/v1/authorize", false), ("https://api-1a2b.duosecurity.com/other", false)])
+    func onlyDuoItselfIsOpened(_ address: String, _ good: Bool) throws {
+        let pages = try pages(#"{"2":{"AuthUrl":"\#(address)"}}"#)
+        if good { #expect(try pages.page(for: 2, title: "", button: "", back: "")?.absoluteString == address) }
+        else { #expect(throws: APIError.unreadable) { try pages.page(for: 2, title: "", button: "", back: "") } }
+    }
+
+    @Test func theAnswerOfAPageBecomesTheToken() throws {
+        #expect(try TwoFactorPages.token(from: URL(string: "bitwarden://duo-callback?code=c%2B1&state=s")!, provider: 2) == "c+1|s")
+        #expect(try TwoFactorPages.token(from: URL(string: "bitwarden://webauthn-callback?data=%7B%22id%22%3A%22a%22%7D")!, provider: 7) == #"{"id":"a"}"#)
+        #expect(throws: APIError.refused("no key")) { try TwoFactorPages.token(from: URL(string: "bitwarden://webauthn-callback?error=no%20key")!, provider: 7) }
+        #expect(throws: APIError.unreadable) { try TwoFactorPages.token(from: URL(string: "bitwarden://duo-callback?code=c")!, provider: 6) }
     }
 
     @Test func refusalsHaveTheirOwnWords() {

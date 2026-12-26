@@ -10,7 +10,8 @@ struct BitwardenBackend: Backend {
         let kdf = try await api.prelogin(email: email).checked(against: known?.kdf)
         let master = try MasterKey.derive(password: password, email: email, kdf: kdf)
         switch try await api.login(email: email, passwordHash: master.passwordHash(password), second: second, newDeviceCode: newDeviceCode) {
-        case .twoFactor(let providers): return .twoFactor(providers: providers)
+        case .twoFactor(let providers, let answers):
+            return .twoFactor(providers: providers, pages: TwoFactorPages(vault: api.server.base, answers: answers))
         case .newDevice: return .newDevice
         case .done(let tokens, let protectedKey, let privateKey, let remember):
             let key = try SymmetricKeyPair(EncString(protectedKey).decrypt(with: master.stretch()))

@@ -21,11 +21,14 @@ private actor FakeServer {
     func pull() async throws -> JSON {
         if failsPulls { throw APIError.unreachable("test") }
         let answer: JSON = ["ciphers": .array([cipher])]
-        if holdsNext {
-            holdsNext = false
-            await withCheckedContinuation { held = $0 }
-        }
+        await holdBack()
         return answer
+    }
+
+    func holdBack() async {
+        guard holdsNext else { return }
+        holdsNext = false
+        await withCheckedContinuation { held = $0 }
     }
 
     func put(_ body: JSON) throws -> JSON {
@@ -44,7 +47,7 @@ private struct FakeBackend: Backend {
 
     func signIn(email: String, password: String, second: SecondFactor?, newDeviceCode: String?, known: Account?) async throws -> SignInStep { .newDevice }
     func sendTwoFactorEmail(email: String, password: String) async throws {}
-    func refresh(_ tokens: Tokens) async throws -> Tokens { tokens }
+    func refresh(_ tokens: Tokens) async throws -> Tokens { await server.holdBack(); return Tokens(access: "new", refresh: "new") }
     func sync(token: String) async throws -> JSON { try await server.pull() }
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON { try await server.put(body ?? .null) }
     func icon(domain: String, token: String) async throws -> Data? { nil }
@@ -103,6 +106,19 @@ private struct FakeBackend: Backend {
             await server.release()
             try await slow.value
             #expect(try await vault.item("a1").name == "Post")
+        }
+    }
+
+    @Test func aLateAnswerDoesNotBringASignedOutSessionBack() async throws {
+        try await device { vault in
+            let stored = try await vault.freshTokens(after: nil)
+            await server.holdNextPull()
+            let late = Task { try await vault.freshTokens(after: stored) }
+            await server.waitForHeld()
+            try await vault.signOut()
+            await server.release()
+            await #expect(throws: VaultError.locked) { try await late.value }
+            await #expect(throws: APIError.sessionEnded) { try await vault.freshTokens(after: nil) }
         }
     }
 

@@ -74,6 +74,9 @@ final class FillModel {
 
     func start() async {
         do {
+            let overdue = Shared.toSignOut()
+            for slot in overdue { try Shared.signOutByTime(slot) }
+            if !overdue.isEmpty { await AutoFillIndex.clear() }
             guard let account = try Shared.storage.account() else { return }
             let vault = try Vault(storage: Shared.storage, account: account)
             self.vault = vault
@@ -96,6 +99,7 @@ final class FillModel {
 
     private func opened() async throws {
         snapshot = try await vault?.snapshot()
+        Shared.noteUse(Shared.slot)
         guard case .exact(let id, let what) = ask else { return }
         guard let item = items.first(where: { $0.id == id }) else { throw VaultError.notFound }
         switch what {

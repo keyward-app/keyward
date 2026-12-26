@@ -38,6 +38,8 @@ final class AppModel {
 
     private(set) var vault: Vault?
     private var leftAt: Date?
+    /// Some account was signed out by time before the first screen.
+    private var leftAtLaunch = false
     /// The last touch or typed letter.
     private var usedAt = Date.now
     var joined: String?
@@ -98,6 +100,12 @@ final class AppModel {
 
     init() {
         do {
+            for slot in Shared.toSignOut(launch: true) {
+                leftAtLaunch = true
+                try Shared.signOutByTime(slot)
+            }
+            slot = Shared.slot
+            homeSlot = slot
             profiles = try Shared.slots.compactMap { slot in try Shared.storage(slot).account().map { Profile(slot: slot, account: $0) } }
             guard let profile = profiles.first(where: { $0.slot == slot }) ?? profiles.first else { return }
             try take(profile)
@@ -108,6 +116,10 @@ final class AppModel {
     func start() async {
         AttachmentTempStore.shared.cleanup()
         hasPIN = await vault?.hasPIN ?? false
+        if phase == .signedOut || leftAtLaunch {
+            await AutoFillIndex.clear()
+            await SiteIcons.shared.forget()
+        }
         #if DEBUG
         await autoSignInForUITesting()
         #endif
@@ -148,6 +160,7 @@ final class AppModel {
             vaults[slot] = vault
             adding = nil
             try take(profile)
+            Shared.welcomeBack(account, slot)
         } catch { problem = describe(error); return }
         await SiteIcons.shared.forget()
         await opened()
@@ -226,6 +239,7 @@ final class AppModel {
 
     private func opened() async {
         guard await vault?.isUnlocked == true else { return }
+        Shared.noteUse(slot)
         await reload()
         phase = .unlocked
         hasPIN = await vault?.hasPIN ?? false
@@ -447,7 +461,36 @@ final class AppModel {
         hasPIN = await vault?.hasPIN ?? false
     }
 
+    /// Only what is open counts as used: looking at the lock screen buys no time.
+    private func noteUse(at time: Date) async {
+        for (slot, vault) in vaults where slot != Wipe.decoy {
+            if await vault.isUnlocked { Shared.noteUse(slot, at: time) }
+        }
+    }
+
+    /// By the real time away, whatever has locked the vault before.
+    private func signOutOverdue() async {
+        for slot in Shared.toSignOut() {
+            await vaults[slot]?.lock()
+            do { try Shared.signOutByTime(slot) } catch { problem = describe(error) }
+        }
+        // AutoFill may have signed out while this app was asleep.
+        let kept = Shared.slots
+        let gone = profiles.map(\.slot).filter { !kept.contains($0) }
+        guard !gone.isEmpty else { return }
+        profiles.removeAll { gone.contains($0.slot) }
+        for slot in gone { await vaults.removeValue(forKey: slot)?.lock() }
+        guard gone.contains(slot) else { return }
+        await AutoFillIndex.clear()
+        if let next = profiles.first { await use(next) } else { await reset() }
+    }
+
     private func closeOverdue(away: Double) async {
+        await lockOverdue(away: away)
+        await signOutOverdue()
+    }
+
+    private func lockOverdue(away: Double) async {
         let strict = profiles.map { Shared.lockSeconds($0.slot) }.filter { $0 >= 0 }.min()
         if inDecoy, let strict, away >= strict { return await lock() }
         for (slot, vault) in vaults {
@@ -469,7 +512,9 @@ final class AppModel {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(10))
             let idle = Date.now.timeIntervalSince(usedAt)
-            if leftAt == nil, idle >= 300 { await closeOverdue(away: idle) }
+            guard leftAt == nil else { continue }
+            await noteUse(at: usedAt)
+            if idle >= 300 { await closeOverdue(away: idle) }
         }
     }
 
@@ -504,6 +549,7 @@ final class AppModel {
             leftAt = .now
             asksOnOpen = true
             stayAwake()
+            await noteUse(at: .now)
             await closeOverdue(away: 0)
         case .active:
             used()

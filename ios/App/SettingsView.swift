@@ -84,6 +84,7 @@ struct SettingsView: View {
 private struct UnlockingSettings: View {
     @Environment(AppModel.self) private var model
     @AppStorage private var lockSeconds: Double
+    @AppStorage private var signsOut: Bool
     @AppStorage("clipboardSeconds", store: Shared.defaults) private var clipboardSeconds = 30.0
     @AppStorage("clipboardShared", store: Shared.defaults) private var clipboardShared = false
     @AppStorage("icons", store: Shared.defaults) private var icons = true
@@ -92,6 +93,7 @@ private struct UnlockingSettings: View {
 
     init(slot: String) {
         _lockSeconds = AppStorage(wrappedValue: Shared.lockSeconds(slot), Shared.key("lockSeconds", slot), store: Shared.defaults)
+        _signsOut = AppStorage(wrappedValue: false, Shared.key("signsOut", slot), store: Shared.defaults)
     }
 
     var body: some View {
@@ -116,8 +118,16 @@ private struct UnlockingSettings: View {
                     Text("1 hour").tag(3600.0)
                     Text("4 hours").tag(14400.0)
                     Text("When the app closes").tag(-1.0)
-                } label: { Label("Lock after leaving", systemImage: "timer") }
-            } footer: { Text("Only for \(model.account?.email ?? "").") }
+                } label: { Label("Time after leaving", systemImage: "timer") }
+                Picker(selection: $signsOut) {
+                    Text("Lock").tag(false)
+                    Text("Sign out").tag(true)
+                } label: { Label("When it is out", systemImage: "hourglass.bottomhalf.filled") }
+            } footer: {
+                if !signsOut { Text("Only for \(model.account?.email ?? "").") }
+                else if lockSeconds < 0 { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.") }
+                else { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password.") }
+            }
             Section {
                 if lockSeconds == 0, clipboardSeconds == 10, !clipboardShared, !icons {
                     Label("Maximum protection is on", systemImage: "checkmark.shield")

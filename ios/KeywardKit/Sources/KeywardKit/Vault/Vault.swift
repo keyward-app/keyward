@@ -138,7 +138,7 @@ public actor Vault {
 
     public enum SignIn: Sendable {
         case done(Vault)
-        case twoFactor(providers: [Int])
+        case twoFactor(providers: [Int], pages: TwoFactorPages)
         case newDevice
     }
 
@@ -154,7 +154,7 @@ public actor Vault {
         if known == nil { try storage.keychain.remove("remember") }
         let remembered = try storage.keychain.get("remember").map { SecondFactor.remembered(String(decoding: $0, as: UTF8.self)) }
         switch try await backend.signIn(email: email, password: password, second: second ?? remembered, newDeviceCode: newDeviceCode, known: known) {
-        case .twoFactor(let providers): return .twoFactor(providers: providers)
+        case .twoFactor(let providers, let pages): return .twoFactor(providers: providers, pages: pages)
         case .newDevice: return .newDevice
         case .done(let entry):
             // The keychain outlives a deleted app: a PIN from before must not open this vault.
@@ -464,6 +464,8 @@ public actor Vault {
         if !stored.spent(), stored.access != rejected?.access { return stored }
         let task = Task { [backend, storage] in
             let next = try await backend.refresh(stored)
+            // Signed out while the answer was on its way: the session must not come back.
+            guard try storage.keychain.get("tokens") == data else { throw VaultError.locked }
             try storage.keychain.set(JSONEncoder().encode(next), for: "tokens")
             return next
         }

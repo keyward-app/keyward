@@ -1,3 +1,4 @@
+import AuthenticationServices
 import KeywardKit
 import SwiftUI
 
@@ -18,6 +19,9 @@ struct SignInView: View {
     @State private var held = ""
     @State private var step = Step.password
     @State private var provider = 0
+    /// Each page works once; the next try asks the server for new ones.
+    @State private var pages: TwoFactorPages?
+    @Environment(\.webAuthenticationSession) private var web
     @State private var code = ""
     @State private var remember = true
     @State private var busy = false
@@ -26,6 +30,7 @@ struct SignInView: View {
     @State private var mismatch = false
     /// A cloud named key settings too weak to send the password with.
     @State private var weak = false
+    @State private var returning = false
 
     var body: some View {
         ScrollView {
@@ -40,7 +45,7 @@ struct SignInView: View {
                 }
                 FailureCard(failure: failure)
                 PrimaryButton(title: step == .password ? "Sign in" : "Continue", busy: busy, action: submit)
-                    .disabled(email.isEmpty || (step == .password ? password.isEmpty : code.count < (sixDigits ? CodeField.length : 1)))
+                    .disabled(email.isEmpty || (step == .password ? password.isEmpty : !onPage && code.count < (sixDigits ? CodeField.length : 1)))
                 if step != .password {
                     Button("Back") { step = .password; password = held; code = ""; failure = nil }.frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -51,6 +56,12 @@ struct SignInView: View {
         .onChange(of: code) { if !busy, !code.isEmpty { failure = nil } }
         .onChange(of: region) { failure = nil; mismatch = false }
         .onChange(of: provider) { code = ""; failure = nil }
+        .onAppear {
+            guard email.isEmpty, let known = Shared.returning.last else { return }
+            returning = true
+            email = known.email
+            if known.server != .us, known.server != .eu { region = .own; address = known.server.base.absoluteString }
+        }
         .page()
         .scrollDismissesKeyboard(.interactively)
     }
@@ -63,7 +74,7 @@ struct SignInView: View {
     }
 
     @ViewBuilder private var credentials: some View {
-        heading("Sign in", "Bitwarden, Vaultwarden or your own server.")
+        heading("Sign in", returning ? "The time you set is out, so the vault was erased from this phone." : "Bitwarden, Vaultwarden or your own server.")
         Picker("Server", selection: $region) {
             Text(verbatim: "Bitwarden").tag(Region.cloud)
             Text("Own server").tag(Region.own)
@@ -78,22 +89,61 @@ struct SignInView: View {
     }
 
     @ViewBuilder private func twoFactor(_ providers: [Int]) -> some View {
-        let supported = providers.filter { [0, 1, 3].contains($0) }
+        let supported = Self.methods.filter(providers.contains)
         if supported.isEmpty {
             heading("Two-step login", "This account only allows security methods that are not supported here yet.")
         } else {
-            heading("Two-step login", provider == 1 ? "Enter the code from the email." : provider == 3 ? "Touch your YubiKey in the field." : "Enter the code from your authenticator app.")
+            heading("Two-step login", Self.hint(provider))
             if supported.count > 1 {
-                Picker("Method", selection: $provider) {
-                    ForEach(supported, id: \.self) { Text($0 == 1 ? "Email" : $0 == 3 ? "YubiKey" : "App").tag($0) }
+                let picker = Picker("Method", selection: $provider) {
+                    ForEach(supported, id: \.self) { Text(Self.name($0)).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                if supported.count > 3 { picker.pickerStyle(.menu).tint(Theme.accent) } else { picker.pickerStyle(.segmented) }
             }
-            if sixDigits { CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals) }
+            if onPage {}
+            else if sixDigits { CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals) }
             else { Field(title: "Code", text: $code, mono: true, keyboard: provider == 3 ? .default : .numberPad, content: .oneTimeCode, wrong: failure != nil).refused(refusals) }
             if provider == 1 { Button("Send the email") { run { try await sendEmail() } }.frame(minHeight: 44) }
             Toggle("Remember this device", isOn: $remember)
         }
+    }
+
+    /// The easiest first.
+    private static let methods = [TwoFactorPages.organizationDuo, TwoFactorPages.securityKey, 0, 3, TwoFactorPages.duo, 1]
+
+    private static func name(_ method: Int) -> LocalizedStringKey {
+        switch method {
+        case 1: "Email"
+        case 3: "YubiKey"
+        case TwoFactorPages.securityKey: "Security key"
+        case TwoFactorPages.duo: "Duo"
+        case TwoFactorPages.organizationDuo: "Duo at work"
+        default: "App"
+        }
+    }
+
+    private static func hint(_ method: Int) -> LocalizedStringKey {
+        switch method {
+        case 1: "Enter the code from the email."
+        case 3: "Touch your YubiKey in the field."
+        case TwoFactorPages.securityKey: "Your server opens its page: confirm there with the key or passkey."
+        case TwoFactorPages.duo, TwoFactorPages.organizationDuo: "Duo opens its page: confirm the sign-in there."
+        default: "Enter the code from your authenticator app."
+        }
+    }
+
+    /// Confirmed on a web page, so there is no code to type.
+    private var onPage: Bool {
+        guard case .twoFactor = step else { return false }
+        return [TwoFactorPages.duo, TwoFactorPages.organizationDuo, TwoFactorPages.securityKey].contains(provider)
+    }
+
+    private func confirmOnPage() async throws -> String {
+        let url = try pages?.page(for: provider, title: String(spoken: "Two-step login"), button: String(spoken: "Use the security key"), back: String(spoken: "Back to keyward"))
+        pages = nil
+        guard let url else { throw APIError.refused(String(spoken: "The server did not offer this method. Choose another one.")) }
+        let answer = try await web.authenticate(using: url, callback: .customScheme(TwoFactorPages.scheme), preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
+        return try TwoFactorPages.token(from: answer, provider: provider)
     }
 
     /// A YubiKey types a long code, and an own server may send longer ones by email.
@@ -144,21 +194,29 @@ struct SignInView: View {
         run {
             if step == .password { held = password }
             let code = code.trimmingCharacters(in: .whitespaces)
-            var second: SecondFactor?
-            if case .twoFactor = step { second = .code(provider: provider, token: code, remember: remember) }
-            switch try await signIn(second: second, newDeviceCode: step == .newDevice ? code : nil) {
-            case .done(let vault):
-                await emptied($password)
-                held = ""
-                await model.signedIn(vault, slot: slot)
-            case .twoFactor(let providers):
-                await emptied($password)
-                provider = providers.first { [0, 1, 3].contains($0) } ?? 0
-                step = .twoFactor(providers)
-            case .newDevice:
-                await emptied($password)
-                step = .newDevice
+            if onPage, pages == nil {
+                let answer = try await signIn(second: nil, newDeviceCode: nil)
+                guard case .twoFactor(_, let fresh) = answer else { return await go(on: answer) }
+                pages = fresh
             }
+            var second: SecondFactor?
+            if case .twoFactor = step { second = .code(provider: provider, token: onPage ? try await confirmOnPage() : code, remember: remember) }
+            await go(on: try await signIn(second: second, newDeviceCode: step == .newDevice ? code : nil))
+        }
+    }
+
+    private func go(on answer: Vault.SignIn) async {
+        await emptied($password)
+        switch answer {
+        case .done(let vault):
+            held = ""
+            await model.signedIn(vault, slot: slot)
+        case .twoFactor(let providers, let fresh):
+            pages = fresh
+            provider = Self.methods.first(where: providers.contains) ?? 0
+            step = .twoFactor(providers)
+        case .newDevice:
+            step = .newDevice
         }
     }
 
@@ -169,7 +227,7 @@ struct SignInView: View {
         // The keyboard would cover the answer.
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task {
-            do { try await work() } catch {
+            do { try await work() } catch ASWebAuthenticationSessionError.canceledLogin {} catch {
                 withAnimation(.easeOut(duration: 0.2)) {
                     mismatch = error as? APIError == .badPassword
                     failure = mismatch ? wrongPassword : Failure(error)

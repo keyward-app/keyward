@@ -10,7 +10,7 @@ extension Server {
 
 enum LoginAnswer: Sendable {
     case done(tokens: Tokens, key: String, privateKey: String?, rememberToken: String?)
-    case twoFactor(providers: [Int])
+    case twoFactor(providers: [Int], answers: JSON)
     case newDevice
 }
 
@@ -75,7 +75,7 @@ struct BitwardenAPI: Sendable {
             }
             if case .array(let providers) = v["twoFactorProviders"] {
                 if typedCode { throw APIError.badTwoFactor }
-                return .twoFactor(providers: providers.compactMap(\.int))
+                return .twoFactor(providers: providers.compactMap(\.int), answers: v["twoFactorProviders2"])
             }
             try check(status, body, typedCode: typedCode)
             throw APIError.status(status)

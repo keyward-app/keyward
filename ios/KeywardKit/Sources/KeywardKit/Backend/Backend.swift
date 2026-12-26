@@ -12,7 +12,7 @@ struct Entry: Sendable {
 
 enum SignInStep: Sendable {
     case done(Entry)
-    case twoFactor(providers: [Int])
+    case twoFactor(providers: [Int], pages: TwoFactorPages)
     case newDevice
 }
 

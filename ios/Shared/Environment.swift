@@ -42,12 +42,61 @@ enum Shared {
 
     static func forget(_ slot: String) throws {
         try storage(slot).forget()
-        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations"] { defaults.removeObject(forKey: key(name, slot)) }
+        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations", "signsOut", "usedAt"] { defaults.removeObject(forKey: key(name, slot)) }
     }
 
     /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.
     static func lockSeconds(_ slot: String) -> Double {
         (defaults.object(forKey: key("lockSeconds", slot)) ?? defaults.object(forKey: "lockSeconds")) as? Double ?? 60
+    }
+
+    /// When the time is out, the account leaves this phone instead of being locked.
+    static func signsOut(_ slot: String) -> Bool { defaults.bool(forKey: key("signsOut", slot)) }
+
+    /// Kept on disk: the time away also counts while the app is closed.
+    static func noteUse(_ slot: String, at time: Date = .now) { defaults.set(time, forKey: key("usedAt", slot)) }
+
+    /// `launch`: the app was closed before this moment.
+    static func toSignOut(launch: Bool = false) -> [String] {
+        slots.filter { slot in
+            guard signsOut(slot) else { return false }
+            let limit = lockSeconds(slot)
+            guard limit >= 0 else { return launch }
+            guard let used = defaults.object(forKey: key("usedAt", slot)) as? Date else { return false }
+            // A clock turned back must not buy time.
+            return !(-60..<limit).contains(Date.now.timeIntervalSince(used))
+        }
+    }
+
+    /// An account that left by time. Its address and its choice of time wait for the next sign-in.
+    struct Returning: Codable {
+        let id: String
+        let email: String
+        let server: Server
+        let lockSeconds: Double
+    }
+
+    static var returning: [Returning] {
+        get { defaults.data(forKey: "returning").flatMap { try? JSONDecoder().decode([Returning].self, from: $0) } ?? [] }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "returning") }
+    }
+
+    static func signOutByTime(_ slot: String) throws {
+        let account = try storage(slot).account()
+        let seconds = lockSeconds(slot)
+        try forget(slot)
+        slots.removeAll { $0 == slot }
+        if self.slot == slot { self.slot = slots.first ?? "" }
+        guard let account else { return }
+        returning = returning.filter { $0.id != account.id || $0.server != account.server }
+            + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds)]
+    }
+
+    static func welcomeBack(_ account: Account, _ slot: String) {
+        guard let known = returning.first(where: { $0.id == account.id && $0.server == account.server }) else { return }
+        defaults.set(known.lockSeconds, forKey: key("lockSeconds", slot))
+        defaults.set(true, forKey: key("signsOut", slot))
+        returning.removeAll { $0.id == account.id && $0.server == account.server }
     }
 
     /// Without the app group a suite named after it silently drops every write.

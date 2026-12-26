@@ -441,6 +441,16 @@
         }
       }
     },
+    "Back to keyward": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуться в keyward"
+          }
+        }
+      }
+    },
     "Bait on the lock screen": {
       "localizations": {
         "ru": {
@@ -967,6 +977,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скачать %@"
+          }
+        }
+      }
+    },
+    "Duo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duo"
+          }
+        }
+      }
+    },
+    "Duo at work": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duo на работе"
+          }
+        }
+      }
+    },
+    "Duo opens its page: confirm the sign-in there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откроется страница Duo: подтвердите вход там."
           }
         }
       }
@@ -1687,16 +1727,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заблокировать"
-          }
-        }
-      }
-    },
-    "Lock after leaving": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Автоблокировка"
           }
         }
       }
@@ -2751,6 +2781,16 @@
         }
       }
     },
+    "Security key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ безопасности"
+          }
+        }
+      }
+    },
     "Select all": {
       "localizations": {
         "ru": {
@@ -3381,6 +3421,16 @@
         }
       }
     },
+    "The server did not offer this method. Choose another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер не предложил этот способ. Выберите другой."
+          }
+        }
+      }
+    },
     "The server did not say where the file is.": {
       "localizations": {
         "ru": {
@@ -3451,12 +3501,42 @@
         }
       }
     },
+    "The time you set is out, so the vault was erased from this phone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заданное вами время истекло, поэтому хранилище стёрто с телефона."
+          }
+        }
+      }
+    },
     "The vault is empty": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Хранилище пустое"
+          }
+        }
+      }
+    },
+    "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем."
+          }
+        }
+      }
+    },
+    "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем. iOS может и сама закрыть приложение."
           }
         }
       }
@@ -3687,6 +3767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Потоки"
+          }
+        }
+      }
+    },
+    "Time after leaving": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время после выхода из приложения"
           }
         }
       }
@@ -4011,6 +4101,16 @@
         }
       }
     },
+    "Use the security key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердить ключом"
+          }
+        }
+      }
+    },
     "Use this password": {
       "localizations": {
         "ru": {
@@ -4077,6 +4177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Что сохранено"
+          }
+        }
+      }
+    },
+    "When it is out": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда оно истечёт"
           }
         }
       }
@@ -4207,6 +4317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Аккаунт будет защищён слабее."
+          }
+        }
+      }
+    },
+    "Your server opens its page: confirm there with the key or passkey.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откроется страница вашего сервера: подтвердите вход ключом безопасности или ключом доступа."
           }
         }
       }
