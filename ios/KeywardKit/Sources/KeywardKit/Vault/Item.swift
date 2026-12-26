@@ -84,6 +84,12 @@ public struct Item: Identifiable, Sendable {
         return thrown
     }
 
+    public func takenBack() -> Item {
+        var kept = self
+        kept.isTrashed = false
+        return kept
+    }
+
     public func value(_ field: String) -> String? { record.value(field) }
     public var uris: [String] { sites.map(\.text) }
     public var notes: String? { record.notes }

@@ -41,7 +41,28 @@ struct SettingsView: View {
                     }
                     .buttonStyle(Press()).accessibilityHint(Text("Switches the account"))
                 }
-                Button { model.addAccount() } label: { Label("Add account", systemImage: "plus") }
+                if !model.inDecoy {
+                    ForEach(model.keepassFiles) { file in
+                        Button { Task { await model.openKeePass(file) } } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "lock.doc.fill").foregroundStyle(.white).frame(width: 36, height: 36).background(.green.gradient, in: .circle)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(verbatim: file.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
+                                    Text("KeePass, read only").font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(Press())
+                        .swipeActions(allowsFullSwipe: false) { Button("Remove", systemImage: "minus.circle") { model.keepassFiles.removeAll { $0.id == file.id } }.tint(.red) }
+                        .contextMenu { Button("Remove from the list", systemImage: "minus.circle", role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
+                    }
+                }
+                Menu {
+                    Button("Keyward or Bitwarden server", systemImage: "server.rack") { model.addAccount() }
+                    Button("KeePass file", systemImage: "lock.doc") { picking = true }
+                } label: { Label("Add account", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
             }
             Section {
                 Button { Task { await model.sync() } } label: {
@@ -57,9 +78,7 @@ struct SettingsView: View {
             Section {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
                 NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
-                Button { picking = true } label: { Label("Open a KeePass file", systemImage: "lock.doc") }
-                    .foregroundStyle(.primary)
-                NavigationLink { PlaceView(place: .trash) } label: { Label("Trash", systemImage: "trash").badge(model.trash.count) }
+                NavigationLink { TrashView() } label: { Label("Trash", systemImage: "trash").badge(model.trash.count) }
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }

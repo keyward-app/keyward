@@ -45,9 +45,10 @@ public struct Snapshot: Sendable {
     }
 
     /// The same vault with some items changed. The order stays until the next copy from the server.
-    public func replacing(_ change: (Item) -> Item) -> Snapshot {
+    /// An item changed to nil is gone.
+    public func replacing(_ change: (Item) -> Item?) -> Snapshot {
         var changed = self
-        changed.items = items.map(change)
+        changed.items = items.compactMap(change)
         return changed
     }
 
@@ -459,8 +460,8 @@ public actor Vault {
                 guard made["fileUploadType"].int ?? 0 == 0 else { throw AttachmentError.badUrl }
                 try await self.authorized { _, token in try await api.putAttachment(itemID: itemID, aid: aid, name: sealed.name, blob: sealed.blob, token: token) }
             } catch {
-                // Otherwise the item keeps a name with no file behind it.
-                _ = try? await call("DELETE", ["ciphers", itemID, "attachment", aid], nil)
+                // Otherwise the item keeps a name with no file behind it. In a task of its own: a cancelled one sends nothing.
+                await Task { _ = try? await self.authorized { try await $0.call("DELETE", ["ciphers", itemID, "attachment", aid], nil, token: $1) } }.value
                 throw error
             }
         }

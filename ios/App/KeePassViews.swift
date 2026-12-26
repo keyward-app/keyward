@@ -2,7 +2,30 @@ import KeywardKdbx
 import KeywardKit
 import SwiftUI
 
-/// A KeePass file opened for reading. It lives in memory only: no path, no password, no list of recent files.
+/// A KeePass file kept among the accounts: where it lies, never its password.
+struct KeePassFile: Codable, Identifiable {
+    var id = UUID()
+    var name: String
+    var bookmark: Data
+
+    static var kept: [KeePassFile] {
+        get { Shared.defaults.data(forKey: "keepassFiles").flatMap { try? JSONDecoder().decode([KeePassFile].self, from: $0) } ?? [] }
+        set { Shared.defaults.set(try? JSONEncoder().encode(newValue), forKey: "keepassFiles") }
+    }
+
+    func url() throws -> URL {
+        var stale = false
+        return try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale)
+    }
+
+    static func mark(_ url: URL) throws -> Data {
+        let opened = url.startAccessingSecurityScopedResource()
+        defer { if opened { url.stopAccessingSecurityScopedResource() } }
+        return try url.bookmarkData()
+    }
+}
+
+/// A KeePass file opened for reading. What is inside lives in memory only.
 @MainActor @Observable final class KeePassSession: Identifiable {
     let id = UUID()
     let name: String
@@ -42,8 +65,23 @@ extension AppModel {
             // The app may have locked while the file was on its way.
             guard phase == .unlocked else { return }
             keepass = KeePassSession(name: url.lastPathComponent, data: data)
+            // The false vault must not show what the real one has.
+            if !inDecoy { try keep(url) }
         } catch { problem = kdbxFailure(KdbxProblem(error)).text }
     }
+}
+
+extension AppModel {
+    /// Also renews the bookmark: the file may have been moved or renamed.
+    private func keep(_ url: URL) throws {
+        let mark = try KeePassFile.mark(url)
+        if let at = keepassFiles.firstIndex(where: { (try? $0.url())?.standardizedFileURL == url.standardizedFileURL }) {
+            keepassFiles[at].name = url.lastPathComponent
+            keepassFiles[at].bookmark = mark
+        } else { keepassFiles.append(KeePassFile(name: url.lastPathComponent, bookmark: mark)) }
+    }
+
+    func openKeePass(_ file: KeePassFile) async { await openKeePass(Result { try file.url() }) }
 }
 
 enum KeePassReader {
@@ -71,7 +109,14 @@ enum KeePassReader {
     }
 
     private static func readNow(_ url: URL, _ coordinator: Coordinator) throws -> Data {
-        guard url.startAccessingSecurityScopedResource() else { throw KdbxProblem.unreadable }
+        let opened = url.startAccessingSecurityScopedResource()
+        #if DEBUG
+        // Test seam: a file of the Mac has no scope to open.
+        let known = url.lastPathComponent == UserDefaults.standard.string(forKey: "kwKdbxAdd").map { ($0 as NSString).lastPathComponent }
+        guard opened || known else { throw KdbxProblem.unreadable }
+        #else
+        guard opened else { throw KdbxProblem.unreadable }
+        #endif
         defer { url.stopAccessingSecurityScopedResource() }
         var failure: Error?
         var data = Data()

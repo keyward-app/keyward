@@ -31,6 +31,13 @@ struct ItemView: View {
         .page().navigationBarTitleDisplayMode(.inline)
         .onAppear { model.noteOpened(id) }
         .toolbar { if let item { actions(item) } }
+        // Alone at the bottom: deleting for good is at the other end of the screen, in a menu.
+        .safeAreaInset(edge: .bottom) {
+            if let item, item.isTrashed, item.canEdit {
+                Button { run { try await $0.restore(id) } } label: { Label("Restore", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                    .glassButton(prominent: true).padding(.horizontal, 16).padding(.bottom, 8)
+            }
+        }
         .sheet(isPresented: $editing) { if let item { EditorView(draft: ItemDraft(editing: item)) } }
         .alert("Master password", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }) {
             SecureField("Master password", text: $password)
@@ -62,8 +69,10 @@ struct ItemView: View {
     @ToolbarContentBuilder private func actions(_ item: Item) -> some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if item.isTrashed {
-                Button("Restore") { run { try await $0.restore(id) } }
-                Button { deleting = true } label: { Image(systemName: "trash") }.accessibilityLabel(Text("Delete forever"))
+                if item.canEdit {
+                    Menu { Button("Delete forever", systemImage: "trash", role: .destructive) { deleting = true } } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel(Text("More"))
+                }
             } else if item.canEdit {
                 Button { guarded(item) { editing = true } } label: { Image(systemName: "pencil") }.accessibilityLabel(Text("Edit"))
                 Menu {
@@ -229,6 +238,10 @@ private struct ItemGroupView: View {
     let allow: (@escaping () -> Void) -> Void
 
     var body: some View {
+        if group == .attachments { AttachmentsScreen(item: item, allow: allow) } else { list }
+    }
+
+    private var list: some View {
         List {
             switch group {
             case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
@@ -246,7 +259,7 @@ private struct ItemGroupView: View {
                     ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
                 }
             case .notes: ValueRow(title: Text("Note"), unseen: true, value: item.notes ?? "") { $0() }
-            case .attachments: AttachmentsCard(item: item, allow: allow).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            case .attachments: EmptyView()
             case .history:
                 ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
                     ValueRow(title: Text(verbatim: String(entry.date.prefix(10))), secret: true, value: entry.password) { $0() }
@@ -259,7 +272,7 @@ private struct ItemGroupView: View {
 }
 
 /// One passkey. Only the names are a person's to change: the rest is what the site knows it by.
-private struct PasskeyView: View {
+struct PasskeyView: View {
     let item: Item
     let passkey: Passkey
     let allow: (@escaping () -> Void) -> Void
