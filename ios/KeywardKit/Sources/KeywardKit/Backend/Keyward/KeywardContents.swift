@@ -109,6 +109,10 @@ struct KeywardContents: VaultContents {
         try await replace(item, item.payload(adding: passkey), favorite: item.isFavorite, folderID: item.folderID, call)
     }
 
+    func remove(passkey credentialID: String, from item: Item, _ call: Call) async throws {
+        try await replace(item, item.payload(removing: credentialID), favorite: item.isFavorite, folderID: item.folderID, call)
+    }
+
     func trash(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["items", id], nil) }
     func restore(_ id: String, _ call: Call) async throws { _ = try await call("POST", ["items", id, "restore"], nil) }
     func deleteForever(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["items", id, "hard"], nil) }

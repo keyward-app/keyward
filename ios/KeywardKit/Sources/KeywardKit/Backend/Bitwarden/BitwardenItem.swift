@@ -172,4 +172,15 @@ extension Item {
         if let revision = raw["revisionDate"].text { body["lastKnownRevisionDate"] = .string(revision) }
         return body
     }
+
+    func body(removing credentialID: String) throws -> JSON {
+        let cipher = try cipher()
+        var body = cipher.raw, login = body["login"]
+        login["fido2Credentials"] = .array(login["fido2Credentials"].array.filter {
+            Passkey(record: $0, decrypt: cipher.key.open)?.credentialID != credentialID
+        })
+        body["login"] = login
+        if let revision = body["revisionDate"].text { body["lastKnownRevisionDate"] = .string(revision) }
+        return body
+    }
 }

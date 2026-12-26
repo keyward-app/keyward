@@ -112,7 +112,6 @@ struct MainView: View {
         TabView {
             Tab("Vault", systemImage: "square.grid.2x2") { NavigationStack { HomeView() } }
             Tab("Codes", systemImage: "clock") { NavigationStack { CodesView() } }
-            Tab("Settings", systemImage: "gearshape") { NavigationStack { SettingsView() } }
             Tab(role: .search) { NavigationStack { SearchView() } }
         }
         .sheet(isPresented: $model.offersBiometric) {

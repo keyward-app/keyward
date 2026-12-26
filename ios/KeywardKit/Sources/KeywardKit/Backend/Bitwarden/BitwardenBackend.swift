@@ -154,6 +154,10 @@ struct BitwardenContents: VaultContents {
         _ = try await call("PUT", ["ciphers", item.id], item.body(adding: passkey))
     }
 
+    func remove(passkey credentialID: String, from item: Item, _ call: Call) async throws {
+        _ = try await call("PUT", ["ciphers", item.id], item.body(removing: credentialID))
+    }
+
     func trash(_ id: String, _ call: Call) async throws { _ = try await call("PUT", ["ciphers", id, "delete"], nil) }
     func restore(_ id: String, _ call: Call) async throws { _ = try await call("PUT", ["ciphers", id, "restore"], nil) }
     func deleteForever(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["ciphers", id], nil) }

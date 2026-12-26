@@ -80,6 +80,7 @@ protocol VaultContents: Sendable {
     /// Returns the item's id.
     func save(_ draft: ItemDraft, _ call: Call) async throws -> String
     func save(_ passkey: Passkey, in item: Item, _ call: Call) async throws
+    func remove(passkey credentialID: String, from item: Item, _ call: Call) async throws
     func trash(_ id: String, _ call: Call) async throws
     func restore(_ id: String, _ call: Call) async throws
     func deleteForever(_ id: String, _ call: Call) async throws

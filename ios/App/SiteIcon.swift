@@ -15,6 +15,9 @@ struct SiteLogo: Sendable {
 actor SiteIcons {
     static let shared = SiteIcons()
 
+    /// What has been loaded, for a view that is drawn once and cannot wait: the picture under a dragging finger.
+    @MainActor private(set) static var ready: [String: SiteLogo] = [:]
+
     private var loading: [String: Task<SiteLogo?, Never>] = [:]
     private var blank: Task<SHA256Digest?, Never>?
 
@@ -30,12 +33,15 @@ actor SiteIcons {
             return SiteLogo(image: image, solid: Self.hasSolidCorners(image), tint: Self.tint(image))
         }
         loading[domain] = task
-        return await task.value
+        let logo = await task.value
+        if loading[domain] == task { await MainActor.run { Self.ready[domain] = logo } }
+        return logo
     }
 
-    func forget() {
+    func forget() async {
         loading = [:]
         blank = nil
+        await MainActor.run { Self.ready = [:] }
     }
 
     private static func hasSolidCorners(_ image: UIImage) -> Bool {
@@ -98,7 +104,7 @@ struct ItemIcon: View {
 
     var body: some View {
         Group {
-            if let logo {
+            if let logo = logo ?? domain.flatMap({ SiteIcons.ready[$0] }) {
                 Image(uiImage: logo.image).resizable().scaledToFit().frame(width: side(logo), height: side(logo))
                     .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).tileShadow(!flat)
                     .accessibilityHidden(true)

@@ -97,6 +97,10 @@ import Testing
         #expect(item.passkeys.map(\.userHandle) == [Data([1]), Data([2])])
         // The record that does not open is still there.
         #expect((item.record as! BitwardenRecord).raw["login"]["fido2Credentials"].array.count == 3)
+
+        let removed = try #require(Item(raw: try item.body(removing: item.passkeys[0].credentialID), ring: ring))
+        #expect(removed.passkeys.map(\.userHandle) == [Data([2])])
+        #expect((removed.record as! BitwardenRecord).raw["login"]["fido2Credentials"].array.count == 2)
     }
 
     @Test func anEmptyNameIsRefused() {
