@@ -770,6 +770,8 @@
   "err.notConfirmed": "Not confirmed: {reason}",
   "touch.unlockVault": "Unlock the keyward vault",
   "err.touchIdUnavailable": "Touch ID is unavailable ({reason}) — type the master password",
+  "err.confirmWithTouchId": "Touch ID works: confirm with your finger",
+  "err.tooManyPasswordTries": "Too many wrong passwords. Try again in five minutes",
   "err.notConfirmedPlain": "Not confirmed",
   "err.touchIdTimeout": "Touch ID waited and got no answer",
   "err.kdfPbkdf2Range": "PBKDF2 takes between 100,000 and 2,000,000 iterations",

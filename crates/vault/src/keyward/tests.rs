@@ -430,7 +430,11 @@ async fn kw_sync_keeps_the_private_key_that_matches_the_stored_kdf() {
     let w = Arc::new(w);
     let (url, _) = serve(handler(&w));
     let db = session_for(&url, PASSWORD).await.unwrap();
-    assert_eq!(*unlock::unlock(PASSWORD, db.keyward.as_ref().unwrap()).unwrap(), w.secret);
+    let kw = db.keyward.as_ref().unwrap();
+    assert_eq!(*unlock::unlock(PASSWORD, kw).unwrap(), w.secret);
+    assert!(unlock::opens(PASSWORD, kw, &w.secret).unwrap());
+    assert!(!unlock::opens("wrong", kw, &w.secret).unwrap());
+    assert!(!unlock::opens(PASSWORD, kw, &[0; 32]).unwrap(), "another account's key");
 }
 
 /// A server that takes only `access`, and trades refresh token "r" for it.

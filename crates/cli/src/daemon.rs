@@ -782,7 +782,9 @@ fn cli_may(req: &Request) -> Admit {
         | Request::Plugins
         | Request::PushNotice { .. }
         | Request::Extensions
-        | Request::ExtensionUnpair { .. } => Admit::Yes,
+        | Request::ExtensionUnpair { .. }
+        // Checks the sensor and the tries itself.
+        | Request::ConfirmPlugins { .. } => Admit::Yes,
         // The finger is asked by the pairing itself, with the key's words in
         // the prompt.
         Request::ExtensionPair { .. } => Admit::Yes,
@@ -814,6 +816,64 @@ fn cli_confirmed_lately() -> bool {
 
 fn remember_cli_confirmed() {
     *CLI_CONFIRMED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(std::time::Instant::now());
+}
+
+/// The master password in place of the finger: the lid is shut, or the person
+/// came over ssh. It covers the CLI's changes to plugins and nothing else.
+struct PasswordGate {
+    tries: u8,
+    last_try: Option<std::time::Instant>,
+    confirmed: Option<std::time::Instant>,
+}
+
+impl PasswordGate {
+    const MAX_TRIES: u8 = 5;
+    const PAUSE: std::time::Duration = std::time::Duration::from_secs(300);
+
+    const fn new() -> Self {
+        Self { tries: 0, last_try: None, confirmed: None }
+    }
+
+    /// Counts a try before the password is checked, so that tries sent all at
+    /// once do not slip past the limit.
+    fn begin(&mut self, now: std::time::Instant) -> bool {
+        if self.last_try.is_some_and(|t| now.duration_since(t) >= Self::PAUSE) {
+            self.tries = 0;
+        }
+        if self.tries >= Self::MAX_TRIES {
+            return false;
+        }
+        self.tries += 1;
+        self.last_try = Some(now);
+        true
+    }
+
+    /// The password was never compared: a locked vault is not a wrong try.
+    fn not_checked(&mut self) {
+        self.tries = self.tries.saturating_sub(1);
+    }
+
+    fn succeed(&mut self, now: std::time::Instant) {
+        *self = Self { tries: 0, last_try: None, confirmed: Some(now) };
+    }
+
+    fn holds(&self, now: std::time::Instant) -> bool {
+        self.confirmed.is_some_and(|t| now.duration_since(t) < CLI_CONFIRM_HOLDS)
+    }
+}
+
+static PASSWORD_GATE: std::sync::Mutex<PasswordGate> = std::sync::Mutex::new(PasswordGate::new());
+
+fn password_gate() -> std::sync::MutexGuard<'static, PasswordGate> {
+    PASSWORD_GATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn changes_plugins(req: &Request) -> bool {
+    matches!(req, Request::PluginInstall { .. } | Request::PluginEnable { .. } | Request::PluginRemove { .. })
+}
+
+async fn sensor_cannot_ask() -> bool {
+    tokio::task::spawn_blocking(|| keyward_vault::biometric::diagnose().is_some()).await.unwrap_or(false)
 }
 
 /// What the passkey bridge may ask for.
@@ -1229,6 +1289,10 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         Admit::Confirm(why) if cli_confirmed_lately() => {
             tracing::debug!(why, "the CLI's confirmation still holds");
         }
+        Admit::Confirm(why) if changes_plugins(&req) && password_gate().holds(std::time::Instant::now()) => {
+            tracing::debug!(why, "the master password's confirmation still holds");
+        }
+        Admit::Confirm(_) if changes_plugins(&req) && sensor_cannot_ask().await => return Response::PasswordNeeded,
         Admit::Confirm(why) => {
             let prompt = keyward_core::text::t(why, &[]);
             let answer = tokio::task::spawn_blocking(move || keyward_vault::biometric::confirm(&prompt)).await;
@@ -1533,6 +1597,34 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             match tokio::task::spawn_blocking(move || vault.verify_password(&password)).await {
                 Ok(Ok(ok)) => Response::PasswordChecked { ok },
                 Ok(Err(e)) => Response::error(e),
+                Err(e) => Response::error(anyhow::anyhow!("the password check fell over: {e}")),
+            }
+        }
+
+        Request::ConfirmPlugins { password } => {
+            if !sensor_cannot_ask().await {
+                return Response::error(keyward_core::fault!("err.confirmWithTouchId"));
+            }
+            let Some(vault) = shared.lock().await.active().cloned() else {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            };
+            if !password_gate().begin(std::time::Instant::now()) {
+                return Response::error(keyward_core::fault!("err.tooManyPasswordTries"));
+            }
+            match tokio::task::spawn_blocking(move || vault.verify_password(&password)).await {
+                Ok(Ok(true)) => {
+                    password_gate().succeed(std::time::Instant::now());
+                    tracing::info!("the CLI's changes to plugins were confirmed with the master password");
+                    Response::Done
+                }
+                Ok(Ok(false)) => {
+                    tracing::warn!("a wrong master password for the CLI's changes to plugins");
+                    Response::error(keyward_core::fault!("err.badPassword"))
+                }
+                Ok(Err(e)) => {
+                    password_gate().not_checked();
+                    Response::error(e)
+                }
                 Err(e) => Response::error(anyhow::anyhow!("the password check fell over: {e}")),
             }
         }
@@ -2694,12 +2786,31 @@ mod tests {
         ] {
             assert_eq!(admit(&cli(), &req), Admit::No(REFUSED_CLI), "{req:?}");
         }
+        assert!(!changes_plugins(&Request::BiometricForget) && !changes_plugins(&Request::CreateItem { kind: 1, folder_id: None, edit: Default::default() }));
         // Switching a plugin on is consent to its permissions: the finger.
         assert_eq!(admit(&cli(), &Request::PluginEnable { id: "kube".into(), on: true }), Admit::Confirm("touch.cliPlugins"));
         assert_eq!(
             admit(&cli(), &Request::CreateItem { kind: 1, folder_id: None, edit: Default::default() }),
             Admit::Confirm("touch.cliWriteItem")
         );
+    }
+
+    #[test]
+    fn the_password_gate_counts_tries_and_holds_for_a_minute() {
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        let mut gate = PasswordGate::new();
+        for _ in 0..PasswordGate::MAX_TRIES {
+            assert!(gate.begin(now));
+        }
+        assert!(!gate.begin(now + Duration::from_secs(299)));
+        assert!(!gate.holds(now));
+        gate.not_checked();
+        assert!(gate.begin(now) && !gate.begin(now));
+        assert!(gate.begin(now + PasswordGate::PAUSE));
+        gate.succeed(now);
+        assert!(gate.holds(now + Duration::from_secs(59)));
+        assert!(!gate.holds(now + CLI_CONFIRM_HOLDS));
     }
 
     #[test]

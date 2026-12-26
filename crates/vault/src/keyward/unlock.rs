@@ -25,3 +25,12 @@ pub(crate) fn unlock(password: &str, session: &KwSession) -> anyhow::Result<Zero
         })?;
     Ok(Zeroizing::new(material.x25519_priv))
 }
+
+/// Whether the password opens the very key the vault is open with.
+pub(crate) fn opens(password: &str, session: &KwSession, mine: &[u8; 32]) -> anyhow::Result<bool> {
+    match unlock(password, session) {
+        Ok(opened) => Ok(*opened == *mine),
+        Err(e) if e.to_string() == "err.badPassword" => Ok(false),
+        Err(e) => Err(e),
+    }
+}

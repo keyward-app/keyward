@@ -113,6 +113,9 @@ pub enum Request {
     /// and changing nothing: what an item marked for a re-prompt asks. The
     /// answer is `PasswordChecked`.
     VerifyPassword { password: Secret },
+    /// The master password in place of the finger, for the CLI's changes to
+    /// plugins and only while the sensor cannot ask.
+    ConfirmPlugins { password: Secret },
     /// Generate a passphrase out of the EFF list, here in the daemon.
     GeneratePassphrase { spec: crate::generator::PassphraseSpec },
     /// Create an organisation.
@@ -440,6 +443,7 @@ impl std::fmt::Debug for Request {
                 write!(f, "SetItemCollections({entry_id}, {} of them)", collection_ids.len())
             }
             Self::VerifyPassword { .. } => write!(f, "VerifyPassword {{ password: <hidden> }}"),
+            Self::ConfirmPlugins { .. } => write!(f, "ConfirmPlugins {{ password: <hidden> }}"),
             Self::GeneratePassphrase { spec } => write!(f, "GeneratePassphrase({} words)", spec.words),
             Self::CreateOrg { name, .. } => write!(f, "CreateOrg({name})"),
             Self::UpdateOrg { org_id, .. } => write!(f, "UpdateOrg({org_id})"),
@@ -646,6 +650,9 @@ pub enum Response {
     Created { id: String },
     /// Whether the password was the master password.
     PasswordChecked { ok: bool },
+    /// The sensor cannot ask, and this change may be confirmed with the master
+    /// password instead: `ConfirmPlugins`, then the same request again.
+    PasswordNeeded,
     /// Done; there is nothing more to say.
     Done,
     Error {
@@ -719,6 +726,7 @@ impl std::fmt::Debug for Response {
             Self::Plugin { .. } => write!(f, "Plugin(<the plugin's answer>)"),
             Self::Created { id } => write!(f, "Created({id})"),
             Self::PasswordChecked { ok } => write!(f, "PasswordChecked({ok})"),
+            Self::PasswordNeeded => write!(f, "PasswordNeeded"),
             Self::Done => write!(f, "Done"),
             Self::Error { message } => write!(f, "Error({message:?})"),
         }

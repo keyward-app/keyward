@@ -191,7 +191,12 @@ impl Vault {
     /// a locked vault or a protected key it cannot read is an error, not a
     /// yes.
     pub fn verify_password(&self, password: &str) -> anyhow::Result<bool> {
-        self.bitwarden_only()?;
+        if self.is_keyward() {
+            let mine = self.kw.as_ref().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
+            let db = self.db()?;
+            let session = db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.nothingToUnlock"))?;
+            return crate::keyward::unlock::opens(password, session, mine);
+        }
         let keys = self.keys.as_ref().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         if password.is_empty() {
             return Ok(false);

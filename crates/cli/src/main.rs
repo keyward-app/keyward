@@ -290,19 +290,19 @@ async fn run() -> anyhow::Result<()> {
                 }
                 other => print_unexpected(other)?,
             },
-            PluginOp::Install { path } => match client::call(&Request::PluginInstall { path })? {
+            PluginOp::Install { path } => match change_plugins(&Request::PluginInstall { path })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
-            PluginOp::Remove { id } => match client::call(&Request::PluginRemove { id })? {
+            PluginOp::Remove { id } => match change_plugins(&Request::PluginRemove { id })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
-            PluginOp::Enable { id } => match client::call(&Request::PluginEnable { id, on: true })? {
+            PluginOp::Enable { id } => match change_plugins(&Request::PluginEnable { id, on: true })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
-            PluginOp::Disable { id } => match client::call(&Request::PluginEnable { id, on: false })? {
+            PluginOp::Disable { id } => match change_plugins(&Request::PluginEnable { id, on: false })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
@@ -582,6 +582,21 @@ async fn run() -> anyhow::Result<()> {
 /// The short way to a plugin from the CLI.
 fn plugin_call(plugin: &str, action: &str, payload: serde_json::Value) -> anyhow::Result<Response> {
     client::call(&Request::Plugin { plugin: plugin.into(), action: action.into(), payload })
+}
+
+/// A change to plugins waits for the finger; where the sensor cannot ask, the
+/// daemon says so and the master password is typed here.
+fn change_plugins(req: &Request) -> anyhow::Result<Response> {
+    let answer = client::call(req)?;
+    if !matches!(answer, Response::PasswordNeeded) {
+        return Ok(answer);
+    }
+    let password: keyward_core::proto::Secret =
+        rpassword::prompt_password("Touch ID is unavailable. Master password: ")?.into();
+    match client::call(&Request::ConfirmPlugins { password })? {
+        Response::Done => client::call(req),
+        other => Ok(other),
+    }
 }
 
 fn print_unexpected(r: Response) -> anyhow::Result<()> {

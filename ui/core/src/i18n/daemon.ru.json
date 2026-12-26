@@ -16,6 +16,8 @@
   "err.notConfirmed": "Подтверждение не получено: {reason}",
   "touch.unlockVault": "Разблокировать волт keyward",
   "err.touchIdUnavailable": "Touch ID недоступен ({reason}) — введи мастер-пароль",
+  "err.confirmWithTouchId": "Touch ID доступен: подтверди пальцем",
+  "err.tooManyPasswordTries": "Слишком много неверных паролей. Попробуй через пять минут",
   "err.notConfirmedPlain": "Подтверждение отклонено",
   "err.touchIdTimeout": "Touch ID не дождался ответа",
   "err.kdfPbkdf2Range": "Итераций PBKDF2 должно быть от 100 000 до 2 000 000",
