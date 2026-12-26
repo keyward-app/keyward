@@ -247,7 +247,7 @@ final class AppModel {
             Shared.defaults.set(true, forKey: Shared.key("biometricOffered"))
             offersBiometric = true
         }
-        Task { await sync() }
+        Task { await sync(ifChanged: true) }
     }
 
     private func reload() async {
@@ -405,11 +405,11 @@ final class AppModel {
     }
 
     /// Joins a sync already on its way. Its own task: a pull whose view redraws is cancelled, the sync is not.
-    func sync() async {
+    func sync(ifChanged: Bool = false) async {
         if let running { return await running.value }
         guard let vault else { return }
         let task = Task {
-            do { try await vault.sync() } catch VaultError.locked { return } catch { if vault === self.vault { problem = describe(error) } }
+            do { try await vault.sync(ifChanged: ifChanged) } catch VaultError.locked { return } catch { if vault === self.vault { problem = describe(error) } }
             guard vault === self.vault else { return }
             syncedAt = .now
             Shared.defaults.set(syncedAt, forKey: Shared.key("syncedAt"))
@@ -558,7 +558,7 @@ final class AppModel {
             guard let leftAt else { return }
             let away = Date.now.timeIntervalSince(leftAt)
             await closeOverdue(away: away)
-            if phase == .unlocked { Task { await sync() } }
+            if phase == .unlocked { Task { await sync(ifChanged: true) } }
         default: break
         }
     }

@@ -123,6 +123,8 @@ public actor Vault {
     private var shownPull = 0
     /// A write went through, but what the server now holds could not be read.
     public private(set) var isBehind = false
+    /// The server's date of the last whole sync.
+    private var shownRevision = JSON.null
 
     public init(storage: VaultStorage, account: Account) throws {
         self.init(storage: storage, account: account, backend: account.server.backend(deviceID: try storage.deviceID()))
@@ -349,17 +351,22 @@ public actor Vault {
         return item
     }
 
-    public func sync() async throws {
+    /// `ifChanged`: asks for a date first, and for the whole vault only when that has moved.
+    public func sync(ifChanged: Bool = false) async throws {
         let key = try unlocked(key)
         if local { return }
         pulls += 1
         let pull = pulls
+        // Asked before the vault: a change in between is then only pulled twice, never missed.
+        let revision = (try? await authorized { try await $0.revision(token: $1) }) ?? .null
+        if ifChanged, !isBehind, !revision.isNull, revision == shownRevision { return }
         let fresh = try await authorized { try await $0.sync(token: $1) }
         // Locked while the answer was on its way: the key must not come back.
         guard contents != nil else { throw VaultError.locked }
         guard pull > shownPull else { return }
         try adopt(fresh, key: key)
         shownPull = pull
+        shownRevision = revision
         isBehind = false
     }
 
@@ -434,8 +441,14 @@ public actor Vault {
 
     private func write<T: Sendable>(_ work: (any VaultContents, Call) async throws -> T) async throws -> T {
         if local { return try await work(unlocked(contents)) { try await self.applyLocal($0, $1, $2) } }
-        let call: Call = { method, path, body in
+        let send: Call = { method, path, body in
             try await self.authorized { try await $0.call(method, path, body, token: $1) }
+        }
+        let writes = Writes()
+        let call: Call = { method, path, body in
+            let answer = try await send(method, path, body)
+            if method != "GET" { await writes.note(Done(method: method, path: path, answer: answer)) }
+            return answer
         }
         let result: T
         do { result = try await work(unlocked(contents), call) } catch APIError.conflict {
@@ -443,8 +456,25 @@ public actor Vault {
             result = try await work(unlocked(contents), call)
         }
         // The write is done: failing here would make a person save it twice.
-        do { try await sync() } catch { isBehind = true }
+        do {
+            if !isBehind, let change = try await unlocked(contents).change(after: writes.all, send) { try apply(change) } else { try await sync() }
+        } catch { isBehind = true }
         return result
+    }
+
+    private actor Writes {
+        private(set) var all: [Done] = []
+        func note(_ done: Done) { all.append(done) }
+    }
+
+    private func apply(_ change: @Sendable (inout JSON) -> Void) throws {
+        let key = try unlocked(key)
+        guard contents != nil, var copy = try storage.sync(key: backend.cacheKey(key)) else { throw VaultError.locked }
+        change(&copy)
+        try adopt(copy, key: key)
+        // A pull that began before this write may bring the old value.
+        pulls += 1
+        shownPull = pulls
     }
 
     // MARK: Tokens

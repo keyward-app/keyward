@@ -7,6 +7,7 @@ private actor FakeServer {
     private(set) var cipher: JSON
     private var revision = 1
     private(set) var writes = 0
+    private(set) var pulls = 0
     var failsPulls = false
     private var holdsNext = false
     private var held: CheckedContinuation<Void, Never>?
@@ -18,7 +19,26 @@ private actor FakeServer {
     func waitForHeld() async { while held == nil { await Task.yield() } }
     func release() { held?.resume(); held = nil }
 
+    var date: JSON { .int(Int64(revision)) }
+
+    func putInOrganization() { cipher["organizationId"] = "o"; revision += 1 }
+
+    func call(_ method: String, _ path: [String], _ body: JSON?) throws -> JSON {
+        switch (method, path.count, path.last) {
+        case ("GET", _, _): return cipher
+        case ("PUT", 3, let step):
+            revision += 1
+            cipher["deletedDate"] = step == "delete" ? "2026-01-01T00:00:00Z" : nil
+            cipher["revisionDate"] = .string("r\(revision)")
+            return step == "delete" ? nil : cipher
+        case ("DELETE", _, _): revision += 1; return nil
+        case ("POST", 1, "folders"): revision += 1; return ["id": "f1", "name": body?["name"] ?? nil]
+        default: return try put(body ?? nil)
+        }
+    }
+
     func pull() async throws -> JSON {
+        pulls += 1
         if failsPulls { throw APIError.unreachable("test") }
         let answer: JSON = ["ciphers": .array([cipher])]
         await holdBack()
@@ -49,7 +69,8 @@ private struct FakeBackend: Backend {
     func sendTwoFactorEmail(email: String, password: String) async throws {}
     func refresh(_ tokens: Tokens) async throws -> Tokens { await server.holdBack(); return Tokens(access: "new", refresh: "new") }
     func sync(token: String) async throws -> JSON { try await server.pull() }
-    func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON { try await server.put(body ?? .null) }
+    func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON { try await server.call(method, path, body) }
+    func revision(token: String) async throws -> JSON { await server.date }
     func icon(domain: String, token: String) async throws -> Data? { nil }
     func key(password: String, account: Account) throws -> SymmetricKeyPair { userKey }
     func cacheKey(_ key: SymmetricKeyPair) -> SymmetricKeyPair { key }
@@ -144,13 +165,60 @@ private struct FakeBackend: Backend {
         }
     }
 
-    @Test func aSaveWithoutAnAnswerToThePullIsStillASave() async throws {
+    @Test func aWriteWithoutAnAnswerToThePullIsStillDone() async throws {
         try await device { vault in
-            let draft = try await edit(vault) { $0.name = "Post" }
             await server.failPulls()
-            try await vault.save(draft)
+            try await vault.deleteFolder("f1")
             #expect(await vault.isBehind)
-            #expect(await server.writes == 1)
+        }
+    }
+
+    @Test func ownWritesDoNotPullTheWholeVault() async throws {
+        try await device { vault in
+            let before = await server.pulls
+            try await vault.save(edit(vault) { $0.name = "Post" })
+            try await vault.save(edit(vault) { $0.values["password"] = "new" })
+            #expect(try await vault.item("a1").value("password") == "new")
+            try await vault.trash("a1")
+            #expect(try await vault.item("a1").isTrashed)
+            try await vault.restore("a1")
+            #expect(try await !vault.item("a1").isTrashed)
+            try await vault.createFolder("Home")
+            #expect(try await vault.snapshot().folders.map(\.name) == ["Home"])
+            // What was shown is also what is kept for the next unlock.
+            await vault.lock()
+            try await vault.unlock(password: "")
+            #expect(try await vault.item("a1").name == "Post")
+            try await vault.deleteForever("a1")
+            #expect(try await vault.snapshot().items.isEmpty)
+            #expect(await server.pulls == before)
+            #expect(await !vault.isBehind)
+        }
+    }
+
+    @Test func anItemOfAnOrganizationPullsTheWholeVault() async throws {
+        try await device { vault in
+            await server.putInOrganization()
+            try await vault.sync()
+            let before = await server.pulls
+            try await vault.trash("a1")
+            #expect(await server.pulls == before + 1)
+        }
+    }
+
+    @Test func anUnchangedVaultIsNotPulledAgain() async throws {
+        try await device { phone in
+            try await device { desktop in
+                try await phone.sync()
+                let before = await server.pulls
+                try await phone.sync(ifChanged: true)
+                #expect(await server.pulls == before)
+                try await desktop.save(edit(desktop) { $0.name = "Desktop" })
+                try await phone.sync(ifChanged: true)
+                #expect(try await phone.item("a1").name == "Desktop")
+                try await phone.sync()
+                #expect(await server.pulls == before + 2)
+            }
         }
     }
 

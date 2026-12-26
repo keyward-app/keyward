@@ -29,6 +29,7 @@ struct BitwardenBackend: Backend {
 
     func refresh(_ tokens: Tokens) async throws -> Tokens { try await api.refresh(tokens) }
     func sync(token: String) async throws -> JSON { try await api.sync(token: token) }
+    func revision(token: String) async throws -> JSON { try await api.call("GET", ["accounts", "revision-date"], token: token) }
 
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON {
         try await api.call(method, path, json: body, token: token)
@@ -78,6 +79,40 @@ struct BitwardenContents: VaultContents {
             },
             organizations: named(raw["profile"]["organizations"]) { $0["name"].text },
             unreadable: ciphers.count - items.count, foldersAreShared: false)
+    }
+
+    /// Own items and folders only: what an organization lets one do is told by a whole sync.
+    func change(after writes: [Done], _ call: Call) async throws -> (@Sendable (inout JSON) -> Void)? {
+        var fresh: [(list: String, id: String, value: JSON?)] = []
+        for write in writes {
+            guard let list = write.path.first, ["ciphers", "folders"].contains(list) else { return nil }
+            let rest = write.path.dropFirst(), id = rest.first
+            var answer = write.answer
+            switch (write.method, rest.count, rest.last) {
+            case ("DELETE", 1, _) where list == "ciphers":
+                fresh.append((list, id!, nil))
+                continue
+            case ("PUT", 2, "delete"): answer = try await call("GET", [list, id!], nil)
+            case ("POST", 0, _), ("PUT", 1, _), ("PUT", 2, "restore"): break
+            default: return nil
+            }
+            guard let made = answer["id"].text, id == nil || made == id, answer["organizationId"].isNull,
+                  list == "folders" || answer["type"].int != nil else { return nil }
+            fresh.append((list, made, answer))
+        }
+        return { [fresh] sync in
+            for (list, id, value) in fresh {
+                var all = sync[list].array
+                let at = all.firstIndex { $0["id"].text == id }
+                switch (at, value) {
+                case (let at?, let value?): all[at] = value
+                case (let at?, nil): all.remove(at: at)
+                case (nil, let value?): all.append(value)
+                case (nil, nil): break
+                }
+                sync[list] = .array(all)
+            }
+        }
     }
 
     func save(_ draft: ItemDraft, _ call: Call) async throws -> String {

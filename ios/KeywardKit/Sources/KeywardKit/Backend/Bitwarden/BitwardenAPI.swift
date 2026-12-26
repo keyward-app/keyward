@@ -112,7 +112,12 @@ struct BitwardenAPI: Sendable {
     func call(_ method: String, _ segments: [String], query: [URLQueryItem] = [], json: JSON? = nil, token: String) async throws -> JSON {
         var url = try HTTP.path(server.api, segments)
         if !query.isEmpty { url.append(queryItems: query) }
-        let (status, body) = try await send(method, url, json: json, headers: ["Authorization": "Bearer \(token)"])
+        var (status, body) = try await send(method, url, json: json, headers: ["Authorization": "Bearer \(token)"])
+        // The server is restarting behind its proxy. Only reading is safe to repeat.
+        for pause in [2, 5, 8] where method == "GET" && (502...504).contains(status) {
+            try await Task.sleep(for: .seconds(pause))
+            (status, body) = try await send(method, url, headers: ["Authorization": "Bearer \(token)"])
+        }
         if status == 401 { throw APIError.unauthorized }
         try Self.check(status, body)
         return body.isEmpty ? .null : try JSON.parse(body)

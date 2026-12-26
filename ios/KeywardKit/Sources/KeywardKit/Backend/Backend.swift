@@ -25,6 +25,8 @@ protocol Backend: Sendable {
     func sendTwoFactorEmail(email: String, password: String) async throws
     func refresh(_ tokens: Tokens) async throws -> Tokens
     func sync(token: String) async throws -> JSON
+    /// Changes whenever anything in the vault does. Null from a server that keeps none.
+    func revision(token: String) async throws -> JSON
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON
     /// The server's own icon service, so no third party learns which sites are in the vault.
     func icon(domain: String, token: String) async throws -> Data?
@@ -48,8 +50,22 @@ extension Server {
 /// An authorized request to the vault's server.
 typealias Call = @Sendable (_ method: String, _ path: [String], _ body: JSON?) async throws -> JSON
 
-/// An unlocked vault as one server keeps it. Writes only send: `Vault` syncs after them.
+/// A write the server has done, with its answer.
+struct Done: Sendable {
+    let method: String
+    let path: [String]
+    let answer: JSON
+}
+
+extension Backend {
+    func revision(token: String) async throws -> JSON { .null }
+}
+
+/// An unlocked vault as one server keeps it. Writes only send: `Vault` brings the copy up to date after them.
 protocol VaultContents: Sendable {
+    /// What the writes changed in the copy, or nil when only a whole sync can tell.
+    func change(after writes: [Done], _ call: Call) async throws -> (@Sendable (inout JSON) -> Void)?
+
     var snapshot: Snapshot { get }
 
     /// Returns the item's id.
@@ -67,6 +83,8 @@ protocol VaultContents: Sendable {
 }
 
 extension VaultContents {
+    func change(after writes: [Done], _ call: Call) async throws -> (@Sendable (inout JSON) -> Void)? { nil }
+
     /// One by one: for a server without an import of its own.
     func addEach(_ entries: [VaultFile.Entry], _ call: Call) async throws {
         var places = personalFolders
