@@ -85,6 +85,7 @@ struct HomeView: View {
     /// The item grown to be renamed.
     @State private var grown: String?
     @State private var managing = false
+    @State private var listing = false
     @State private var target: Place?
     @State private var overHome = false
     /// An item is being dragged: the trash is up from below, and gone with the release.
@@ -134,6 +135,7 @@ struct HomeView: View {
                         ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
                         Label(title(.all), systemImage: "square.stack").tag(Space.all)
                     }
+                    Button("Organizations", systemImage: "gearshape") { listing = true }
                 }
             }
             if !arranging {
@@ -154,6 +156,7 @@ struct HomeView: View {
         .sensoryFeedback(trigger: arranging) { _, now in now ? .impact : nil }
         .navigationDestination(item: $shown) { ItemView(id: $0) }
         .navigationDestination(isPresented: $managing) { FoldersView() }
+        .navigationDestination(isPresented: $listing) { OrganizationsView() }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
         .sheet(isPresented: $generating) {
             NavigationStack {

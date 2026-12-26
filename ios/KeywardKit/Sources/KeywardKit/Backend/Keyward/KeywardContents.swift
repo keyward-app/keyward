@@ -17,9 +17,11 @@ struct KeywardContents: VaultContents {
     private let raw: JSON
     private let vaults: [String: Place]
     private let organizationKeys: [String: SymmetricKey]
+    private let publicKey: Curve25519.KeyAgreement.PublicKey
 
     init(raw: JSON, privateKey: Curve25519.KeyAgreement.PrivateKey) {
         self.raw = raw
+        publicKey = privateKey.publicKey
         var organizationKeys: [String: SymmetricKey] = [:]
         for organization in raw["orgs"].array {
             guard let id = organization["id"].text, let sealed = organization["wrapped_org_key"].text else { continue }
@@ -61,12 +63,26 @@ struct KeywardContents: VaultContents {
             organizations: raw["orgs"].array.compactMap { organization in
                 guard let id = organization["id"].text, shared.contains(where: { $0.organizationID == id }),
                       let name = name(organization["name_enc"].text, organizationKeys[id]) else { return nil }
-                return .init(id: id, name: name, organizationID: nil, readOnly: false)
+                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: organization["role"].text == "owner")
             },
             unreadable: stored.count - items.count, foldersAreShared: true)
     }
 
     // MARK: Writing
+
+    func createOrganization(_ name: String, collection: String, email: String, _ call: Call) async throws -> String {
+        let id = UUID().uuidString.lowercased(), key = SymmetricKey(size: .bits256), vaultKey = SymmetricKey(size: .bits256)
+        _ = try await call("POST", ["orgs"], [
+            "org_id": .string(id), "vault_id": .string(UUID().uuidString.lowercased()),
+            "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: key)), "org_key_sealed": .string(KeywardCrypto.seal(key, to: publicKey)),
+            "vault_name_enc": .string(KeywardCrypto.seal(Data(collection.utf8), key: vaultKey)), "default_vault_key_sealed": .string(KeywardCrypto.seal(vaultKey, to: publicKey)),
+        ])
+        return id
+    }
+
+    func deleteOrganization(_ id: String, passwordHash: String, code: String?, _ call: Call) async throws {
+        _ = try await call("DELETE", ["orgs", id], ["auth_hash": .string(passwordHash), "second_factor_code": JSON(code)])
+    }
 
     private func vault(_ id: String?) throws -> Place {
         guard let vault = id.map({ vaults[$0] }) ?? vaults.values.first(where: \.isPersonal) else { throw VaultError.noKeyForItem }

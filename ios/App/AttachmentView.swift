@@ -160,11 +160,11 @@ struct AttachmentsScreen: View {
                     Group { if preparing { ProgressView() } else { Label("Share (\(picked.count))", systemImage: "square.and.arrow.up").font(.body.weight(.semibold)) } }
                         .frame(minHeight: 44).padding(.horizontal, 6)
                 }
-                .glassButton().disabled(picked.isEmpty || preparing)
+                .glassButton(round: true).disabled(picked.isEmpty || preparing)
                 Spacer(minLength: 40)
                 if canWrite {
                     Button { asking = gone } label: { Label("Delete (\(gone.count))", systemImage: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
-                        .glassButton(prominent: true).tint(.red).disabled(gone.isEmpty)
+                        .glassButton(prominent: true, round: true).tint(.red).disabled(gone.isEmpty)
                 }
             }
         } else {

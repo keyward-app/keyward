@@ -77,6 +77,7 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
+                NavigationLink { OrganizationsView() } label: { Label("Organizations", systemImage: "building.2") }
                 NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
                 NavigationLink { TrashView() } label: { Label("Trash", systemImage: "trash").badge(model.trash.count) }
             }

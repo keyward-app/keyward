@@ -110,7 +110,19 @@ import Testing
 
     @Test func refusalsHaveTheirOwnWords() {
         #expect(throws: APIError.conflict) { try KeywardAPI.check(409, Data(#"{"error":{"code":"conflict","message":"stale item"}}"#.utf8)) }
+        #expect(throws: APIError.badTwoFactor) { try KeywardAPI.check(401, Data(#"{"error":{"code":"second_factor_required"}}"#.utf8)) }
+        #expect(throws: APIError.badTwoFactor) { try KeywardAPI.check(401, Data(#"{"error":{"code":"second_factor_invalid"}}"#.utf8)) }
+        #expect(throws: APIError.unauthorized) { try KeywardAPI.check(401, Data(#"{"error":{"code":"unauthorized"}}"#.utf8)) }
         #expect(throws: APIError.refused("no")) { try KeywardAPI.check(400, Data(#"{"error":{"code":"validation_error","message":"no"}}"#.utf8)) }
+    }
+
+    @Test func anOrganizationsKeysOpenForItsOwner() async throws {
+        let mine = Curve25519.KeyAgreement.PrivateKey(), key = SymmetricKey(size: .bits256)
+        #expect(try KeywardCrypto.openSealed(KeywardCrypto.seal(key, to: mine.publicKey), privateKey: mine) == key)
+        #expect(throws: CryptoError.macMismatch) { try KeywardCrypto.openSealed(KeywardCrypto.seal(key, to: mine.publicKey), privateKey: .init()) }
+
+        let pair = try RSAPrivateKey.generate(), again = try RSAPrivateKey(pkcs8: pair.pkcs8())
+        #expect(try EncString.encrypt(Data("key".utf8), to: pair).decrypt(with: again) == Data("key".utf8))
     }
 
     @Test func anAccountSavedEarlierIsBitwarden() throws {

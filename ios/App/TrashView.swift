@@ -62,10 +62,10 @@ struct TrashView: View {
                     Button { withAnimation { chosen.forEach { model.move($0, .restore) }; self.selected = nil } } label: {
                         Label("Restore (\(chosen.count))", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6)
                     }
-                    .glassButton(prominent: true)
+                    .glassButton(prominent: true, round: true)
                     Spacer(minLength: 40)
                     Button { asking = chosen } label: { Image(systemName: "trash").font(.title3).foregroundStyle(chosen.isEmpty ? Color.secondary : .red).frame(width: 44, height: 44) }
-                        .glassButton().accessibilityLabel(Text("Delete forever"))
+                        .glassButton(round: true).accessibilityLabel(Text("Delete forever"))
                 }
                 .disabled(chosen.isEmpty).padding(.horizontal, 20).padding(.bottom, 8)
             }

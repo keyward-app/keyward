@@ -93,6 +93,10 @@ protocol VaultContents: Sendable {
     func add(_ entries: [VaultFile.Entry], _ call: Call) async throws
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws
     func deleteFolder(_ id: String, _ call: Call) async throws
+
+    /// With one collection to begin with. Returns the organization's id.
+    func createOrganization(_ name: String, collection: String, email: String, _ call: Call) async throws -> String
+    func deleteOrganization(_ id: String, passwordHash: String, code: String?, _ call: Call) async throws
 }
 
 extension VaultContents {

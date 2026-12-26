@@ -5630,6 +5630,156 @@
           }
         }
       }
+    },
+    "Items: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записей: %lld"
+          }
+        }
+      }
+    },
+    "New organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая организация"
+          }
+        }
+      }
+    },
+    "An organization keeps items apart from the personal ones, to share them with others.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация держит записи отдельно от личных, чтобы делиться ими с другими."
+          }
+        }
+      }
+    },
+    "Organizations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организации"
+          }
+        }
+      }
+    },
+    "Organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация"
+          }
+        }
+      }
+    },
+    "You are the owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы владелец"
+          }
+        }
+      }
+    },
+    "Delete the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить организацию"
+          }
+        }
+      }
+    },
+    "Only its owner can delete it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить её может только владелец."
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
+    "The server sees this name. The items inside are encrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название видно серверу. Записи внутри зашифрованы."
+          }
+        }
+      }
+    },
+    "Everything in it is deleted for all its members, past the trash. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё, что в ней есть, удалится у всех участников, минуя корзину. Отменить нельзя."
+          }
+        }
+      }
+    },
+    "Will be lost": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропадёт"
+          }
+        }
+      }
+    },
+    "Two-step code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код двухэтапного входа"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общее"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -38,6 +38,13 @@ enum KeywardCrypto {
         return key.withBytes { SymmetricKey(data: $0) }
     }
 
+    static func seal(_ key: SymmetricKey, to publicKey: Curve25519.KeyAgreement.PublicKey) throws -> String {
+        let plain = key.withUnsafeBytes { [UInt8]($0) }
+        var sealed = [UInt8](repeating: 0, count: plain.count + 48)
+        guard sealed_box_seal(&sealed, plain, plain.count, [UInt8](publicKey.rawRepresentation)) == 0 else { throw CryptoError.malformed }
+        return (Data([version]) + sealed).base64EncodedString()
+    }
+
     /// Ties an item's contents to its place, so the server cannot swap or retype them.
     static func itemContext(vault: String, item: String, type: String) -> Data {
         [vault, item, type].reduce(into: Data("keyward:item:v1".utf8)) { out, part in

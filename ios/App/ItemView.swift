@@ -35,7 +35,7 @@ struct ItemView: View {
         .safeAreaInset(edge: .bottom) {
             if let item, item.isTrashed, item.canEdit {
                 Button { run { try await $0.restore(id) } } label: { Label("Restore", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
-                    .glassButton(prominent: true).padding(.horizontal, 16).padding(.bottom, 8)
+                    .glassButton(prominent: true, round: true).padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
         .sheet(isPresented: $editing) { if let item { EditorView(draft: ItemDraft(editing: item)) } }

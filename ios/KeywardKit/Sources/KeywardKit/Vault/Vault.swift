@@ -21,6 +21,8 @@ public struct Snapshot: Sendable {
         public let readOnly: Bool
         /// The collection a folder belongs to, on servers where folders do.
         public var collectionID: String? = nil
+        /// Of an organization: whether this account may delete it.
+        public var isOwned = false
     }
 
     public private(set) var items: [Item]
@@ -561,6 +563,19 @@ public actor Vault {
     public func createFolder(_ name: String) async throws { try await write { _ = try await $0.createFolder(name, $1) } }
     public func renameFolder(_ id: String, to name: String) async throws { try await write { try await $0.renameFolder(id, to: name, $1) } }
     public func deleteFolder(_ id: String) async throws { try await write { try await $0.deleteFolder(id, $1) } }
+
+    /// `collection`: the name of its first collection. Returns the organization's id.
+    public func createOrganization(_ name: String, collection: String) async throws -> String {
+        if local { throw APIError.unreachable("") }
+        return try await write { try await $0.createOrganization(name, collection: collection, email: account.email, $1) }
+    }
+
+    /// With everything in it, for all its members.
+    public func deleteOrganization(_ id: String, password: String, code: String? = nil) async throws {
+        if local { throw APIError.unreachable("") }
+        let hash = try passwordHash(password)
+        try await write { try await $0.deleteOrganization(id, passwordHash: hash, code: code, $1) }
+    }
 
     private func applyLocal(_ method: String, _ path: [String], _ body: JSON?) throws -> JSON {
         let key = try unlocked(key)

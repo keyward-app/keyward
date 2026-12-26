@@ -308,7 +308,7 @@ extension View {
     }
 
     /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
-    @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
+    @ViewBuilder func glassButton(prominent: Bool = false, round: Bool = false) -> some View {
         Group {
             if #available(iOS 26, *) {
                 if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
@@ -316,7 +316,7 @@ extension View {
                 if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
             }
         }
-        .buttonBorderShape(.roundedRectangle(radius: Theme.control))
+        .buttonBorderShape(round ? .capsule : .roundedRectangle(radius: Theme.control))
     }
 
     /// Fills the screen and scrolls only when large text leaves no other way.

@@ -76,7 +76,7 @@ struct PasskeysView: View {
             if let selected {
                 let chosen = free.filter { selected.contains($0.id) }
                 Button { asking = chosen } label: { Label("Delete (\(chosen.count))", systemImage: "trash").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
-                    .glassButton(prominent: true).tint(.red).disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
+                    .glassButton(prominent: true, round: true).tint(.red).disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
         .alert(asking.count == 1 ? Text("Delete the passkey?") : Text("Delete the passkeys (\(asking.count))?"),

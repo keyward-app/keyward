@@ -456,6 +456,23 @@ final class AppModel {
         await settle(vault)
     }
 
+    /// Opens on the home at once.
+    func createOrganization(_ name: String) async throws {
+        var made: String?
+        try await write { made = try await $0.createOrganization(name, collection: String(spoken: "General")) }
+        guard let organization = snapshot?.organizations.first(where: { $0.id == made }) else { return }
+        // The warning about being added to one is not for one's own.
+        let key = Shared.key("organizations")
+        Shared.defaults.set((Shared.defaults.stringArray(forKey: key) ?? []) + [organization.id], forKey: key)
+        space = .organization(organization)
+    }
+
+    /// As far as this account sees it, the trash included.
+    func contents(of organization: Snapshot.Named) -> (items: Int, passkeys: Int, files: Int) {
+        let inside = snapshot?.items.filter { $0.organizationID == organization.id } ?? []
+        return (inside.count, inside.reduce(0) { $0 + $1.passkeys.count }, inside.reduce(0) { $0 + $1.attachments.count })
+    }
+
     /// Shown at once, sent after: one by one, so that two quick moves of an item cannot change places.
     /// When the server refuses, the item goes back and the reason is told.
     func move(_ item: Item, _ move: Move) {
