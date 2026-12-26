@@ -1576,7 +1576,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Есть ключ доступа"
+            "value": "Есть пасскей"
           }
         }
       }
@@ -2626,7 +2626,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ключи доступа"
+            "value": "Пасскеи"
           }
         }
       }
@@ -2696,7 +2696,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пароли, ключи доступа и коды из keyward теперь видны над клавиатурой."
+            "value": "Пароли, пасскеи и коды из keyward теперь видны над клавиатурой."
           }
         }
       }
@@ -2916,7 +2916,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранить ключ доступа"
+            "value": "Сохранить пасскей"
           }
         }
       }
@@ -4046,7 +4046,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это не одноразовый код и не ключ доступа."
+            "value": "Это не одноразовый код и не пасскей."
           }
         }
       }
@@ -4146,7 +4146,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот ключ доступа от другого сайта."
+            "value": "Этот пасскей от другого сайта."
           }
         }
       }
@@ -4666,7 +4666,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "С ключом доступа"
+            "value": "С пасскеем"
           }
         }
       }
@@ -4766,7 +4766,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откроется страница вашего сервера: подтвердите вход ключом безопасности или ключом доступа."
+            "value": "Откроется страница вашего сервера: подтвердите вход ключом безопасности или пасскеем."
           }
         }
       }
@@ -5156,7 +5156,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видно при выборе ключа доступа. Сам сайт изменения не увидит."
+            "value": "Видно при выборе пасскея. Сам сайт изменения не увидит."
           }
         }
       }
@@ -5166,7 +5166,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить ключ доступа"
+            "value": "Удалить пасскей"
           }
         }
       }
@@ -5176,7 +5176,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить ключ доступа?"
+            "value": "Удалить пасскей?"
           }
         }
       }
@@ -5307,6 +5307,476 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть %@"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать"
+          }
+        }
+      }
+    },
+    "Deselect all": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выбор"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        }
+      }
+    },
+    "File": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
+    "Camera": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В очереди"
+          }
+        }
+      }
+    },
+    "No files yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов пока нет"
+          }
+        }
+      }
+    },
+    "Photos, scans and documents are encrypted like the passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото, сканы и документы шифруются так же, как пароли."
+          }
+        }
+      }
+    },
+    "Delete (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить (%lld)"
+          }
+        }
+      }
+    },
+    "Delete the selected files (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить выбранные файлы (%lld)?"
+          }
+        }
+      }
+    },
+    "This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это нельзя отменить."
+          }
+        }
+      }
+    },
+    "%@ was not added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ не добавлен"
+          }
+        }
+      }
+    },
+    "Stop adding %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить загрузку %@"
+          }
+        }
+      }
+    },
+    "The vault was locked before all the files were added.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейф закрылся раньше, чем добавились все файлы."
+          }
+        }
+      }
+    },
+    "Restore (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить (%lld)"
+          }
+        }
+      }
+    },
+    "Empty the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить корзину"
+          }
+        }
+      }
+    },
+    "Delete “%@” forever?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@» навсегда?"
+          }
+        }
+      }
+    },
+    "Delete the items forever (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить записи навсегда (%lld)?"
+          }
+        }
+      }
+    },
+    "No passkeys": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пасскеев нет"
+          }
+        }
+      }
+    },
+    "Create one on a site and choose keyward to keep it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте пасскей на сайте и выберите keyward, чтобы сохранить его."
+          }
+        }
+      }
+    },
+    "Could not be read": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать"
+          }
+        }
+      }
+    },
+    "Delete the passkeys (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пасскеи (%lld)?"
+          }
+        }
+      }
+    },
+    "Asks for the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашивает пароль"
+          }
+        }
+      }
+    },
+    "File or item name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя файла или записи"
+          }
+        }
+      }
+    },
+    "Show the item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать запись"
+          }
+        }
+      }
+    },
+    "Files are added on the screen of an item.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы добавляются на экране записи."
+          }
+        }
+      }
+    },
+    "Share (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить (%lld)"
+          }
+        }
+      }
+    },
+    "KeePass, read only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KeePass, только чтение"
+          }
+        }
+      }
+    },
+    "Remove from the list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из списка"
+          }
+        }
+      }
+    },
+    "Keyward or Bitwarden server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер Keyward или Bitwarden"
+          }
+        }
+      }
+    },
+    "Items: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записей: %lld"
+          }
+        }
+      }
+    },
+    "New organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая организация"
+          }
+        }
+      }
+    },
+    "An organization keeps items apart from the personal ones, to share them with others.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация держит записи отдельно от личных, чтобы делиться ими с другими."
+          }
+        }
+      }
+    },
+    "Organizations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организации"
+          }
+        }
+      }
+    },
+    "Organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация"
+          }
+        }
+      }
+    },
+    "You are the owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы владелец"
+          }
+        }
+      }
+    },
+    "Delete the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить организацию"
+          }
+        }
+      }
+    },
+    "Only its owner can delete it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить её может только владелец."
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
+    "The server sees this name. The items inside are encrypted.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название видно серверу. Записи внутри зашифрованы."
+          }
+        }
+      }
+    },
+    "Everything in it is deleted for all its members, past the trash. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё, что в ней есть, удалится у всех участников, минуя корзину. Отменить нельзя."
+          }
+        }
+      }
+    },
+    "Will be lost": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропадёт"
+          }
+        }
+      }
+    },
+    "Two-step code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код двухэтапного входа"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общее"
           }
         }
       }

@@ -34,8 +34,20 @@ public enum SecondFactor: Sendable {
     case remembered(String)
 }
 
+/// Who hears how much of a file has left the phone, from 0 to 1.
+public enum UploadProgress {
+    @TaskLocal public static var report: (@Sendable (Double) -> Void)?
+}
+
 /// Refuses redirects: a password hash or a token must not follow one to another host.
 private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    private let report: (@Sendable (Double) -> Void)?
+    init(report: (@Sendable (Double) -> Void)? = nil) { self.report = report }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, didSendBodyData _: Int64, totalBytesSent sent: Int64, totalBytesExpectedToSend all: Int64) {
+        if all > 0 { report?(Double(sent) / Double(all)) }
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? { nil }
 }
@@ -58,7 +70,7 @@ struct HTTP: Sendable {
         request.httpBody = body
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await session.data(for: request, delegate: NoRedirects(report: UploadProgress.report))
             guard let http = response as? HTTPURLResponse else { throw APIError.unreadable }
             return (http.statusCode, data)
         } catch let error as URLError {

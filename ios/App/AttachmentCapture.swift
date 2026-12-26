@@ -12,6 +12,13 @@ enum Capture: String, Identifiable {
     static var isDenied: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
 }
 
+/// The system's sheet for sending several files.
+struct ShareSheet: UIViewControllerRepresentable {
+    let files: [URL]
+    func makeUIViewController(context _: Context) -> UIActivityViewController { UIActivityViewController(activityItems: files, applicationActivities: nil) }
+    func updateUIViewController(_: UIActivityViewController, context _: Context) {}
+}
+
 /// A photo of the camera, or the pages of a document as one PDF. Goes straight to the vault, never to the photo library.
 struct CaptureView: UIViewControllerRepresentable {
     let capture: Capture

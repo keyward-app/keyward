@@ -102,7 +102,12 @@ struct KeywardAPI: Sendable {
         if (200..<300).contains(status) { return }
         let error = ((try? JSON.exact(body)) ?? .null)["error"]
         switch status {
-        case 401: throw APIError.unauthorized
+        case 401:
+            switch error["code"].text {
+            // The session is fine: a new token would not help.
+            case "second_factor_required", "second_factor_invalid": throw APIError.badTwoFactor
+            default: throw APIError.unauthorized
+            }
         case 409: throw APIError.conflict
         case 429: throw APIError.rateLimited
         default: throw error["message"].text.map { APIError.refused(String($0.prefix(200))) } ?? .status(status)

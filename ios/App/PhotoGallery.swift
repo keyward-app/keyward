@@ -4,7 +4,7 @@ import PDFKit
 import SwiftUI
 import UIKit
 
-/// Opened pictures of one item. They live in memory only and go away with the screen.
+/// Opened pictures. They live in memory only and go away when the vault is locked.
 @MainActor @Observable final class PhotoStore {
     private(set) var small: [String: UIImage] = [:]
     private(set) var failed: Set<String> = []
@@ -40,10 +40,17 @@ import UIKit
         await Task.detached(priority: .userInitiated) { PDFDocument(data: data)?.page(at: 0)?.thumbnail(of: CGSize(width: 240, height: 340), for: .cropBox) }.value
     }
 
+    /// A file just sent need not be fetched back.
+    func keep(_ data: Data, _ image: UIImage?, for id: String) {
+        files.setObject(data as NSData, forKey: id as NSString, cost: data.count)
+        if let image { small[id] = image }
+    }
+
     func forget() {
         loading.values.forEach { $0.cancel() }
         files.removeAllObjects()
         small = [:]
+        failed = []
     }
 
     /// Decodes no more pixels than are shown: a 48 MP photo takes 200 MB whole.
@@ -65,27 +72,46 @@ extension Attachment {
 }
 
 struct PhotoGrid: View {
+    let uploads: [ItemFiles.Upload]
     let photos: [Attachment]
-    let item: Item
-    let store: PhotoStore
+    let owner: (Attachment) -> Item?
+    /// Kept shut: the item asks for the password first.
+    let locked: (Attachment) -> Bool
     let space: Namespace.ID
+    /// Nil while nothing is being selected.
+    let selected: Set<String>?
     /// Nil when the item is read-only.
     let remove: ((Attachment) -> Void)?
     let open: (Attachment) -> Void
     @Environment(AppModel.self) private var model
 
+    private var store: PhotoStore { model.files.pictures }
+
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+            ForEach(uploads) { upload in
+                Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if let small = upload.small {
+                            Unseen(fills: true) { Color.clear.overlay { Image(uiImage: small).resizable().scaledToFill() }.clipped() }.overlay(.black.opacity(0.35))
+                        }
+                    }
+                    .overlay { UploadBadge(upload: upload, onPicture: upload.small != nil) }
+                    .clipped()
+            }
             ForEach(photos) { photo in
                 Button { open(photo) } label: { tile(photo) }
                     .buttonStyle(Press())
                     .matchedTransitionSource(id: photo.id, in: space)
                     .contextMenu {
-                        Button("Open", systemImage: "eye") { open(photo) }
-                        if let remove { Button("Delete", systemImage: "trash", role: .destructive) { remove(photo) } }
+                        if selected == nil {
+                            Button("Open", systemImage: "eye") { open(photo) }
+                            if let remove, !locked(photo), owner(photo)?.canEdit == true { Button("Delete", systemImage: "trash", role: .destructive) { remove(photo) } }
+                        }
                     }
                     .accessibilityLabel(photo.isPhoto ? Text("Photo \(photo.fileName)") : Text(verbatim: photo.fileName))
-                    .task(id: photo.id) { if photo.isPhoto { await store.loadSmall(photo, of: item, from: model.vault) } }
+                    .accessibilityAddTraits(selected?.contains(photo.id) == true ? .isSelected : [])
+                    .task(id: photo.id) { if photo.isPhoto, !locked(photo), let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
             }
         }
         .clipShape(.rect(cornerRadius: Theme.card))
@@ -94,7 +120,8 @@ struct PhotoGrid: View {
     private func tile(_ photo: Attachment) -> some View {
         Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
             .overlay {
-                if !photo.isPhoto {
+                if locked(photo) { Image(systemName: "lock").font(.title2).foregroundStyle(.secondary) }
+                else if !photo.isPhoto {
                     VStack(spacing: 8) {
                         Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
                         Text(photo.size, format: .byteCount(style: .file)).font(.caption).foregroundStyle(.secondary)
@@ -105,14 +132,72 @@ struct PhotoGrid: View {
                     Image(systemName: "photo.badge.exclamationmark").font(.title2).foregroundStyle(.secondary)
                 } else { ProgressView().tint(Theme.accent) }
             }
+            .overlay(alignment: .topTrailing) {
+                if let selected {
+                    let on = selected.contains(photo.id)
+                    ZStack(alignment: .topTrailing) {
+                        if on { Theme.accent.opacity(0.25) }
+                        SelectionMark(on: on, onPicture: true).padding(7)
+                    }
+                }
+            }
             .clipped().contentShape(.rect).accessibilityElement(children: .ignore)
+    }
+}
+
+struct SelectionMark: View {
+    let on: Bool
+    var onPicture = false
+
+    var body: some View {
+        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title2)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(on ? .white : onPicture ? .white : .secondary, on ? Theme.accent : .clear)
+            .background { if onPicture, !on { Circle().fill(.black.opacity(0.25)) } }
+    }
+}
+
+/// How far a file is: a touch stops it, or tries again after a refusal.
+struct UploadBadge: View {
+    let upload: ItemFiles.Upload
+    var onPicture = false
+    @Environment(AppModel.self) private var model
+
+    private var part: Double { if case .sending(let part) = upload.state { part } else { 0 } }
+
+    var body: some View {
+        if case .failed(let failure) = upload.state {
+            Menu {
+                Section(failure.title + ". " + failure.text) {
+                    Button("Try again", systemImage: "arrow.clockwise") { model.files.retry(upload.id) }
+                    Button("Remove", systemImage: "xmark", role: .destructive) { model.files.cancel(upload.id) }
+                }
+            } label: {
+                Image(systemName: "exclamationmark.arrow.circlepath").font(.title2.weight(.semibold)).foregroundStyle(onPicture ? .white : .red)
+                    .frame(width: 48, height: 48).contentShape(.rect)
+            }
+            .accessibilityLabel(Text("\(upload.name) was not added"))
+        } else {
+            Button { model.files.cancel(upload.id) } label: {
+                ZStack {
+                    Circle().stroke((onPicture ? Color.white : Theme.accent).opacity(0.25), lineWidth: 3)
+                    Circle().trim(from: 0, to: max(0.04, part)).stroke(onPicture ? Color.white : Theme.accent, style: .init(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.2), value: part)
+                    // All is sent: the server is writing it down, too late to stop.
+                    if part < 1 { Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(onPicture ? .white : Theme.accent) }
+                }
+                .frame(width: 34, height: 34).frame(width: 48, height: 48).contentShape(.rect)
+            }
+            .buttonStyle(Press()).disabled(part >= 1)
+            .accessibilityLabel(Text("Stop adding \(upload.name)")).accessibilityValue(Text(part, format: .percent.precision(.fractionLength(0))))
+        }
     }
 }
 
 /// Photos over the whole screen: swipe for the next one, pinch or tap twice to zoom, tap to hide the buttons, pull down to close.
 struct PhotoViewer: View {
     let photos: [Attachment]
-    let item: Item
+    let owner: (Attachment) -> Item?
     let store: PhotoStore
     let space: Namespace.ID
     let remove: ((Attachment) async throws -> Void)?
@@ -125,8 +210,8 @@ struct PhotoViewer: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
 
-    init(photos: [Attachment], first: String, item: Item, store: PhotoStore, space: Namespace.ID, remove: ((Attachment) async throws -> Void)?) {
-        (self.photos, self.item, self.store, self.space, self.remove) = (photos, item, store, space, remove)
+    init(photos: [Attachment], first: String, owner: @escaping (Attachment) -> Item?, store: PhotoStore, space: Namespace.ID, remove: ((Attachment) async throws -> Void)?) {
+        (self.photos, self.owner, self.store, self.space, self.remove) = (photos, owner, store, space, remove)
         _current = State(initialValue: first)
     }
 
@@ -135,7 +220,7 @@ struct PhotoViewer: View {
     var body: some View {
         TabView(selection: $current) {
             ForEach(photos) { photo in
-                PhotoPage(photo: photo, item: item, store: store, active: photo.id == current) { withAnimation(.easeOut(duration: 0.2)) { bare.toggle() } }
+                PhotoPage(photo: photo, item: owner(photo), store: store, active: photo.id == current) { withAnimation(.easeOut(duration: 0.2)) { bare.toggle() } }
                     .ignoresSafeArea().tag(photo.id)
             }
         }
@@ -177,7 +262,7 @@ struct PhotoViewer: View {
                         .padding(.horizontal, 12).frame(minHeight: 32).background(.ultraThinMaterial, in: .capsule)
                 }
                 Spacer()
-                if remove == nil { Color.clear.frame(width: 44, height: 44) }
+                if remove == nil || index.flatMap({ owner(photos[$0]) })?.canEdit != true { Color.clear.frame(width: 44, height: 44) }
                 else if busy { ProgressView().frame(width: 44, height: 44) }
                 else {
                     round("trash", "Delete") { deleting = true }
@@ -209,7 +294,7 @@ struct PhotoViewer: View {
     private func prepare() async {
         dropShared()
         failure = nil
-        guard let index, let data = try? await store.data(photos[index], of: item, from: model.vault), !Task.isCancelled else { return }
+        guard let index, let item = owner(photos[index]), let data = try? await store.data(photos[index], of: item, from: model.vault), !Task.isCancelled else { return }
         shared = try? AttachmentTempStore.shared.write(data, suggestedName: photos[index].fileName)
     }
 
@@ -232,7 +317,7 @@ struct PhotoViewer: View {
 
 private struct PhotoPage: View {
     let photo: Attachment
-    let item: Item
+    let item: Item?
     let store: PhotoStore
     let active: Bool
     let tapped: () -> Void
@@ -251,7 +336,7 @@ private struct PhotoPage: View {
             else if image == nil { ProgressView().tint(.white).allowsHitTesting(false) }
         }
         .task {
-            guard image == nil else { return }
+            guard image == nil, let item else { return }
             do {
                 guard let full = await PhotoStore.picture(try await store.data(photo, of: item, from: model.vault), side: 4096) else { throw AttachmentError.badFormat }
                 image = full

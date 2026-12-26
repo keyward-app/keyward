@@ -34,13 +34,19 @@ struct EditorView: View {
                     }
                 }
                 if draft.original?.hasPasskey == true { passkeys }
-                if let item {
-                    Section("Attachments") { AttachmentsCard(item: item) { $0() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
-                }
                 if draft.kind == .note { Section { Field(title: "Note", text: $draft.notes, boxed: false) } }
                 Section {
                     if draft.kind == .login { more("Sites", "globe", draft.sites.count) { sites } }
                     if draft.kind != .note { more("Notes", "doc.text", draft.notes.isEmpty ? 0 : 1) { Section { Field(title: "Note", text: $draft.notes, boxed: false) } } }
+                    if let item {
+                        NavigationLink { AttachmentsScreen(item: item) { $0() } } label: {
+                            HStack {
+                                Label("Attachments", systemImage: "paperclip")
+                                Spacer()
+                                if !item.attachments.isEmpty { Text(item.attachments.count, format: .number).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
                     more("Fields", "list.bullet.rectangle", draft.fields.count { $0.kind != .linked }) { extras }
                     more("Options", "slider.horizontal.3", 0) { options }
                 }

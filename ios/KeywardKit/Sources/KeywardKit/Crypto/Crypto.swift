@@ -227,6 +227,9 @@ public enum EncString: Equatable, Sendable, CustomStringConvertible {
         return try Self.aes(CCOperation(kCCDecrypt), ct, iv: iv, key: key.enc)
     }
 
+    /// For the owner of `key`.
+    static func encrypt(_ plain: Data, to key: RSAPrivateKey) throws -> EncString { .asymmetric(ct: try key.encrypt(plain), sha256: false) }
+
     public func decrypt(with key: RSAPrivateKey) throws -> Data {
         guard case .asymmetric(let ct, let sha256) = self else { throw CryptoError.malformed }
         return try key.decrypt(ct, sha256: sha256)
@@ -264,6 +267,41 @@ public struct RSAPrivateKey: @unchecked Sendable {
         let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate] as CFDictionary
         guard let key = SecKeyCreateWithData(try body.read(0x04) as CFData, attributes, nil) else { throw CryptoError.rsa }
         self.key = key
+    }
+
+    private init(_ key: SecKey) { self.key = key }
+
+    static func generate() throws -> RSAPrivateKey {
+        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary
+        guard let key = SecKeyCreateRandomKey(attributes, nil) else { throw CryptoError.rsa }
+        return RSAPrivateKey(key)
+    }
+
+    /// `rsaEncryption` with no parameters.
+    private static let algorithm = Data([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00])
+
+    private static func der(_ tag: UInt8, _ body: Data) -> Data {
+        var length = Data(withUnsafeBytes(of: UInt32(body.count).bigEndian) { $0.drop { $0 == 0 } })
+        if body.count > 0x7f { length.insert(0x80 | UInt8(length.count), at: 0) } else { length = Data([UInt8(body.count)]) }
+        return Data([tag]) + length + body
+    }
+
+    private static func pkcs1(_ key: SecKey) throws -> Data {
+        guard let data = SecKeyCopyExternalRepresentation(key, nil) else { throw CryptoError.rsa }
+        return data as Data
+    }
+
+    func pkcs8() throws -> Data { try Self.der(0x30, Data([0x02, 0x01, 0x00]) + Self.algorithm + Self.der(0x04, Self.pkcs1(key))) }
+
+    /// SubjectPublicKeyInfo.
+    func publicKey() throws -> Data {
+        guard let open = SecKeyCopyPublicKey(key) else { throw CryptoError.rsa }
+        return try Self.der(0x30, Self.algorithm + Self.der(0x03, Data([0]) + Self.pkcs1(open)))
+    }
+
+    func encrypt(_ plain: Data) throws -> Data {
+        guard let open = SecKeyCopyPublicKey(key), let ct = SecKeyCreateEncryptedData(open, .rsaEncryptionOAEPSHA1, plain as CFData, nil) else { throw CryptoError.rsa }
+        return ct as Data
     }
 
     func decrypt(_ ct: Data, sha256: Bool) throws -> Data {
