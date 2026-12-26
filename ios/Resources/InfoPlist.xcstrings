@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The camera reads QR codes for one-time codes and passkey sign-in."
+            "value": "The camera reads QR codes and takes photos and scans for your items."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Камера читает QR-коды одноразовых кодов и входа по ключу доступа."
+            "value": "Камера читает QR-коды, снимает фото и сканирует документы для ваших записей."
           }
         }
       }

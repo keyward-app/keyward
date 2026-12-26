@@ -77,9 +77,8 @@ struct ItemView: View {
 
     private func content(_ item: Item) -> some View {
         let names = item.kind.fieldNames.filter { $0 != "totp" && item.value($0)?.isEmpty == false }
-        let isKeyward = model.account?.server.kind == .keyward
         let groups = ItemGroup.allCases.filter {
-            $0 != .sites && $0.count(in: item) > 0 || ($0 == .attachments && isKeyward && item.canEdit)
+            $0 != .sites && $0.count(in: item) > 0 || ($0 == .attachments && item.canEdit && !item.isTrashed)
         }
         return VStack(spacing: 20) {
             VStack(spacing: 10) {

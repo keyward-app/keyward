@@ -45,6 +45,27 @@ import Testing
         #expect(body["name"].text.flatMap(key.open) == "GitHub work")
     }
 
+    @Test func secretsAndPasskeysGoAway() throws {
+        var raw = try login()
+        func passkey(_ id: String) throws -> JSON {
+            ["credentialId": .string(try key.seal(id)), "rpId": .string(try key.seal("github.com")), "keyValue": .string(try key.seal("AQID")),
+             "counter": .string(try key.seal("0")), "discoverable": .string(try key.seal("true"))]
+        }
+        raw["login"]["totp"] = .string(try key.seal("GEZDGNBV"))
+        raw["login"]["fido2Credentials"] = [try passkey("one"), try passkey("two"), ["credentialId": "opaque"]]
+        let item = try #require(Item(raw: raw, ring: ring))
+        #expect(item.passkeys.map(\.credentialID) == ["one", "two"])
+        var draft = ItemDraft(editing: item)
+        draft.values["password"] = ""
+        draft.values["totp"] = ""
+        draft.removedPasskeys = ["one"]
+        draft.forgetsHistory = true
+        let body = try draft.body(ring: ring)
+        #expect(body["login"]["password"].isNull && body["login"]["totp"].isNull)
+        #expect(body["passwordHistory"].array.isEmpty, "the removed password is not kept either")
+        #expect(body["login"]["fido2Credentials"].array == Array(raw["login"]["fido2Credentials"].array.dropFirst()))
+    }
+
     @Test func aSiteRuleChangesAlone() throws {
         let raw = try login()
         var draft = ItemDraft(editing: try #require(Item(raw: raw, ring: ring)))

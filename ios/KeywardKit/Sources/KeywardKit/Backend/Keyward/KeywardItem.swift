@@ -170,6 +170,13 @@ extension ItemDraft {
             if uris.count > 1 || !payload["urls"].array.isEmpty { payload["urls"] = .array(uris.dropFirst().map(JSON.string)) }
         }
 
+        if !removedPasskeys.isEmpty {
+            payload["passkeys"] = .array(payload["passkeys"].array.filter { record in
+                Passkey(record: record) { $0 }.map { !removedPasskeys.contains($0.credentialID) } ?? true
+            })
+        }
+        if forgetsHistory { payload["password_history"] = [] }
+
         if original == nil, kind == .login {
             if !passkeys.isEmpty { payload["passkeys"] = .array(try passkeys.map { try $0.record { $0 } }) }
             if !passwordHistory.isEmpty {

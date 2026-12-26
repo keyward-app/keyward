@@ -13,16 +13,29 @@ struct EditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error { Section { FailureCard(failure: error).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
                 if draft.original == nil, let organization { Section { destination(organization) } }
                 Section {
                     Field(title: "Name", text: $draft.name, boxed: false)
-                    ForEach(names, id: \.self) { name in
-                        Field(title: fieldTitle(name), text: value(name), secret: ItemKind.secretFields.contains(name),
-                              mono: ["password", "totp", "number", "code", "privateKey", "publicKey"].contains(name), keyboard: keyboard(name), boxed: false)
-                        if name == "password" { link("Generate a password", "wand.and.stars") { generating = true } }
-                        if name == "totp" { link("Scan a QR code", "qrcode.viewfinder") { scanning = true } }
+                    ForEach(names.filter { !["password", "totp"].contains($0) }, id: \.self) { input($0, clears: true) }
+                }
+                if names.contains("password") {
+                    Section {
+                        input("password")
+                        link("Generate a password", "wand.and.stars") { generating = true }
+                        if draft.values["password"]?.isEmpty == false { removal("Remove the password") { draft.values["password"] = "" } }
+                        if history > 0 { removal("Clear the password history") { draft.forgetsHistory = true } }
                     }
+                }
+                if names.contains("totp") {
+                    Section {
+                        input("totp")
+                        link("Scan a QR code", "qrcode.viewfinder") { scanning = true }
+                        if draft.values["totp"]?.isEmpty == false { removal("Remove the one-time code") { draft.values["totp"] = "" } }
+                    }
+                }
+                if draft.original?.hasPasskey == true { passkeys }
+                if let item {
+                    Section("Attachments") { AttachmentsCard(item: item) { $0() }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
                 if draft.kind == .note { Section { Field(title: "Note", text: $draft.notes, boxed: false) } }
                 Section {
@@ -33,6 +46,8 @@ struct EditorView: View {
                 }
             }
             .page().scrollDismissesKeyboard(.interactively)
+            // Pinned: at the top of the form it was out of sight for a person who had scrolled.
+            .safeAreaInset(edge: .top) { if let error { FailureCard(failure: error).padding(.horizontal) } }
             .spokenTitle(draft.original == nil ? "New item" : "Edit").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -57,6 +72,39 @@ struct EditorView: View {
                 if count > 0 { Text(count, format: .number).foregroundStyle(.secondary) }
             }
         }
+    }
+
+    /// As the server has it now: files are added and deleted at once, not with the form.
+    private var item: Item? { draft.original.flatMap { original in model.snapshot?.items.first { $0.id == original.id } } }
+
+    private var history: Int { draft.forgetsHistory ? 0 : draft.original?.passwordHistory.count ?? 0 }
+
+    private func input(_ name: String, clears: Bool = false) -> some View {
+        Field(title: fieldTitle(name), text: value(name), secret: ItemKind.secretFields.contains(name),
+              mono: ["password", "totp", "number", "code", "privateKey", "publicKey"].contains(name), keyboard: keyboard(name), boxed: false, clears: clears)
+    }
+
+    private var passkeys: some View {
+        let left = (draft.original?.passkeys ?? []).filter { !draft.removedPasskeys.contains($0.credentialID) }
+            .sorted { ($0.rpID, $0.credentialID) < ($1.rpID, $1.credentialID) }
+        return Section {
+            ForEach(left, id: \.credentialID) { passkey in
+                removable { draft.removedPasskeys.insert(passkey.credentialID) } field: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: passkey.rpID)
+                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            if left.count > 1 { removal("Delete all passkeys") { draft.removedPasskeys.formUnion(left.map(\.credentialID)) } }
+        } header: { Text("Passkeys") } footer: {
+            if !draft.removedPasskeys.isEmpty { Text("After saving you will not be able to sign in with the deleted passkeys. This cannot be undone.") }
+        }
+    }
+
+    private func removal(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button(role: .destructive, action: action) { Label(title, systemImage: "trash").foregroundStyle(.red) }
     }
 
     private var organization: Snapshot.Named? { model.snapshot?.organizations.first { $0.id == draft.organizationID } }
