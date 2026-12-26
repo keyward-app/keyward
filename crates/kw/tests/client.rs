@@ -267,7 +267,7 @@ async fn refresh_sends_token_and_uuid_device_and_returns_rotated_pair() {
     }))
     .await;
 
-    let r = Api::new(&base).unwrap().refresh("tok.refresh").await.unwrap();
+    let r = Api::new(&base).unwrap().refresh("tok.refresh", "0b0b6f3e-3c1a-4c3b-9e0a-5d6f7a8b9c0d").await.unwrap();
     assert_eq!((r.access_token.as_str(), r.refresh_token.as_str()), ("tok.access2", "tok.refresh2"));
     let sent = captured.lock().unwrap().clone();
     assert_eq!(sent["refresh_token"], "tok.refresh");

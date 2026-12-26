@@ -20,6 +20,8 @@ use keyward_kw::model::SyncResp;
 pub(crate) struct KwSession {
     /// Empty until the first sync says it.
     pub user_id: String,
+    /// The id the login was made with: the server refreshes tokens only for it.
+    pub device_id: String,
     pub kdf: KdfParams,
     /// The server's salt, base64.
     pub kdf_salt: String,

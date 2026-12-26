@@ -432,3 +432,64 @@ async fn kw_sync_keeps_the_private_key_that_matches_the_stored_kdf() {
     let db = session_for(&url, PASSWORD).await.unwrap();
     assert_eq!(*unlock::unlock(PASSWORD, db.keyward.as_ref().unwrap()).unwrap(), w.secret);
 }
+
+/// A server that takes only `access`, and trades refresh token "r" for it.
+fn expiring(w: &Arc<World>, access: &'static str) -> Handler {
+    let inner = handler(w);
+    let fresh = Mutex::new(false);
+    Arc::new(move |method, path, body| {
+        let mut fresh = fresh.lock().unwrap();
+        match (method, path) {
+            ("GET", "/api/v1/sync") if !*fresh => (401, r#"{"error":{"code":"unauthorized","message":"no"}}"#.into()),
+            ("POST", "/api/v1/refresh") => {
+                let sent: Value = serde_json::from_str(body).unwrap();
+                if sent["refresh_token"] != "r" || sent["device_id"] != device().id {
+                    return (401, r#"{"error":{"code":"invalid_credentials","message":"no"}}"#.into());
+                }
+                *fresh = true;
+                (200, json!({"access_token": access, "token_type": "Bearer", "expires_in": 900, "refresh_token": "r2"}).to_string())
+            }
+            _ => inner(method, path, body),
+        }
+    })
+}
+
+#[tokio::test]
+async fn kw_refresh_rotation_persisted_before_retry() {
+    let w = Arc::new(world(&FLOOR));
+    let (url, _) = serve(handler(&w));
+    let mut db = session_for(&url, PASSWORD).await.unwrap();
+    let (url, seen) = serve(expiring(&w, "a2"));
+    let mut saved = Vec::new();
+    sync::run(&url, &mut db, |db| {
+        saved.push((db.refresh_token.clone().unwrap(), seen.lock().unwrap().len()));
+        Ok(())
+    })
+    .await
+    .unwrap();
+    // Saved after the refresh (request 2) and before the second sync; the
+    // organisations were known and not asked about again.
+    assert_eq!(saved, [("r2".to_string(), 2), ("r2".to_string(), 3)]);
+    assert_eq!(*seen.lock().unwrap(), ["GET /api/v1/sync", "POST /api/v1/refresh", "GET /api/v1/sync"]);
+    assert_eq!(db.access_token.as_deref(), Some("a2"));
+    assert_eq!(db.keyward.as_ref().unwrap().personal_orgs, ["o1"]);
+}
+
+#[tokio::test]
+async fn kw_refused_refresh_asks_for_a_login_and_an_outage_does_not() {
+    let w = Arc::new(world(&FLOOR));
+    let (url, _) = serve(handler(&w));
+    let fresh = session_for(&url, PASSWORD).await.unwrap();
+
+    let mut db = fresh.clone();
+    db.refresh_token = Some("spent".into());
+    let (url, _) = serve(expiring(&w, "a2"));
+    let err = sync::run(&url, &mut db, |_| Ok(())).await.err().unwrap();
+    assert_eq!(err.to_string(), "err.sessionEnded");
+    assert!(db.needs_login());
+
+    let mut db = fresh;
+    let (url, _) = serve(Arc::new(|_, path, _| if path.ends_with("/sync") { (401, String::new()) } else { (503, String::new()) }));
+    assert!(sync::run(&url, &mut db, |_| Ok(())).await.is_err());
+    assert!(!db.needs_login(), "a server that is down does not sign the person out");
+}

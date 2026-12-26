@@ -51,6 +51,7 @@ pub(crate) async fn log_in(
     let answer = api.login(email, &hash, device).await.map_err(refuse)?;
     let session = KwSession {
         user_id: known.map(|k| k.user_id.clone()).unwrap_or_default(),
+        device_id: device.id.to_string(),
         kdf,
         kdf_salt: pre.kdf_salt,
         protected_private_key: answer.protected_private_key.clone(),
@@ -78,12 +79,21 @@ pub(crate) fn device_id() -> anyhow::Result<String> {
     Ok(id)
 }
 
+#[cfg(target_os = "macos")]
+fn computer_name() -> Option<String> {
+    let out = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn computer_name() -> Option<String> {
+    std::fs::read_to_string("/etc/hostname").ok()
+}
+
 /// The name the account's device list shows: this computer's, up to 100
 /// characters.
 pub(crate) fn device_name() -> String {
-    let host = std::env::var("HOSTNAME")
-        .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+    let host = computer_name()
         .map(|h| h.trim().chars().take(100).collect::<String>())
         .filter(|h| !h.is_empty());
     host.unwrap_or_else(|| "keyward desktop".into())

@@ -57,13 +57,9 @@ pub struct Device<'a> {
 // ── Api ───────────────────────────────────────────────────────────────────────
 
 /// Stateless HTTP client for one keyward-server base URL.
-///
-/// A `device_id` is generated once at construction and reused for every
-/// request that requires it (refresh), so the server sees one stable device.
 pub struct Api {
     http: reqwest::Client,
     base: String,
-    device_id: String,
 }
 
 impl Api {
@@ -82,7 +78,6 @@ impl Api {
         Ok(Self {
             http,
             base: base_url.trim_end_matches('/').to_owned(),
-            device_id: random_uuid(),
         })
     }
 
@@ -129,10 +124,10 @@ impl Api {
     }
 
     /// Rotate tokens using a refresh token.
-    pub async fn refresh(&self, refresh_token: &str) -> Result<RefreshResp, Error> {
+    pub async fn refresh(&self, refresh_token: &str, device_id: &str) -> Result<RefreshResp, Error> {
         let body = serde_json::json!({
             "refresh_token": refresh_token,
-            "device_id": self.device_id,
+            "device_id": device_id,
         });
         let res = self
             .http
