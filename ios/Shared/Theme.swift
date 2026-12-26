@@ -152,6 +152,14 @@ struct CodeField: View {
     }
 }
 
+struct BrandMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image("BrandMark").resizable().frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
 struct Monogram: View {
     let name: String
     var icon: String?

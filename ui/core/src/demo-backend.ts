@@ -7,7 +7,7 @@
 import { type AppSettings, LanguageChoice, LockAction, LockTimeoutKind, type SettingsPatch, ThemeChoice, type UnlockState, type BrowserExtensions, type AccountProfile, KdfKind, type TwoFactorStatus } from "./settings/types";
 import { AccountOp, type AccountWrite } from "./verbs/spec";
 import type { FillContext, FillMode } from "./verbs/fill";
-import { type Account, type Backend, type Capabilities, type Change, type Copied, type LoginStep, type Revealed, type Session, type SshKeyDraft, type SshKeyFrom, SshAlgorithm, type WindowControls, TwoFactorProvider, SessionState, ChangeKind, LoginStepKind } from "./backend";
+import { type Account, type Backend, type Capabilities, type Change, type Copied, type LoginStep, type Revealed, type Session, type SshKeyDraft, type SshKeyFrom, SshAlgorithm, type WindowControls, TwoFactorProvider, SessionState, ChangeKind, LoginStepKind, type ServerKind } from "./backend";
 import { DEMO, DEMO_NOW } from "./demo";
 import { registerWords, t, type Text, type Words, Lang } from "./i18n";
 import { type Catalog, type ItemDetail, type Field, type SecretRef, type Totp, Level, ItemKind, SecretField } from "./model/types";
@@ -637,8 +637,8 @@ export class DemoBackend implements Backend {
     this.pending = null;
     this.emit({ kind: ChangeKind.Session });
   }
-  async login(input: { server?: string; identityUrl?: string; email: string; password: string }): Promise<LoginStep> {
-    this.calls.push(`login ${input.server ?? "-"}${input.identityUrl ? ` ${input.identityUrl}` : ""} ${input.email}`);
+  async login(input: { server?: string; identityUrl?: string; kind?: ServerKind; email: string; password: string }): Promise<LoginStep> {
+    this.calls.push(`login ${input.server ?? "-"}${input.identityUrl ? ` ${input.identityUrl}` : ""}${input.kind ? ` ${input.kind}` : ""} ${input.email}`);
     if (input.password === DEMO_WRONG) throw new Error("err.badPassword");
     if (this.opts.twoFactor) {
       this.pending = LoginStepKind.TwoFactor;

@@ -22,8 +22,13 @@ final class AppModel {
     private var vaults: [String: Vault] = [:]
 
     private(set) var phase = Phase.signedOut {
-        didSet { if phase != .unlocked { AttachmentTempStore.shared.cleanup() } }
+        didSet {
+            guard phase != .unlocked else { return }
+            closeKeePass()
+        }
     }
+    /// A KeePass file opened for reading. In memory only: every way out of the unlocked app closes it.
+    var keepass: KeePassSession?
     private(set) var account: Account?
     private(set) var snapshot: Snapshot?
     private var running: Task<Void, Never>?
@@ -113,6 +118,12 @@ final class AppModel {
         } catch { problem = describe(error) }
     }
 
+    func closeKeePass() {
+        keepass?.close()
+        keepass = nil
+        AttachmentTempStore.shared.cleanup()
+    }
+
     func start() async {
         AttachmentTempStore.shared.cleanup()
         hasPIN = await vault?.hasPIN ?? false
@@ -122,6 +133,7 @@ final class AppModel {
         }
         #if DEBUG
         await autoSignInForUITesting()
+        keepass = KeePassSession.forUITesting()
         #endif
     }
 
@@ -259,6 +271,7 @@ final class AppModel {
     }
 
     func lock() async {
+        closeKeePass()
         for vault in vaults.values { await vault.lock() }
         await closeDecoy()
         snapshot = nil
@@ -282,6 +295,7 @@ final class AppModel {
     }
 
     func signOut() async {
+        closeKeePass()
         if inDecoy { decoy = nil }
         do { try await vault?.signOut() } catch { problem = describe(error); return }
         await AutoFillIndex.clear()
@@ -383,6 +397,7 @@ final class AppModel {
 
     /// The first screen, as after installing.
     func reset(to next: Phase = .signedOut) async {
+        closeKeePass()
         decoy = nil
         for vault in vaults.values { await vault.lock() }
         vaults = [:]

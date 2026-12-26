@@ -36,3 +36,7 @@ manus-webdev.json
 .junie/
 .playwright-mcp/
 /website/manus-routes.json
+
+# Built by scripts/ios-kdbx-xcframework.sh
+ios/KeywardKit/Frameworks/
+ios/KeywardKit/Sources/KeywardKdbx/Generated/

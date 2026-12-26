@@ -148,7 +148,7 @@ pub struct ItemEdit {
     /// Which folder the item lies in. `None` leaves it alone, `Some(None)`
     /// takes it out of its folder. Moving an item from the edit form was not
     /// possible at all: the folder was set only at creation.
-    #[serde(default, with = "crate::edits::double_option")]
+    #[serde(default, with = "crate::edits::double_option", skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<Option<String>>,
     /// The card's fields. `None` leaves them alone.
     #[serde(default)]
@@ -331,6 +331,21 @@ pub fn edit_id() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window hands an edit on to the daemon: it is read and written again
+    /// on the way, and an untouched folder must not turn into "take it out".
+    #[test]
+    fn a_folder_left_alone_stays_left_alone_on_the_way_to_the_daemon() {
+        for (sent, meant) in [
+            (r#"{"name":"n"}"#, None),
+            (r#"{"folder_id":null}"#, Some(None)),
+            (r#"{"folder_id":"f"}"#, Some(Some("f".to_string()))),
+        ] {
+            let read: ItemEdit = serde_json::from_str(sent).unwrap();
+            let again: ItemEdit = serde_json::from_str(&serde_json::to_string(&read).unwrap()).unwrap();
+            assert_eq!(again.folder_id, meant, "{sent}");
+        }
+    }
 
     fn edit(state: EditState) -> PendingEdit {
         PendingEdit {

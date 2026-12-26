@@ -10,7 +10,7 @@
 import { WindowButtons } from "./WindowButtons";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from "react";
 import "./gate.css";
-import { type Account, type Backend, type Session, TwoFactorProvider, SessionState } from "../backend";
+import { type Account, type Backend, type Session, TwoFactorProvider, SessionState, ServerKind } from "../backend";
 import { currentLang, setLang, t, text, type Key, Lang } from "../i18n";
 import { initials } from "../map/model";
 import { GateMachine, REGIONS, regionOf, TYPABLE, type GateState, type GateView, Region, GateStep, GateAction, UnlockMethod } from "./gate-machine";
@@ -316,12 +316,13 @@ function Note({ children, faint }: { children: ReactNode; faint?: boolean }) {
   );
 }
 
-const REGION_ORDER: Region[] = [Region.Us, Region.Eu, Region.Self];
-const REGION_WORD: Record<Region, Key> = { [Region.Us]: "gate.region.us", [Region.Eu]: "gate.region.eu", [Region.Self]: "gate.region.self" };
+const REGION_ORDER: Region[] = [Region.Us, Region.Eu, Region.Self, Region.Keyward];
+const REGION_WORD: Record<Region, Key> = { [Region.Us]: "gate.region.us", [Region.Eu]: "gate.region.eu", [Region.Self]: "gate.region.self", [Region.Keyward]: "gate.region.keyward" };
 
 function SignIn({ m, s, v }: StepProps<GateStep.SignIn>) {
   const choose = m.chooseServer;
   const [region, setRegion] = useState<Region>(() => regionOf(v.server));
+  const typed = region === Region.Self || region === Region.Keyward;
   const [own, setOwn] = useState(() => (regionOf(v.server) === Region.Self ? v.server : ""));
   const [identity, setIdentity] = useState("");
   const [advanced, setAdvanced] = useState(false);
@@ -329,12 +330,12 @@ function SignIn({ m, s, v }: StepProps<GateStep.SignIn>) {
   const pw = useRef<SecretInputHandle>(null);
   const [hasPassword, setHasPassword] = useState(false);
   const busy = s.busy !== null;
-  const server = region === Region.Self ? own : REGIONS[region];
+  const server = typed ? own : REGIONS[region];
   const ready = hasPassword && (!v.editing || (!!email.trim() && (!choose || !!server.trim())));
   const submit = () => {
     if (busy || !ready || !pw.current) return;
     // The password leaves the field with the press that sends it.
-    void m.signIn({ server: v.editing ? server : v.server, identityUrl: v.editing && region === Region.Self ? identity : "", email: v.editing ? email : v.email, password: pw.current.take() });
+    void m.signIn({ server: v.editing ? server : v.server, identityUrl: v.editing && region === Region.Self ? identity : "", ...(v.editing && region === Region.Keyward ? { kind: ServerKind.Keyward } : {}), email: v.editing ? email : v.email, password: pw.current.take() });
   };
   const sub = v.editing ? (choose ? t("gate.signIn.ledeChoose") : t("gate.signIn.lede", { server: host(v.server) })) : `${v.email} · ${host(v.server)}`;
   return (
@@ -350,7 +351,7 @@ function SignIn({ m, s, v }: StepProps<GateStep.SignIn>) {
               ))}
             </span>
           </Row>
-          {region === Region.Self && (
+          {typed && (
             <Row label={t("gate.serverUrl")}>
               <TextInput type="url" value={own} onChange={setOwn} placeholder={t("gate.serverPlaceholder")} autoComplete="url" autoFocus={!own} disabled={busy} />
             </Row>
@@ -364,10 +365,10 @@ function SignIn({ m, s, v }: StepProps<GateStep.SignIn>) {
       )}
       {v.editing && (
         <Row label={t("gate.email")}>
-          <TextInput type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus={(!choose || region !== Region.Self || !!own) && !email} disabled={busy} />
+          <TextInput type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus={(!choose || !typed || !!own) && !email} disabled={busy} />
         </Row>
       )}
-      <Secret label={t("gate.password")} handle={pw} onFilled={setHasPassword} disabled={busy} autoFocus={!v.editing || (!!email && (!choose || region !== Region.Self || !!own))} />
+      <Secret label={t("gate.password")} handle={pw} onFilled={setHasPassword} disabled={busy} autoFocus={!v.editing || (!!email && (!choose || !typed || !!own))} />
       <ErrorLine s={s} />
       <Progress s={s} />
       <Actions>

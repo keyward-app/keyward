@@ -17,7 +17,7 @@
 // Escape goes back one step: a second factor or a device code back to the
 // sign-in, an opened server and email back to the remembered pair, a PIN's
 // form back to the password's.
-import { LoginStepKind, SessionState, TwoFactorProvider, type Account, type Backend, type LoginStep, type Session } from "../backend";
+import { LoginStepKind, type ServerKind, SessionState, TwoFactorProvider, type Account, type Backend, type LoginStep, type Session } from "../backend";
 import { isKey, type Args, type Key, type Text } from "../i18n";
 
 /// The providers whose code a person can type; WebAuthn and Duo run a
@@ -76,6 +76,7 @@ export enum Region {
   Us = "us",
   Eu = "eu",
   Self = "self",
+  Keyward = "keyward",
 }
 export const REGIONS = { [Region.Us]: "https://vault.bitwarden.com", [Region.Eu]: "https://vault.bitwarden.eu" } as const;
 export function regionOf(server: string): Region {
@@ -297,7 +298,7 @@ export class GateMachine {
 
   /// `identityUrl`: a self-hosted server's separate identity service, empty
   /// where there is none; taken only where the server is chosen.
-  signIn(input: { server: string; identityUrl?: string; email: string; password: string }): Promise<void> {
+  signIn(input: { server: string; identityUrl?: string; kind?: ServerKind; email: string; password: string }): Promise<void> {
     const v = this.state.view;
     if (v.step !== GateStep.SignIn) return Promise.resolve();
     const email = input.email.trim();
@@ -310,7 +311,7 @@ export class GateMachine {
         return Promise.resolve();
       }
       server = s;
-      if (input.identityUrl?.trim()) {
+      if (!input.kind && input.identityUrl?.trim()) {
         identityUrl = normalServer(input.identityUrl);
         if (!identityUrl) {
           this.set({ error: { key: "gate.badIdentity" } });
@@ -321,7 +322,7 @@ export class GateMachine {
     if (!email || !input.password) return Promise.resolve();
     return this.act(GateAction.SignIn, async () => {
       const r = await this.backend.login(
-        this.chooseServer ? { server, ...(identityUrl ? { identityUrl } : {}), email, password: input.password } : { email, password: input.password },
+        this.chooseServer ? { server, ...(identityUrl ? { identityUrl } : {}), ...(input.kind ? { kind: input.kind } : {}), email, password: input.password } : { email, password: input.password },
       );
       return this.stepTo(r, { email, server });
     });

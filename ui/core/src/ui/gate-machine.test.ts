@@ -1,7 +1,7 @@
 // The gate's state machine over a fake backend: every step, every way back,
 // the refusals in words, and that no password stays behind.
 import { describe, expect, it, vi } from "vitest";
-import { type Account, type Backend, type Capabilities, type LoginStep, type Session, TwoFactorProvider, LoginStepKind, SessionState } from "../backend";
+import { type Account, type Backend, type Capabilities, type LoginStep, type Session, TwoFactorProvider, LoginStepKind, SessionState, ServerKind } from "../backend";
 import { faultText, GateMachine, normalServer, refusal, regionOf, REGIONS, GateAction } from "./gate-machine";
 
 class WebLikeError extends Error {
@@ -306,6 +306,13 @@ describe("the gate's server and identity", () => {
       { server: "https://vault.example.net", identityUrl: "https://id.example.net", email: "a@b.c", password: "pw" },
       { server: "https://vault.bitwarden.eu", email: "a@b.c", password: "pw" },
     ]);
+  });
+
+  it("passes the keyward kind only when chosen and drops the identity server for it", async () => {
+    const { backend, calls } = fake({ caps: { chooseServer: true } });
+    const m = new GateMachine(backend, { state: SessionState.NeedsSetup });
+    await m.signIn({ server: "vault.example.net", identityUrl: "id.example.net", kind: ServerKind.Keyward, email: "a@b.c", password: "pw" });
+    expect(calls.login).toEqual([{ server: "https://vault.example.net", kind: ServerKind.Keyward, email: "a@b.c", password: "pw" }]);
   });
 });
 

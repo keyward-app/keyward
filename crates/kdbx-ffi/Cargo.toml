@@ -1,0 +1,25 @@
+[package]
+name = "keyward-kdbx-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UniFFI bindings over keyward-kdbx for the iOS app"
+
+[lib]
+name = "kdbxffi"
+crate-type = ["staticlib", "lib"]
+
+[features]
+# The bindgen binary (and uniffi's `cli`) is only needed by scripts/ios-kdbx-xcframework.sh.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[dependencies]
+keyward-kdbx = { path = "../kdbx" }
+uniffi = "0.33.0"
+zeroize = "1"
+thiserror = { workspace = true }

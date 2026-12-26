@@ -100,6 +100,9 @@ enum Command {
         /// A separate identity server, when it differs from the main one.
         #[arg(long)]
         identity_url: Option<String>,
+        /// The kind of server: `bitwarden` (default) or `keyward`.
+        #[arg(long)]
+        kind: Option<String>,
     },
     /// Log into the vault with the master password. A second factor is asked
     /// for only when the server asks for one.
@@ -376,8 +379,9 @@ async fn run() -> anyhow::Result<()> {
             other => print_unexpected(other)?,
         },
 
-        Command::Setup { region, url, email, identity_url } => {
+        Command::Setup { region, url, email, identity_url, kind } => {
             use keyward_core::region::Region;
+            use keyward_core::accounts::ServerKind;
             let region = match region.as_str() {
                 "us" => Region::Us,
                 "eu" => Region::Eu,
@@ -388,10 +392,16 @@ async fn run() -> anyhow::Result<()> {
                 },
                 other => anyhow::bail!("unknown region {other:?}; expected us, eu or self"),
             };
+            let server_kind = match kind.as_deref() {
+                None | Some("bitwarden") => Some(ServerKind::Bitwarden),
+                Some("keyward") => Some(ServerKind::Keyward),
+                Some(other) => anyhow::bail!("unknown kind {other:?}; expected bitwarden or keyward"),
+            };
             let req = Request::Setup {
                 base_url: region.base_url().to_string(),
                 email,
                 identity_url,
+                kind: server_kind,
             };
             match client::call(&req)? {
                 Response::Vault { state } => println!("set up: {}", state.summary()),

@@ -156,6 +156,7 @@ fn rename_if_exists(from: &std::path::Path, to: &std::path::Path) {
 impl Vault {
     /// The account's KDF parameters.
     pub fn kdf_info(&self) -> anyhow::Result<KdfInfo> {
+        self.bitwarden_only()?;
         Ok(kdf_info(kdf_of(&self.db()?)?))
     }
 
@@ -190,6 +191,7 @@ impl Vault {
     /// a locked vault or a protected key it cannot read is an error, not a
     /// yes.
     pub fn verify_password(&self, password: &str) -> anyhow::Result<bool> {
+        self.bitwarden_only()?;
         let keys = self.keys.as_ref().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         if password.is_empty() {
             return Ok(false);
@@ -255,6 +257,7 @@ impl Vault {
     // -- The profile --------------------------------------------------------
 
     pub async fn account_profile(&self) -> anyhow::Result<AccountProfile> {
+        self.bitwarden_only()?;
         let raw = self.with_token(|s, t| async move { api::profile(&s, &t).await }).await?;
         let user_id = if raw.id.is_empty() { self.snapshot().profile.id.clone() } else { raw.id };
         let fingerprint = self.fingerprint_for(&user_id).unwrap_or_default();
@@ -275,6 +278,7 @@ impl Vault {
 
     /// The five fingerprint words, from the identifier in the snapshot.
     pub fn fingerprint(&self) -> anyhow::Result<Vec<String>> {
+        self.bitwarden_only()?;
         let id = self.snapshot().profile.id.clone();
         if id.is_empty() {
             return Err(keyward_core::fault!("err.noAccountId"));
@@ -293,6 +297,7 @@ impl Vault {
     }
 
     pub async fn set_profile(&self, name: &str, hint: Option<&str>) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let name = name.trim();
         if name.is_empty() {
             return Err(keyward_core::fault!("err.nameEmpty"));
@@ -309,6 +314,7 @@ impl Vault {
     }
 
     pub async fn set_avatar(&self, color: Option<&str>) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let color = color.map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
         if let Some(c) = &color {
             let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit());
@@ -332,6 +338,7 @@ impl Vault {
         new: &str,
         hint: Option<&str>,
     ) -> anyhow::Result<LoginOutcome> {
+        self.bitwarden_only()?;
         if new.chars().count() < 12 {
             return Err(keyward_core::fault!("err.passwordTooShort"));
         }
@@ -388,6 +395,7 @@ impl Vault {
     /// The first step of changing the email: the server sends a code to the
     /// new address.
     pub async fn request_email_token(&self, password: &str, new_email: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let new_email = new_email.trim().to_lowercase();
         if !new_email.contains('@') {
             return Err(keyward_core::fault!("err.emailRequired"));
@@ -412,6 +420,7 @@ impl Vault {
         new_email: &str,
         token: &str,
     ) -> anyhow::Result<LoginOutcome> {
+        self.bitwarden_only()?;
         let new_email = new_email.trim().to_lowercase();
         let token = token.trim();
         if !new_email.contains('@') {
@@ -475,6 +484,7 @@ impl Vault {
     /// recomputed with the new parameters, the server remembers them, and then
     /// a fresh login.
     pub async fn change_kdf(&mut self, password: &str, kdf: &KdfInfo) -> anyhow::Result<LoginOutcome> {
+        self.bitwarden_only()?;
         validate_kdf(kdf)?;
         let master = self.master_key_checked(password)?;
         let hash = master.password_hash(password);
@@ -515,6 +525,7 @@ impl Vault {
     /// Logging every device out: resetting the security stamp invalidates
     /// every token, ours among them, so we log in again straight away.
     pub async fn deauthorize(&mut self, password: &str) -> anyhow::Result<LoginOutcome> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         self.with_token(|s, t| {
             let hash = hash.clone();
@@ -528,6 +539,7 @@ impl Vault {
     /// Deleting the account on the server and every trace of it on disk. The
     /// caller is the one that removes it from the daemon's register.
     pub async fn delete_account(&self, password: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         self.with_token(|s, t| {
             let hash = hash.clone();
@@ -561,6 +573,7 @@ impl Vault {
     /// Deletes every item and folder of one's own. Organisations are left
     /// alone.
     pub async fn purge(&self, password: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         self.with_token(|s, t| {
             let hash = hash.clone();
@@ -575,6 +588,7 @@ impl Vault {
     /// The devices that have logged in. `current` marks the one matching the
     /// rbw device identifier keyward itself uses.
     pub async fn devices(&self) -> anyhow::Result<Vec<Device>> {
+        self.bitwarden_only()?;
         let list = self.with_token(|s, t| async move { api::devices(&s, &t).await }).await?;
         let own = own_device_id();
         let mut out: Vec<Device> = list
@@ -597,11 +611,13 @@ impl Vault {
     // -- The second factor ----------------------------------------------------
 
     pub async fn two_factor_status(&self) -> anyhow::Result<TwoFactorStatus> {
+        self.bitwarden_only()?;
         let list = self.with_token(|s, t| async move { api::two_factor(&s, &t).await }).await?;
         Ok(two_factor_status(&list))
     }
 
     pub async fn authenticator_setup(&self, password: &str) -> anyhow::Result<AuthenticatorSetup> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         let raw = self
             .with_token(|s, t| {
@@ -624,6 +640,7 @@ impl Vault {
         token: &str,
         verification: Option<&str>,
     ) -> anyhow::Result<TwoFactorStatus> {
+        self.bitwarden_only()?;
         let token: String = token.chars().filter(|c| !c.is_whitespace()).collect();
         if token.is_empty() {
             return Err(keyward_core::fault!("err.authCodeRequired"));
@@ -639,6 +656,7 @@ impl Vault {
     }
 
     pub async fn email_two_factor_setup(&self, password: &str) -> anyhow::Result<EmailTwoFactorSetup> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         let raw = self
             .with_token(|s, t| {
@@ -653,6 +671,7 @@ impl Vault {
     }
 
     pub async fn email_two_factor_send(&self, password: &str, email: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let email = email.trim().to_string();
         if !email.contains('@') {
             return Err(keyward_core::fault!("err.emailRequired"));
@@ -671,6 +690,7 @@ impl Vault {
         email: &str,
         token: &str,
     ) -> anyhow::Result<TwoFactorStatus> {
+        self.bitwarden_only()?;
         let email = email.trim().to_string();
         let token = token.trim().to_string();
         if token.is_empty() {
@@ -687,6 +707,7 @@ impl Vault {
     }
 
     pub async fn two_factor_disable(&self, password: &str, provider: u8) -> anyhow::Result<TwoFactorStatus> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         self.with_token(|s, t| {
             let hash = hash.clone();
@@ -698,6 +719,7 @@ impl Vault {
     }
 
     pub async fn recovery_code(&self, password: &str) -> anyhow::Result<String> {
+        self.bitwarden_only()?;
         let hash = self.master_key_checked(password)?.password_hash(password);
         let code = self
             .with_token(|s, t| {
@@ -714,6 +736,7 @@ impl Vault {
     /// Bitwarden checks it: an unlocked vault on the screen is not yet a reason
     /// to hand the whole of it over in one file.
     pub fn export(&self, password: &str, format: ExportFormat) -> anyhow::Result<(String, String)> {
+        self.bitwarden_only()?;
         let _ = self.master_key_checked(password)?;
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         let snapshot = self.snapshot();

@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 keyward-core.workspace = true
 keyward-bw.workspace = true
+keyward-kw.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -45,3 +46,6 @@ objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-local-authentication = { version = "0.3", features = ["LAContext", "LAError"] }
 block2 = "0.6"
+
+[dev-dependencies]
+crypto_box = { version = "0.9", features = ["seal"] }

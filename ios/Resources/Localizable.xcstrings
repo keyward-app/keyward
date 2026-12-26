@@ -4760,6 +4760,256 @@
           }
         }
       }
+    },
+    "A passkey is stored in this entry. It cannot be used from here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этой записи хранится passkey. Отсюда его использовать нельзя."
+          }
+        }
+      }
+    },
+    "Add a key file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить ключевой файл"
+          }
+        }
+      }
+    },
+    "Expires": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Истекает"
+          }
+        }
+      }
+    },
+    "KeePass file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл KeePass"
+          }
+        }
+      }
+    },
+    "Key file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключевой файл"
+          }
+        }
+      }
+    },
+    "Modified": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменено"
+          }
+        }
+      }
+    },
+    "No group": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без группы"
+          }
+        }
+      }
+    },
+    "Open a KeePass file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть файл KeePass"
+          }
+        }
+      }
+    },
+    "Read only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только чтение"
+          }
+        }
+      }
+    },
+    "Recycle bin": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корзина"
+          }
+        }
+      }
+    },
+    "Remove the key file": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать ключевой файл"
+          }
+        }
+      }
+    },
+    "Tags": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теги"
+          }
+        }
+      }
+    },
+    "The attachment is larger than 25 MB, too large to open on the phone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вложение больше 25 МБ, на телефоне его не открыть."
+          }
+        }
+      }
+    },
+    "The file is damaged and cannot be opened.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл повреждён, открыть его нельзя."
+          }
+        }
+      }
+    },
+    "The file is larger than 64 MB, too large to open on the phone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл больше 64 МБ, на телефоне его не открыть."
+          }
+        }
+      }
+    },
+    "The key file cannot be read. Choose another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключевой файл не читается. Выберите другой."
+          }
+        }
+      }
+    },
+    "The one-time code in this entry cannot be read.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одноразовый код в этой записи не читается."
+          }
+        }
+      }
+    },
+    "The password or the key file is wrong. Check both and try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль или ключевой файл не подходят. Проверьте оба и попробуйте снова."
+          }
+        }
+      }
+    },
+    "This entry has expired.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Срок этой записи истёк."
+          }
+        }
+      }
+    },
+    "This entry is in the recycle bin.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта запись в корзине."
+          }
+        }
+      }
+    },
+    "This file has no entries": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом файле нет записей"
+          }
+        }
+      }
+    },
+    "This is not a KeePass file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не файл KeePass."
+          }
+        }
+      }
+    },
+    "This version of the KeePass format is not supported.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта версия формата KeePass не поддерживается."
+          }
+        }
+      }
+    },
+    "To unlock this file, a phone would need more memory than it can give.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы открыть этот файл, телефону нужно больше памяти, чем он может дать."
+          }
+        }
+      }
+    },
+    "Untitled": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без названия"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -5,7 +5,7 @@ use crate::session::Session;
 
 #[derive(Default)]
 struct AccountGate {
-    operation: tokio::sync::Mutex<()>,
+    operation: std::sync::Arc<tokio::sync::Mutex<()>>,
     publication: std::sync::Mutex<()>,
     epoch: std::sync::atomic::AtomicU64,
 }
@@ -27,26 +27,67 @@ pub(crate) fn invalidate<T>(id: &str, forget: impl FnOnce() -> T) -> T {
     forget()
 }
 
-pub(crate) async fn synchronize(
-    id: &str, server: &str, identity: &str,
-    load: impl FnOnce() -> anyhow::Result<Session>,
-    mut persist: impl FnMut(&Session) -> anyhow::Result<()>,
-) -> anyhow::Result<usize> {
-    let lock = account_lock(id);
-    let _guard = lock.operation.lock().await;
-    // Read inside the account lock: a queued sync/write must use the token
-    // rotated by its predecessor rather than refreshing the same old token.
-    let (mut db, epoch) = {
-        let _publication = lock.publication.lock().unwrap_or_else(|e| e.into_inner());
-        (load()?, lock.epoch.load(std::sync::atomic::Ordering::SeqCst))
-    };
-    run(server, identity, &mut db, |db| {
-        let _publication = lock.publication.lock().unwrap_or_else(|e| e.into_inner());
-        if lock.epoch.load(std::sync::atomic::Ordering::SeqCst) != epoch {
+/// The account's lock with its session, read inside it: a queued sync/write
+/// must use the token rotated by its predecessor rather than refresh the same
+/// old one.
+struct Held {
+    _operation: tokio::sync::OwnedMutexGuard<()>,
+    gate: std::sync::Arc<AccountGate>,
+    epoch: u64,
+    db: Session,
+}
+
+async fn hold(id: &str, load: impl FnOnce() -> anyhow::Result<Session>) -> anyhow::Result<Held> {
+    let gate = account_lock(id);
+    let operation = gate.operation.clone().lock_owned().await;
+    let _publication = gate.publication.lock().unwrap_or_else(|e| e.into_inner());
+    let (db, epoch) = (load()?, gate.epoch.load(std::sync::atomic::Ordering::SeqCst));
+    drop(_publication);
+    Ok(Held { _operation: operation, gate, epoch, db })
+}
+
+/// `persist`, refused once the session was ended since it was read.
+fn guarded<'a>(
+    gate: &'a AccountGate,
+    epoch: u64,
+    mut persist: impl FnMut(&Session) -> anyhow::Result<()> + 'a,
+) -> impl FnMut(&Session) -> anyhow::Result<()> + 'a {
+    move |db| {
+        let _publication = gate.publication.lock().unwrap_or_else(|e| e.into_inner());
+        if gate.epoch.load(std::sync::atomic::Ordering::SeqCst) != epoch {
             return Err(keyward_core::fault!("err.sessionEnded"));
         }
         persist(db)
-    }).await
+    }
+}
+
+pub(crate) async fn synchronize(
+    id: &str, server: &str, identity: &str, kind: keyward_core::accounts::ServerKind,
+    load: impl FnOnce() -> anyhow::Result<Session>,
+    persist: impl FnMut(&Session) -> anyhow::Result<()>,
+) -> anyhow::Result<usize> {
+    let mut held = hold(id, load).await?;
+    let persist = guarded(&held.gate, held.epoch, persist);
+    // A keyward account never reaches Bitwarden's request code.
+    match kind {
+        keyward_core::accounts::ServerKind::Keyward => crate::keyward::sync::run(server, &mut held.db, persist).await,
+        keyward_core::accounts::ServerKind::Bitwarden => run(server, identity, &mut held.db, persist).await,
+    }
+}
+
+/// A keyward-server write under the same lock as a sync: `plan` reads the
+/// session as the last sync left it and says what to send.
+pub(crate) async fn write<T>(
+    id: &str, server: &str,
+    load: impl FnOnce() -> anyhow::Result<Session>,
+    persist: impl FnMut(&Session) -> anyhow::Result<()>,
+    plan: impl FnOnce(&crate::keyward::KwSession) -> anyhow::Result<(crate::keyward::write::Op, T)>,
+) -> anyhow::Result<(Option<String>, T)> {
+    let mut held = hold(id, load).await?;
+    let persist = guarded(&held.gate, held.epoch, persist);
+    let kw = held.db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.noTokens"))?;
+    let (op, out) = plan(kw)?;
+    Ok((crate::keyward::write::send(server, &mut held.db, persist, &op).await?, out))
 }
 
 async fn refresh(identity: &str, db: &mut Session, persist: &mut impl FnMut(&Session) -> anyhow::Result<()>) -> anyhow::Result<()> {
@@ -202,10 +243,10 @@ mod tests {
             (200,serde_json::json!({"access_token":fresh,"refresh_token":"rotated"}).to_string()),
             (200,body()),(200,body())]);
         let saved = Arc::new(Mutex::new(session()));
-        let first = synchronize("concurrent-test",&url,&url,
+        let first = synchronize("concurrent-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().clone()),
             |db| { *saved.lock().unwrap()=db.clone(); Ok(()) });
-        let second = synchronize("concurrent-test",&url,&url,
+        let second = synchronize("concurrent-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().clone()),
             |db| { *saved.lock().unwrap()=db.clone(); Ok(()) });
         let (first,second) = tokio::join!(first,second);
@@ -253,7 +294,7 @@ mod tests {
             }
         });
         let saved = Arc::new(Mutex::new(Some(session())));
-        let operation = synchronize("logout-test",&url,&url,
+        let operation = synchronize("logout-test",&url,&url,keyward_core::accounts::ServerKind::Bitwarden,
             || Ok(saved.lock().unwrap().as_ref().unwrap().clone()),
             |db| { *saved.lock().unwrap()=Some(db.clone()); Ok(()) });
         let logout = async {

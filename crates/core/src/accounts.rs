@@ -4,6 +4,14 @@
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ServerKind {
+    #[default]
+    Bitwarden,
+    Keyward,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     /// A stable identifier: the login and the server address together. One and
@@ -12,10 +20,21 @@ pub struct Account {
     pub base_url: String,
     pub email: String,
     pub identity_url: Option<String>,
+    #[serde(default)]
+    pub kind: ServerKind,
 }
 
 impl Account {
     pub fn new(base_url: &str, email: &str, identity_url: Option<&str>) -> Self {
+        Self::with_kind(base_url, email, identity_url, ServerKind::Bitwarden)
+    }
+
+    pub fn with_kind(
+        base_url: &str,
+        email: &str,
+        identity_url: Option<&str>,
+        kind: ServerKind,
+    ) -> Self {
         let base_url = base_url.trim().trim_end_matches('/').to_string();
         let email = email.trim().to_string();
         Self {
@@ -25,6 +44,7 @@ impl Account {
             identity_url: identity_url.map(str::trim).filter(|s| !s.is_empty()).map(|s| {
                 s.trim_end_matches('/').to_string()
             }),
+            kind,
         }
     }
 
@@ -145,5 +165,31 @@ mod tests {
     #[test]
     fn host_is_shown_without_scheme() {
         assert_eq!(acc("a@x.com", "https://vault.example.net").host(), "vault.example.net");
+    }
+
+    #[test]
+    fn old_account_json_without_kind_loads_as_bitwarden() {
+        let json = r#"{"id":"me@https://vault.example.net","base_url":"https://vault.example.net","email":"me","identity_url":null}"#;
+        let a: Account = serde_json::from_str(json).unwrap();
+        assert_eq!(a.kind, ServerKind::Bitwarden);
+    }
+
+    #[test]
+    fn old_account_json_roundtrips_without_data_loss() {
+        let json = r#"{"id":"me@https://vault.example.net","base_url":"https://vault.example.net","email":"me","identity_url":null}"#;
+        let a: Account = serde_json::from_str(json).unwrap();
+        let out = serde_json::to_string(&a).unwrap();
+        // All original fields must survive the roundtrip.
+        let b: Account = serde_json::from_str(&out).unwrap();
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn keyward_kind_survives_roundtrip() {
+        let a = Account::with_kind("https://vault.example.net", "me", None, ServerKind::Keyward);
+        let json = serde_json::to_string(&a).unwrap();
+        assert!(json.contains("keyward"));
+        let b: Account = serde_json::from_str(&json).unwrap();
+        assert_eq!(b.kind, ServerKind::Keyward);
     }
 }

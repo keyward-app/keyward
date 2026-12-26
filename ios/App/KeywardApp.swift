@@ -37,6 +37,7 @@ struct KeywardApp: App {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.adding = nil } } }
                 }
             }
+            .sheet(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
             .environment(model)
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
@@ -97,7 +98,7 @@ private final class TouchWatch: UIGestureRecognizer {
         guard window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
-        cover.rootViewController = UIHostingController(rootView: Backdrop().overlay { Monogram(name: "k", icon: "lock.fill", size: 72) })
+        cover.rootViewController = UIHostingController(rootView: Backdrop().overlay { BrandMark(size: 72) })
         cover.isHidden = false
         window = cover
     }

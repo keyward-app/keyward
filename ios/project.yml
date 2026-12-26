@@ -19,6 +19,8 @@ targets:
     sources: [App, Shared, Resources]
     dependencies:
       - package: KeywardKit
+      - package: KeywardKit
+        product: KeywardKdbx
       - target: KeywardAutoFill
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.keyward.ios } }
     info:

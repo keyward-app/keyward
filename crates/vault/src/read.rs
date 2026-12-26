@@ -20,7 +20,7 @@ use crate::crypto::Keys;
 
 /// The IIN is enough to recognise a network. This runs inside the vault
 /// process, so the catalogue never needs a card number or even its prefix.
-fn card_network(number: &str) -> Option<&'static str> {
+pub(crate) fn card_network(number: &str) -> Option<&'static str> {
     let digits: String = number.chars().filter(char::is_ascii_digit).collect();
     let first4 = digits.get(..4).and_then(|v| v.parse::<u16>().ok());
     if digits.starts_with('4') {

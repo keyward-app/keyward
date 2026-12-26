@@ -7,6 +7,8 @@
 
 mod account;
 pub mod crypto;
+mod keyward;
+pub use keyward_kw::client::is_secure as keyward_address_is_secure;
 mod legacy;
 mod session;
 mod sync;
@@ -118,6 +120,9 @@ pub struct Vault {
     account: Account,
     keys: Option<Keys>,
     org_keys: HashMap<String, Keys>,
+    /// A keyward-server account's unlocked private key; Bitwarden's `keys`
+    /// stay empty for it.
+    kw: Option<zeroize::Zeroizing<[u8; 32]>>,
     pending: Option<PendingLogin>,
 }
 
@@ -137,6 +142,7 @@ impl Clone for Vault {
             account: self.account.clone(),
             keys: self.keys.clone(),
             org_keys: self.org_keys.clone(),
+            kw: self.kw.clone(),
             pending: None,
         }
     }
@@ -145,7 +151,7 @@ impl Clone for Vault {
 impl Vault {
     pub fn for_account(account: Account) -> Self {
         keyward_core::paths::migrate_account_files(&account.id);
-        Self { account, keys: None, org_keys: HashMap::new(), pending: None }
+        Self { account, keys: None, org_keys: HashMap::new(), kw: None, pending: None }
     }
 
     /// Rewrites this account's old, unsealed edits sealed with its key. Called
@@ -159,6 +165,19 @@ impl Vault {
         &self.account
     }
 
+    fn is_keyward(&self) -> bool {
+        self.account.kind == keyward_core::accounts::ServerKind::Keyward
+    }
+
+    /// The guard of everything that speaks Bitwarden's protocol: a keyward
+    /// account refuses it before any request or file is touched.
+    fn bitwarden_only(&self) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return Err(keyward_core::fault!("err.unsupportedByServer"));
+        }
+        Ok(())
+    }
+
     fn identity(&self) -> (String, String) {
         (self.account.base_url.clone(), self.account.email.clone())
     }
@@ -166,13 +185,25 @@ impl Vault {
     /// The account's session. None at all is "not logged in"; one that does
     /// not read is its own error.
     fn db(&self) -> anyhow::Result<session::Session> {
-        session::load(&self.account)?.ok_or_else(|| keyward_core::fault!("err.noTokens"))
+        session::load(&self.account)?
+            .filter(|db| self.is_ours(db))
+            .ok_or_else(|| keyward_core::fault!("err.noTokens"))
+    }
+
+    /// An address set up again as the other kind of server leaves the old
+    /// kind's session on disk under the same account id.
+    fn is_ours(&self, db: &session::Session) -> bool {
+        db.keyward.is_some() == self.is_keyward()
+    }
+
+    fn is_open(&self) -> bool {
+        self.keys.is_some() || self.kw.is_some()
     }
 
     /// The session to look at, not to change: from memory while the vault is
     /// open.
     fn session(&self) -> anyhow::Result<std::sync::Arc<session::Session>> {
-        if self.keys.is_none() {
+        if !self.is_open() {
             return self.db().map(std::sync::Arc::new);
         }
         session::opened(&self.account)?.ok_or_else(|| keyward_core::fault!("err.noTokens"))
@@ -183,8 +214,12 @@ impl Vault {
     }
 
     pub fn state(&self) -> VaultState {
+        self.state_of(self.session())
+    }
+
+    fn state_of(&self, session: anyhow::Result<std::sync::Arc<session::Session>>) -> VaultState {
         let (server, email) = self.identity();
-        let db = match self.session() {
+        let db = match session {
             Ok(db) => db,
             Err(e) => {
                 // Not logged in is a state; a session that does not read is
@@ -201,7 +236,7 @@ impl Vault {
         if db.needs_login() {
             return VaultState::LoggedOut { email, server };
         }
-        if self.keys.is_none() {
+        if !self.is_open() {
             return VaultState::Locked { email, server };
         }
         let tagged = self.plugin_entries().len();
@@ -250,6 +285,7 @@ impl Vault {
     /// server to remember this device, so the next login skips the second
     /// factor.
     pub async fn login_two_factor(&mut self, provider: u8, token: &str, remember: bool) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let password = self
             .pending
             .as_ref()
@@ -271,6 +307,7 @@ impl Vault {
     /// Asks the server to send a code by email. Only the `Email` provider
     /// needs it.
     pub async fn send_two_factor_email(&self) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let (server, email) = self.identity();
         let pending = self.pending.as_ref().ok_or_else(|| keyward_core::fault!("err.noPendingLogin"))?;
         let device = device_id()?;
@@ -296,6 +333,9 @@ impl Vault {
         two_factor_provider: Option<u8>,
         remember: bool,
     ) -> Result<(), LoginError> {
+        if self.is_keyward() {
+            return self.kw_login(password).await.map_err(LoginError::Other);
+        }
         let (server, email) = self.identity();
         let identity = keyward_bw::identity::url(&server, self.account.identity_url.as_deref());
         // Our words for the server's: a refusal already says what it is.
@@ -343,7 +383,7 @@ impl Vault {
 
         // A session that is there and does not read stops the login: writing
         // over it would hide what broke it.
-        let mut db = session::load(&self.account).map_err(LoginError::Other)?.unwrap_or_default();
+        let mut db = session::load(&self.account).map_err(LoginError::Other)?.filter(|db| self.is_ours(db)).unwrap_or_default();
         db.access_token = Some(access_token.to_string());
         db.refresh_token = Some(refresh_token.to_string());
         set_kdf(&mut db, kdf);
@@ -367,11 +407,35 @@ impl Vault {
         Ok(())
     }
 
+    async fn kw_login(&mut self, password: &str) -> anyhow::Result<()> {
+        use crate::keyward::login;
+        let (server, email) = self.identity();
+        let api = keyward_kw::client::Api::new(&server).map_err(login::refuse)?;
+        let (id, name) = (login::device_id()?, login::device_name());
+        let device = keyward_kw::client::Device { id: &id, name: &name, platform: keyward_kw::client::Api::platform() };
+        // A session that is there and does not read stops the login.
+        let mut db = session::load(&self.account)?.filter(|db| self.is_ours(db)).unwrap_or_default();
+        let (tokens, kw) = login::log_in(&api, &email, password, &device, db.keyward.as_ref()).await?;
+        db.access_token = Some(tokens.access_token.clone());
+        db.refresh_token = Some(tokens.refresh_token.clone());
+        db.keyward = Some(kw);
+        self.save_db(&db)?;
+        tracing::info!(email = %email, "logged in");
+        self.sync().await?;
+        self.unlock(password)
+    }
+
     /// Unlocking: the keys are derived from the master password and the
     /// protected key is decrypted. The password is not kept afterwards.
     pub fn unlock(&mut self, password: &str) -> anyhow::Result<()> {
         let (_, email) = self.identity();
         let db = self.db()?;
+        if self.is_keyward() {
+            let kw = db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.nothingToUnlock"))?;
+            self.kw = Some(crate::keyward::unlock::unlock(password, kw)?);
+            tracing::info!(entries = db.entry_count(), "the vault was unlocked");
+            return Ok(());
+        }
 
         let (Some(protected_key), Some(protected_private_key)) = (
             db.protected_key.as_deref(),
@@ -404,6 +468,7 @@ impl Vault {
     /// password.
     pub fn lock(&mut self) {
         self.keys = None;
+        self.kw = None;
         self.org_keys.clear();
         session::forget_opened(&self.account);
         // A login in progress holds the master password: abandon the second
@@ -421,10 +486,22 @@ impl Vault {
     pub async fn sync(&self) -> anyhow::Result<usize> {
         let (server, _) = self.identity();
         let identity = keyward_bw::identity::url(&server, self.account.identity_url.as_deref());
-        let count = crate::sync::synchronize(&self.account.id, &server, &identity,
+        let count = crate::sync::synchronize(&self.account.id, &server, &identity, self.account.kind,
             || self.db(), |db| self.save_db(db)).await?;
         tracing::info!(entries = count, "synced");
         Ok(count)
+    }
+
+    /// A keyward-server read: `empty` while locked or without a session.
+    fn kw_read<T>(&self, empty: T, read: impl FnOnce(&crate::keyward::KwSession, &[u8; 32]) -> T) -> T {
+        let Some(key) = self.kw.as_ref() else { return empty };
+        match self.session() {
+            Ok(db) => db.keyward.as_ref().map_or(empty, |kw| read(kw, key)),
+            Err(e) => {
+                tracing::warn!(error = %e, "the keyward session is unavailable");
+                empty
+            }
+        }
     }
 
     /// The vault snapshot our own sync brought back.
@@ -460,6 +537,9 @@ impl Vault {
     /// The catalogue of items: kinds, folders, organisations, collections,
     /// the trash.
     pub fn catalog(&self) -> Catalog {
+        if self.is_keyward() {
+            return self.kw_read(Catalog::default(), crate::keyward::read::catalog);
+        }
         let Some(ring) = self.ring() else { return Catalog::default() };
         crate::read::catalog(&self.snapshot(), &ring)
     }
@@ -467,12 +547,18 @@ impl Vault {
     /// The items a plugin may work with: the vault's ssh keys and everything
     /// carrying keyward's own fields.
     pub fn plugin_entries(&self) -> Vec<VaultEntry> {
+        if self.is_keyward() {
+            return self.kw_read(Vec::new(), crate::keyward::read::plugin_entries);
+        }
         let Some(ring) = self.ring() else { return Vec::new() };
         crate::read::plugin_entries(&self.snapshot(), &ring)
     }
 
     /// An item's card.
     pub fn item_detail(&self, entry_id: &str) -> Option<ItemDetail> {
+        if self.is_keyward() {
+            return self.kw_read(None, |s, key| crate::keyward::read::detail(s, key, entry_id));
+        }
         let ring = self.ring()?;
         let mut detail = crate::read::detail(&self.snapshot(), &ring, entry_id)?;
         if !detail.passkeys.is_empty() {
@@ -493,6 +579,12 @@ impl Vault {
     /// A secret's value. For TOTP the **finished code** comes back rather
     /// than the seed: nobody but the generator needs the seed.
     pub fn secret(&self, entry_id: &str, field: &SecretField) -> anyhow::Result<keyward_core::proto::Secret> {
+        if self.is_keyward() {
+            let key = self.kw.as_ref().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
+            let db = self.session()?;
+            let kw = db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.noTokens"))?;
+            return crate::keyward::read::secret(kw, key, entry_id, field);
+        }
         let snapshot = self.snapshot();
         let cipher = snapshot
             .ciphers
@@ -643,6 +735,7 @@ impl Vault {
 
     /// Writes the list of hosts into `kw-host`. An empty string unbinds.
     pub async fn set_hosts(&self, entry_id: &str, hosts: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let hosts = hosts.trim();
         if hosts.is_empty() {
             let snapshot = self.snapshot();
@@ -676,6 +769,10 @@ impl Vault {
     /// is not lost.
     /// Moves an item into the trash.
     pub async fn trash_item(&self, entry_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_trash_item(entry_id).await;
+        }
+        self.bitwarden_only()?;
         self.retry_write(|server, token| {
             let id = entry_id.to_string();
             async move { crate::bwapi::trash_cipher(&server, &token, &id).await }
@@ -688,6 +785,10 @@ impl Vault {
 
     /// Brings an item back out of the trash.
     pub async fn restore_item(&self, entry_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_restore_item(entry_id).await;
+        }
+        self.bitwarden_only()?;
         self.retry_write(|server, token| {
             let id = entry_id.to_string();
             async move { crate::bwapi::restore_cipher(&server, &token, &id).await }
@@ -704,6 +805,10 @@ impl Vault {
     /// item to a single press, and the interface must have nothing of the
     /// kind.
     pub async fn purge_items(&self, entry_ids: &[String]) -> anyhow::Result<usize> {
+        if self.is_keyward() {
+            return self.kw_purge_items(entry_ids).await;
+        }
+        self.bitwarden_only()?;
         if entry_ids.is_empty() {
             return Ok(0);
         }
@@ -745,6 +850,10 @@ impl Vault {
         collection_ids: Vec<String>,
         edit: ItemEdit,
     ) -> anyhow::Result<String> {
+        if self.is_keyward() {
+            return self.kw_create_item(kind, folder_id, org_id, collection_ids, edit).await;
+        }
+        self.bitwarden_only()?;
         let name = edit.name.clone().unwrap_or_default();
         if name.trim().is_empty() {
             return Err(keyward_core::fault!("err.itemNeedsName"));
@@ -944,6 +1053,7 @@ impl Vault {
 
     /// Puts an organisation's item into exactly these collections.
     pub async fn set_item_collections(&self, entry_id: &str, collection_ids: Vec<String>) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let org = self
             .snapshot()
             .ciphers
@@ -1003,6 +1113,10 @@ impl Vault {
     }
 
     pub async fn update_item(&self, entry_id: &str, edit: ItemEdit) -> anyhow::Result<PendingEdit> {
+        if self.is_keyward() {
+            return self.kw_update_item(entry_id, edit).await;
+        }
+        self.bitwarden_only()?;
         if edit.is_empty() {
             return Err(keyward_core::fault!("err.nothingToSave"));
         }
@@ -1355,6 +1469,7 @@ impl Vault {
 
     /// Sending a stuck edit again.
     pub async fn retry_edit(&self, id: &str) -> anyhow::Result<PendingEdit> {
+        self.bitwarden_only()?;
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         let mut stored = crate::edits::load(&ring, &self.account.id, id)?;
         self.push_edit(&mut stored).await;
@@ -1368,6 +1483,7 @@ impl Vault {
     /// Rolling back: the version of the item from before the edit goes to the
     /// server.
     pub async fn rollback_edit(&self, id: &str) -> anyhow::Result<PendingEdit> {
+        self.bitwarden_only()?;
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         let mut stored = crate::edits::load(&ring, &self.account.id, id)?;
         std::mem::swap(&mut stored.next, &mut stored.previous);
@@ -1393,6 +1509,7 @@ impl Vault {
         entry_id: &str,
         spec: &keyward_core::generator::Spec,
     ) -> anyhow::Result<PendingEdit> {
+        self.bitwarden_only()?;
         let password = keyward_core::generator::password(spec).map_err(|e| anyhow::anyhow!(e))?;
         self.update_item(entry_id, ItemEdit { password: Some(password.into()), ..Default::default() }).await
     }
@@ -1402,6 +1519,7 @@ impl Vault {
     /// newest of them whose TOTP field is a real secret is the one taken. Only
     /// the TOTP field changes: everything else edited since stays as it is.
     pub async fn restore_totp(&self, entry_id: &str) -> anyhow::Result<PendingEdit> {
+        self.bitwarden_only()?;
         let secret = {
             let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
             crate::edits::of_entry(&ring, &self.account.id, entry_id)
@@ -1419,6 +1537,7 @@ impl Vault {
     /// Which of the records hold each field of a login and which of them
     /// agree on it, compared here: no value leaves the daemon.
     pub fn compare_for_merge(&self, entry_ids: &[String]) -> anyhow::Result<keyward_core::merge::MergeComparison> {
+        self.bitwarden_only()?;
         if entry_ids.len() < 2 {
             return Err(keyward_core::fault!("err.mergeNothing"));
         }
@@ -1433,6 +1552,7 @@ impl Vault {
     /// the others go to the trash. An edit left waiting in the queue keeps
     /// them where they are, and says so.
     pub async fn merge_items(&self, plan: &keyward_core::merge::MergePlan) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         plan.check().map_err(|code| keyward_core::fault!(code))?;
         let edit = {
             let snapshot = self.snapshot();
@@ -1504,6 +1624,7 @@ impl Vault {
         fields: &[(String, String)],
         hidden: bool,
     ) -> anyhow::Result<String> {
+        self.bitwarden_only()?;
         let mut values: Vec<(&str, String)> = fields.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
         if hidden {
             values.push((crate::read::HIDDEN_MARK, "plugin".to_string()));
@@ -1521,6 +1642,7 @@ impl Vault {
     /// Write one's own fields. An empty value removes the field: "unbind"
     /// rests on that.
     pub async fn set_item_fields(&self, entry_id: &str, fields: &[(String, String)]) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let keep: Vec<(&str, String)> =
             fields.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.as_str(), v.clone())).collect();
         let drop: Vec<String> = fields.iter().filter(|(_, v)| v.is_empty()).map(|(k, _)| k.clone()).collect();
@@ -1592,6 +1714,7 @@ impl Vault {
     /// thing in the clear in the webview's localStorage would mean holding a
     /// copy of secrets outside the vault.
     pub fn history(&self) -> anyhow::Result<History> {
+        self.bitwarden_only()?;
         let Some(ring) = self.ring() else { return Err(keyward_core::fault!("err.vaultLocked")) };
         let raw = std::fs::read_to_string(keyward_core::paths::history_file(&self.account.id))
             .unwrap_or_else(|_| "{}".into());
@@ -1608,6 +1731,7 @@ impl Vault {
 
     /// Appends a value to one of the history's lists.
     pub fn remember_generated(&self, taken: bool, value: &str) -> anyhow::Result<History> {
+        self.bitwarden_only()?;
         let mut current = self.history()?;
         let list = if taken { &mut current.taken } else { &mut current.made };
         list.retain(|v| v != value);
@@ -1623,6 +1747,7 @@ impl Vault {
     /// they are encrypted along with the rest too, so that the file cannot be
     /// made into a list of what a person uses.
     pub fn remember_opened(&self, entry_id: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let mut current = self.history()?;
         current.recent.retain(|v| v != entry_id);
         current.recent.insert(0, entry_id.to_string());
@@ -1632,6 +1757,7 @@ impl Vault {
 
     /// Erases one of the lists.
     pub fn forget_generated(&self, taken: bool) -> anyhow::Result<History> {
+        self.bitwarden_only()?;
         let mut current = self.history()?;
         if taken {
             current.taken.clear();
@@ -1738,6 +1864,7 @@ impl Vault {
     ///   private one encrypted with the organisation key;
     /// * the name of the default collection — with the organisation key too.
     pub async fn create_org(&self, name: &str, billing_email: &str) -> anyhow::Result<String> {
+        self.bitwarden_only()?;
         use keyward_bw::crypto::{EncString, SymmetricKey};
         use rsa::pkcs8::EncodePrivateKey as _;
         use rsa::traits::PublicKeyParts as _;
@@ -1799,6 +1926,7 @@ impl Vault {
 
     /// Renaming an organisation.
     pub async fn update_org(&self, id: &str, name: &str, billing_email: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let name = name.trim();
         if name.is_empty() {
             return Err(keyward_core::fault!("err.orgNeedsName"));
@@ -1818,6 +1946,7 @@ impl Vault {
     /// password comes from the interface and turns into a hash right here, the
     /// same way it is computed at login.
     pub async fn delete_org(&self, id: &str, master_password: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let hash = self.password_hash(master_password)?;
         let (server, _) = self.identity();
         let token = self.db()?.access_token.ok_or_else(|| keyward_core::fault!("err.noTokens"))?;
@@ -1829,6 +1958,10 @@ impl Vault {
 
     /// Creates a folder of one's own.
     pub async fn create_folder(&self, name: &str) -> anyhow::Result<String> {
+        if self.is_keyward() {
+            return self.kw_create_folder(name).await;
+        }
+        self.bitwarden_only()?;
         let sealed = self.user_text(name)?;
         let (server, token) = self.server_and_token()?;
         let id = keyward_bw::folders::create(&server, &token, &sealed).await?;
@@ -1838,6 +1971,10 @@ impl Vault {
     }
 
     pub async fn rename_folder(&self, folder_id: &str, name: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_rename_folder(folder_id, name).await;
+        }
+        self.bitwarden_only()?;
         let sealed = self.user_text(name)?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::folders::rename(&server, &token, folder_id, &sealed).await?;
@@ -1847,6 +1984,10 @@ impl Vault {
 
     /// Deletes a folder. Its items stay, without a folder.
     pub async fn delete_folder(&self, folder_id: &str) -> anyhow::Result<()> {
+        if self.is_keyward() {
+            return self.kw_delete_folder(folder_id).await;
+        }
+        self.bitwarden_only()?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::folders::delete(&server, &token, folder_id).await?;
         tracing::warn!(%folder_id, "the folder was deleted");
@@ -1856,6 +1997,7 @@ impl Vault {
 
     /// Creates a collection in an organisation.
     pub async fn create_collection(&self, org_id: &str, name: &str) -> anyhow::Result<String> {
+        self.bitwarden_only()?;
         let sealed = self.org_text(org_id, name)?;
         let (server, token) = self.server_and_token()?;
         let id = keyward_bw::orgs::create_collection(&server, &token, org_id, &sealed).await?;
@@ -1870,6 +2012,7 @@ impl Vault {
         collection_id: &str,
         name: &str,
     ) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let sealed = self.org_text(org_id, name)?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::orgs::rename_collection(&server, &token, org_id, collection_id, &sealed).await?;
@@ -1878,6 +2021,7 @@ impl Vault {
     }
 
     pub async fn delete_collection(&self, org_id: &str, collection_id: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::orgs::delete_collection(&server, &token, org_id, collection_id).await?;
         tracing::warn!(%org_id, %collection_id, "the collection was deleted");
@@ -1887,6 +2031,7 @@ impl Vault {
 
     /// Invites a member.
     pub async fn invite_member(&self, org_id: &str, email: &str, role: OrgRole) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let role = self.may_grant(org_id, role)?;
         let email = email.trim();
         if !email.contains('@') {
@@ -1908,6 +2053,7 @@ impl Vault {
         access_all: bool,
         access: &[CollectionAccess],
     ) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let role = self.may_grant(org_id, role)?;
         let emails: Vec<String> = emails.iter().map(|e| e.trim().to_string()).collect();
         if emails.is_empty() || emails.iter().any(|e| !e.contains('@')) {
@@ -1930,6 +2076,7 @@ impl Vault {
         access_all: bool,
         access: &[CollectionAccess],
     ) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         self.may_edit_member(org_id, member_id).await?;
         let code = self.may_grant(org_id, role)?;
         let grants = grants(access_all, access)?;
@@ -1946,6 +2093,7 @@ impl Vault {
         member_id: &str,
         role: OrgRole,
     ) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         self.may_edit_member(org_id, member_id).await?;
         let code = self.may_grant(org_id, role)?;
         let (server, token) = self.server_and_token()?;
@@ -1955,6 +2103,7 @@ impl Vault {
     }
 
     pub async fn remove_member(&self, org_id: &str, member_id: &str) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         self.may_edit_member(org_id, member_id).await?;
         let (server, token) = self.server_and_token()?;
         keyward_bw::orgs::remove_member(&server, &token, org_id, member_id).await?;
@@ -1968,6 +2117,7 @@ impl Vault {
     /// with the member out of band before confirming; the very same words come
     /// back with the confirm.
     pub async fn member_fingerprint(&self, user_id: &str) -> anyhow::Result<Vec<String>> {
+        self.bitwarden_only()?;
         let (server, token) = self.server_and_token()?;
         let public_b64 = keyward_bw::orgs::user_public_key(&server, &token, user_id).await?;
         let (_, words) = crate::fingerprint::member_key(user_id, &public_b64)?;
@@ -1989,6 +2139,7 @@ impl Vault {
         user_id: &str,
         fingerprint: &[String],
     ) -> anyhow::Result<()> {
+        self.bitwarden_only()?;
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         let org_key = crate::read::org_key_bytes(&ring, org_id)
             .ok_or_else(|| keyward_core::fault!("err.noOrgKeySync"))?;
@@ -2012,6 +2163,7 @@ impl Vault {
     /// the vault's own key, so it exists only while the vault is open and
     /// only in memory. A secret sealed under one account opens under no other.
     pub fn plugin_secret_key(&self) -> anyhow::Result<[u8; 32]> {
+        self.bitwarden_only()?;
         let ring = self.ring().ok_or_else(|| keyward_core::fault!("err.vaultLocked"))?;
         let mut ikm = ring.user.enc_key().to_vec();
         ikm.extend_from_slice(ring.user.mac_key());
@@ -2109,6 +2261,7 @@ impl Vault {
     /// brings no members at all. So we go to the server, and if the token has
     /// expired we sync once and try again, just as on a write.
     pub async fn org_members(&self, org_id: &str) -> anyhow::Result<Vec<OrgMember>> {
+        self.bitwarden_only()?;
         let (server, my_email) = self.identity();
         let token =
             self.db()?.access_token.ok_or_else(|| keyward_core::fault!("err.noTokens"))?;
@@ -2676,5 +2829,62 @@ mod tests {
         assert!(!e.contains("paste") && !e.contains("later"), "the refusal must not carry the seed: {e}");
         assert!(e.starts_with("err.totpSeedBadAlphabet "), "the refusal must name itself: {e}");
         assert!(totp_seed("   ").is_err());
+    }
+}
+
+#[cfg(test)]
+mod keyward_account_tests {
+    use super::*;
+    use keyward_core::accounts::ServerKind;
+
+    /// A keyward-server account answers what is Bitwarden's with one clear
+    /// refusal, before any request is made or file is read: the account here
+    /// has no session and no network, so a request would be a different error.
+    #[tokio::test]
+    async fn a_method_of_bitwarden_is_not_supported_by_a_keyward_server() {
+        let mut v = Vault::for_account(Account::with_kind("http://127.0.0.1:1", "me@example.net", None, ServerKind::Keyward));
+        let refused = [
+            ("set_item_collections", v.set_item_collections("i", vec![]).await.err()),
+            ("set_hosts", v.set_hosts("i", "h").await.err()),
+            ("create_org", v.create_org("n", "a@b.c").await.err()),
+            ("create_collection", v.create_collection("o", "n").await.err()),
+            ("two_factor_status", v.two_factor_status().await.err()),
+            ("devices", v.devices().await.err()),
+            ("kdf_info", v.kdf_info().err()),
+            ("export", v.export("p", keyward_core::account::ExportFormat::Json).err()),
+            ("login_two_factor", v.login_two_factor(0, "1", false).await.err()),
+            ("change_password", v.change_password("a", "b", None).await.err()),
+            ("org_members", v.org_members("o").await.err()),
+        ];
+        for (method, err) in refused {
+            let err = err.unwrap_or_else(|| panic!("{method} went through"));
+            assert_eq!(err.to_string(), "err.unsupportedByServer", "{method}");
+        }
+        // A Bitwarden account does not meet the guard.
+        let bw = Vault::for_account(Account::new("http://127.0.0.1:1", "me@example.net", None));
+        assert!(bw.bitwarden_only().is_ok());
+    }
+
+    /// The writes a keyward account does have are not met by the guard: a
+    /// locked vault is what stops them, before any request.
+    #[tokio::test]
+    async fn the_writes_a_keyward_server_supports_reach_its_code() {
+        let v = Vault::for_account(Account::with_kind("http://127.0.0.1:1", "me@example.net", None, ServerKind::Keyward));
+        let edit = || ItemEdit { name: Some("n".into()), ..Default::default() };
+        let ids = ["i".to_string()];
+        let refused = [
+            ("trash_item", v.trash_item("i").await.err()),
+            ("restore_item", v.restore_item("i").await.err()),
+            ("purge_items", v.purge_items(&ids).await.err()),
+            ("create_item", v.create_item(1, None, None, vec![], edit()).await.err()),
+            ("update_item", v.update_item("i", edit()).await.err()),
+            ("create_folder", v.create_folder("n").await.err()),
+            ("rename_folder", v.rename_folder("f", "n").await.err()),
+            ("delete_folder", v.delete_folder("f").await.err()),
+        ];
+        for (method, err) in refused {
+            let err = err.unwrap_or_else(|| panic!("{method} went through"));
+            assert_eq!(err.to_string(), "err.vaultLocked", "{method}");
+        }
     }
 }

@@ -1,0 +1,17 @@
+[package]
+name = "keyward-kdbx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Read-only KeePass file support for keyward"
+
+[dependencies]
+keepass = { version = "=0.18.9", default-features = false }
+zeroize = { version = "1", features = ["derive"] }
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+
+[dev-dependencies]
+# save_kdbx4 only to generate test fixtures; the shipped crate never writes files.
+keepass = { version = "=0.18.9", default-features = false, features = ["save_kdbx4"] }
+chrono = "0.4"
