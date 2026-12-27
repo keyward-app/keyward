@@ -797,6 +797,7 @@
   "err.recoveryChecksum": "Every word is on the list, but one of them is wrong or out of order",
   "err.recoveryBlob": "The phrase is right, but the server's copy of the key does not open. Keep the paper",
   "err.recoveryFailed": "Recovery did not go through: {reason}",
+  "err.recoveryUnsure": "The connection was lost, so it is not known whether the new password was saved. Try again with the same phrase: {reason}",
   "err.recoveredSignIn": "The new password is set, but signing in did not go through. Sign in with it: {reason}",
   "err.vaultLocked": "The vault is locked",
   "err.reloginFailed": "The change went through, but logging in again did not: {reason}",

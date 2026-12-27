@@ -5010,6 +5010,586 @@
           }
         }
       }
+    },
+    "A phrase has 24 words; %lld are filled in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Во фразе 24 слова, а заполнено %lld."
+          }
+        }
+      }
+    },
+    "Also write on the paper:": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё напишите на бумаге:"
+          }
+        }
+      }
+    },
+    "Another device has just made its own phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое устройство только что создало свою фразу"
+          }
+        }
+      }
+    },
+    "Check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        }
+      }
+    },
+    "Checked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверена"
+          }
+        }
+      }
+    },
+    "Check the phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить фразу"
+          }
+        }
+      }
+    },
+    "Check the spelling of the words with these numbers.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, как написаны слова с этими номерами."
+          }
+        }
+      }
+    },
+    "Check that you took the right paper.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, ту ли бумагу вы взяли."
+          }
+        }
+      }
+    },
+    "Choose a new master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Придумайте новый мастер-пароль"
+          }
+        }
+      }
+    },
+    "Close this screen and sign in with the new password. %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закройте этот экран и войдите с новым паролем. %@"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать"
+          }
+        }
+      }
+    },
+    "Create a phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать фразу"
+          }
+        }
+      }
+    },
+    "Create your recovery phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте фразу восстановления"
+          }
+        }
+      }
+    },
+    "Each of them is in the list, but one is wrong, or two are swapped.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждое из них есть в списке, но одно неверное или два стоят не на своих местах."
+          }
+        }
+      }
+    },
+    "I do not have it, make a new one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Её нет, создать новую"
+          }
+        }
+      }
+    },
+    "I have a recovery phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У меня есть фраза восстановления"
+          }
+        }
+      }
+    },
+    "I have it on paper": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она у меня на бумаге"
+          }
+        }
+      }
+    },
+    "I have written them down": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова записаны"
+          }
+        }
+      }
+    },
+    "If you forget your master password, these 24 words are the only way back to your vault. Nobody can reset it for you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если вы забудете мастер-пароль, вернуться в хранилище можно будет только по этим 24 словам. Сбросить пароль за вас никто не сможет."
+          }
+        }
+      }
+    },
+    "It may have been replaced: look for a newer paper.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возможно, её заменили: поищите бумагу поновее."
+          }
+        }
+      }
+    },
+    "It no longer works. Create a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она больше не действует. Создайте новую."
+          }
+        }
+      }
+    },
+    "It opens %@. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она открывает %@. Ничего не изменилось."
+          }
+        }
+      }
+    },
+    "Make a new one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать новую"
+          }
+        }
+      }
+    },
+    "New master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый мастер-пароль"
+          }
+        }
+      }
+    },
+    "No account has this phrase.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ни у одного аккаунта нет такой фразы."
+          }
+        }
+      }
+    },
+    "Not checked yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не проверена"
+          }
+        }
+      }
+    },
+    "Not created": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не создана"
+          }
+        }
+      }
+    },
+    "Not in the word list: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет в списке слов: %@"
+          }
+        }
+      }
+    },
+    "On paper, in this order. Anyone who has them can open your vault, so do not photograph them or save them in a file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На бумаге и в этом порядке. С этими словами ваше хранилище откроет кто угодно, поэтому не фотографируйте их и не сохраняйте в файл."
+          }
+        }
+      }
+    },
+    "Open the vault for now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока открыть хранилище"
+          }
+        }
+      }
+    },
+    "Recover your vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление доступа"
+          }
+        }
+      }
+    },
+    "Recovery phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фраза восстановления"
+          }
+        }
+      }
+    },
+    "Repeat the new master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый мастер-пароль ещё раз"
+          }
+        }
+      }
+    },
+    "Replace": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить"
+          }
+        }
+      }
+    },
+    "Save and open my vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить и открыть хранилище"
+          }
+        }
+      }
+    },
+    "Show my 24 words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать 24 слова"
+          }
+        }
+      }
+    },
+    "Show the words again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать слова ещё раз"
+          }
+        }
+      }
+    },
+    "The new password is set, but signing in failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пароль сохранён, но войти не удалось"
+          }
+        }
+      }
+    },
+    "The phrase is right. This is the account %@. All other devices will be signed out, and the second factor will be turned off. Only this phrase will keep working: any other one stops.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фраза верная. Это аккаунт %@. На всех других устройствах придётся войти заново, второй фактор выключится. Дальше будет работать только эта фраза: другие, если они есть, перестанут."
+          }
+        }
+      }
+    },
+    "The phrase itself is right. Do not throw the paper away.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сама фраза верная. Не выбрасывайте бумагу."
+          }
+        }
+      }
+    },
+    "The server's copy of the key does not open": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия ключа на сервере не открывается"
+          }
+        }
+      }
+    },
+    "These words are not a phrase together": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вместе эти слова не образуют фразу"
+          }
+        }
+      }
+    },
+    "These words were not saved. Close this screen and start again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти слова не сохранены. Закройте экран и начните заново."
+          }
+        }
+      }
+    },
+    "This is a valid phrase, but not the new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фраза правильная, но это не новая."
+          }
+        }
+      }
+    },
+    "This phrase is of another account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это фраза от другого аккаунта"
+          }
+        }
+      }
+    },
+    "This phrase was replaced on another device.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эту фразу заменили на другом устройстве."
+          }
+        }
+      }
+    },
+    "This proves that what you wrote down really opens your vault.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Так вы убедитесь, что записанное действительно открывает хранилище."
+          }
+        }
+      }
+    },
+    "This took too long. Try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошло слишком много времени. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Type it once from your paper, so that you know it opens your vault.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите её один раз с бумаги, чтобы убедиться, что она открывает хранилище."
+          }
+        }
+      }
+    },
+    "Type the 24 words of your recovery phrase. You do not need your old password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите 24 слова фразы восстановления. Старый пароль не нужен."
+          }
+        }
+      }
+    },
+    "Type the new one once from your paper. Until then the phrase you checked before works too, so keep both papers.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите новую фразу один раз с бумаги. До этого действует и прежняя, поэтому храните обе бумаги."
+          }
+        }
+      }
+    },
+    "Type the phrase from your paper": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите фразу с бумаги"
+          }
+        }
+      }
+    },
+    "Word %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слово %lld"
+          }
+        }
+      }
+    },
+    "Write down these 24 words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запишите эти 24 слова"
+          }
+        }
+      }
+    },
+    "You will get 24 new words. A phrase you have checked before keeps working until you have checked the new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы получите 24 новых слова. Прежняя проверенная фраза действует, пока вы не проверите новую."
+          }
+        }
+      }
+    },
+    "Your recovery phrase is not checked yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фраза восстановления ещё не проверена"
+          }
+        }
+      }
+    },
+    "The connection was lost: it is not known whether the new password was saved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь оборвалась: неизвестно, сохранился ли новый пароль"
+          }
+        }
+      }
+    },
+    "Try again with the same phrase. %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите с той же фразой. %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -248,7 +248,10 @@ pub(super) async fn recover(
                 .map_err(|e| keyward_core::fault!("err.recoveredSignIn", "reason" => e))
         }
         Err(e) if maybe_saved(&e) => {
-            let entered = login::log_in(api, &account.email, password, device, known).await.map_err(|_| refuse(e))?;
+            let entered = login::log_in(api, &account.email, password, device, known).await.map_err(|login| {
+                // Only a refused password says that it was not saved.
+                if login.to_string() == "err.badPassword" { refuse(e) } else { keyward_core::fault!("err.recoveryUnsure", "reason" => e) }
+            })?;
             changed();
             Ok(entered)
         }
@@ -328,7 +331,9 @@ impl crate::Vault {
         // A session that does not read must not stand in the way of the last
         // hope, but it is not written over before the recovery went through.
         let mut db = crate::session::load(&self.account).ok().flatten().filter(|db| self.is_ours(db)).unwrap_or_default();
-        let (tokens, kw) = recover(&api, &email, db.keyward.as_ref(), &entropy, new_password, &device, || {
+        let mut replaced = false;
+        let entered = recover(&api, &email, db.keyward.as_ref(), &entropy, new_password, &device, || {
+            replaced = true;
             // Both hold the old password, which opens nothing now.
             if let Err(e) = crate::biometric::forget(&email) {
                 tracing::warn!(error = %e, "the password under Touch ID was not removed");
@@ -337,13 +342,26 @@ impl crate::Vault {
                 tracing::warn!(error = %e, "the password under the PIN was not removed");
             }
         })
-        .await?;
+        .await;
+        let (tokens, kw) = match entered {
+            Ok(entered) => entered,
+            Err(e) => {
+                // The session on disk is the old password's: left as it is, it
+                // would ask to be unlocked and refuse the new one.
+                if replaced && db.keyward.is_some() {
+                    db.access_token = None;
+                    db.refresh_token = None;
+                    self.save_db(&db)?;
+                }
+                return Err(e);
+            }
+        };
         db.access_token = Some(tokens.access_token);
         db.refresh_token = Some(tokens.refresh_token);
         db.keyward = Some(kw);
         self.save_db(&db)?;
         tracing::warn!(email = %email, "the master password was replaced with the recovery phrase");
-        self.sync().await?;
+        self.sync().await.map_err(|e| keyward_core::fault!("err.recoveredSignIn", "reason" => e))?;
         self.unlock(new_password)
     }
 }

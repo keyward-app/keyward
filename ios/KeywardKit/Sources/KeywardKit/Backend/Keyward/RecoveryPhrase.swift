@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 
+/// Callers that import KeywardKit need public visibility.
 public enum RecoveryError: Error, Equatable {
     case wordCount(Int)
     /// Positions as printed on the paper, from 1.
@@ -25,19 +26,20 @@ struct AccountKeys: Sendable {
 }
 
 /// 256 random bits written as 24 words. Alone it opens the account; bytes are pinned by `recovery.json`.
-struct RecoveryPhrase: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    static let wordCount = 24
+public struct RecoveryPhrase: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let wordCount = 24
+    public static var wordList: [String] { RecoveryWords.all }
 
     let entropy: SecretBytes
 
-    var description: String { "RecoveryPhrase" }
-    var debugDescription: String { description }
+    public var description: String { "RecoveryPhrase" }
+    public var debugDescription: String { description }
 
-    static func random() throws -> RecoveryPhrase { RecoveryPhrase(entropy: SecretBytes(try Random.bytes(32))) }
+    public static func random() throws -> RecoveryPhrase { RecoveryPhrase(entropy: SecretBytes(try Random.bytes(32))) }
 
     private init(entropy: SecretBytes) { self.entropy = entropy }
 
-    init(_ typed: String) throws {
+    public init(_ typed: String) throws {
         let words = typed.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         guard words.count == Self.wordCount else { throw RecoveryError.wordCount(words.count) }
         let indexes = words.map { RecoveryWords.index[$0] }
@@ -56,7 +58,7 @@ struct RecoveryPhrase: Sendable, CustomStringConvertible, CustomDebugStringConve
         entropy = SecretBytes(bytes.prefix(32))
     }
 
-    var words: [String] {
+    public var words: [String] {
         entropy.withBytes { entropy in
             let checksum = SHA256.hash(data: entropy).first { _ in true }!
             return (0..<Self.wordCount).map { word in
@@ -78,6 +80,9 @@ struct RecoveryPhrase: Sendable, CustomStringConvertible, CustomDebugStringConve
     var authHashHex: String { authBytes.withBytes { SHA256.hash(data: $0) }.map { String(format: "%02x", $0) }.joined() }
 
     private var authBytes: SecretBytes { KeywardCrypto.hkdf(entropy, "keyward:recovery:auth") }
+
+    /// Tells one paper from another.
+    public var mark: String { String(authHashHex.prefix(4)).uppercased() }
 
     var boxKey: Curve25519.KeyAgreement.PrivateKey {
         get throws { try KeywardCrypto.hkdf(entropy, "keyward:recovery:box").withBytes { try .init(rawRepresentation: $0) } }

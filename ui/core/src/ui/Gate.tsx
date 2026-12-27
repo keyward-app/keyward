@@ -17,7 +17,9 @@ import { GateMachine, REGIONS, regionOf, TYPABLE, type GateState, type GateView,
 import { Icon } from "./Icons";
 import { IconButton, Kbd, Mark, useLang } from "./marks";
 import { SecretInput, type SecretInputHandle } from "./secret-input";
+import { WORD_COUNT, WordInput, type WordInputHandle } from "./recovery-words";
 import { isDark } from "./Strip";
+import { PASSWORD_MIN } from "../verbs/account";
 import { Level } from "../model/types";
 
 export type GateProps = {
@@ -60,6 +62,7 @@ const STEP_CRUMB: Record<GateView["step"], { icon: string; key: Key }> = {
   [GateStep.NewDevice]: { icon: "mail", key: "gate.newDevice.title" },
   [GateStep.Unlock]: { icon: "lock", key: "gate.path.unlock" },
   [GateStep.Damaged]: { icon: "state", key: "gate.path.damaged" },
+  [GateStep.Recover]: { icon: "key", key: "rec.title" },
 };
 
 /// An account's mark: the initials of an email's name part.
@@ -93,7 +96,11 @@ export function Gate({ backend, session, onDone, autoBiometric = true }: GatePro
   const formKey = `${v.step}:${"editing" in v ? v.editing : ""}:${"method" in v ? v.method : ""}:${"provider" in v ? v.provider : ""}`;
   return (
     <div className="gate">
-      <GateStrip m={machine} s={state} />
+      <GateStrip
+        crumb={state.picking ? { icon: "people", key: "gate.accounts" } : STEP_CRUMB[v.step]}
+        {...who(v)}
+        onBack={machine.canBack ? () => machine.back() : null}
+      />
       <main className="gate-stage">
         <div className="gate-sheet">
           <div className="gate-doc">
@@ -106,6 +113,7 @@ export function Gate({ backend, session, onDone, autoBiometric = true }: GatePro
                 {v.step === GateStep.NewDevice && <NewDevice key={formKey} m={machine} s={state} v={v} />}
                 {v.step === GateStep.Unlock && <Unlock key={formKey} m={machine} s={state} v={v} />}
                 {v.step === GateStep.Damaged && <Damaged m={machine} s={state} v={v} />}
+                {v.step === GateStep.Recover && <Recover m={machine} s={state} v={v} />}
                 {(v.step === GateStep.Unlock || v.step === GateStep.SignIn) && machine.offersAccounts && (
                   <button type="button" className="btn quiet gate-other" onClick={() => machine.openAccounts()} disabled={state.busy !== null}>
                     <Icon name="people" />
@@ -124,17 +132,14 @@ export function Gate({ backend, session, onDone, autoBiometric = true }: GatePro
 /// The window's strip, as it will stand once the vault opens: the blank for
 /// the window's buttons, back and forward, the path, then the language, the
 /// theme and the account.
-function GateStrip({ m, s }: { m: GateMachine; s: GateState }) {
+export function GateStrip({ crumb, email, server, onBack }: { crumb: { icon: string; key: Key }; email: string | null; server: string | null; onBack: (() => void) | null }) {
   const [dark, setDark] = useState(isDark);
   const lang = currentLang();
-  const v = s.view;
-  const crumb = s.picking ? { icon: "people", key: "gate.accounts" as Key } : STEP_CRUMB[v.step];
-  const { email, server } = who(v);
   return (
     <header className="strip gate-strip" data-tauri-drag-region="deep">
       <WindowButtons />
       <div className="nav">
-        <IconButton icon="back" tip={`${t("back")} Esc`} onClick={() => m.back()} disabled={!m.canBack} />
+        <IconButton icon="back" tip={`${t("back")} Esc`} onClick={() => onBack?.()} disabled={!onBack} />
         <IconButton icon="fwd" tip={t("forward")} disabled />
       </div>
       <div className="qline gate-line" aria-label={t("gate.path.signIn")}>
@@ -174,10 +179,10 @@ type StepProps<S extends GateView["step"]> = { m: GateMachine; s: GateState; v: 
 
 /// One step: a title and who it is for, then the rows — a label in the
 /// document's label column, one 32px control beside it.
-function Form({ title, sub, onSubmit, busy, children }: { title: string; sub?: ReactNode; onSubmit: () => void; busy: boolean; children: ReactNode }) {
+export function Form({ title, sub, onSubmit, busy, className, children }: { title: string; sub?: ReactNode; onSubmit: () => void; busy: boolean; className?: string; children: ReactNode }) {
   return (
     <form
-      className="gate-form"
+      className={className ? `gate-form ${className}` : "gate-form"}
       aria-busy={busy}
       noValidate
       onSubmit={(e: FormEvent) => {
@@ -198,7 +203,7 @@ function Form({ title, sub, onSubmit, busy, children }: { title: string; sub?: R
 /// No words: the control stands in the value column alone (actions, notes).
 /// `group`: the control is a set of buttons, not a field a label may focus.
 /// `text`: a line of words, as tall as its text rather than a control.
-function Row({ label, children, group, text: words }: { label?: string; children: ReactNode; group?: boolean; text?: boolean }) {
+export function Row({ label, children, group, text: words }: { label?: string; children: ReactNode; group?: boolean; text?: boolean }) {
   const cls = words ? "gate-row text" : "gate-row";
   if (!label)
     return (
@@ -222,7 +227,7 @@ function Row({ label, children, group, text: words }: { label?: string; children
   );
 }
 
-function Secret({ handle, onFilled, label, disabled, autoFocus, numeric }: { handle: Ref<SecretInputHandle>; onFilled: (filled: boolean) => void; label: string; disabled: boolean; autoFocus: boolean; numeric?: boolean }) {
+export function Secret({ handle, onFilled, label, disabled, autoFocus, numeric, fresh }: { handle: Ref<SecretInputHandle>; onFilled: (filled: boolean) => void; label: string; disabled: boolean; autoFocus: boolean; numeric?: boolean; fresh?: boolean }) {
   const [shown, setShown] = useState(false);
   return (
     <Row label={label}>
@@ -231,7 +236,7 @@ function Secret({ handle, onFilled, label, disabled, autoFocus, numeric }: { han
           ref={handle}
           onFilled={onFilled}
           shown={shown}
-          autoComplete={numeric ? "off" : "current-password"}
+          autoComplete={numeric ? "off" : fresh ? "new-password" : "current-password"}
           {...(numeric ? { inputMode: "numeric" as const } : {})}
           autoFocus={autoFocus}
           disabled={disabled}
@@ -280,7 +285,7 @@ function ErrorLine({ s }: { s: GateState }) {
   );
 }
 
-function Submit({ label, busyLabel, busy, disabled }: { label: Key; busyLabel: Key; busy: boolean; disabled: boolean }) {
+export function Submit({ label, busyLabel, busy, disabled }: { label: Key; busyLabel: Key; busy: boolean; disabled: boolean }) {
   return (
     <button type="submit" className="btn solid gate-go" disabled={disabled}>
       {busy && <span className="gate-spin" aria-hidden="true" />}
@@ -291,7 +296,7 @@ function Submit({ label, busyLabel, busy, disabled }: { label: Key; busyLabel: K
 }
 
 /// The main action, then the quiet ways out beside it.
-function Actions({ children }: { children: ReactNode }) {
+export function Actions({ children }: { children: ReactNode }) {
   return (
     <Row>
       <div className="gate-acts">{children}</div>
@@ -308,7 +313,7 @@ function Back({ m, disabled }: { m: GateMachine; disabled: boolean }) {
   );
 }
 
-function Note({ children, faint }: { children: ReactNode; faint?: boolean }) {
+export function Note({ children, faint }: { children: ReactNode; faint?: boolean }) {
   return (
     <Row text>
       <p className={faint ? "gate-note faint" : "gate-note"}>{children}</p>
@@ -386,6 +391,7 @@ function SignIn({ m, s, v }: StepProps<GateStep.SignIn>) {
         )}
         {v.editing && v.email && <Back m={m} disabled={busy} />}
       </Actions>
+      {m.offersRecovery && <HavePhrase disabled={busy} onClick={() => m.openRecovery(v.editing ? { server: typed ? own : "", email } : undefined)} />}
     </Form>
   );
 }
@@ -521,7 +527,67 @@ function Unlock({ m, s, v }: StepProps<GateStep.Unlock>) {
           </button>
         )}
       </Actions>
+      {m.offersRecovery && <HavePhrase disabled={busy} onClick={() => m.openRecovery()} />}
       {m.biometricOff && <Note faint>{t("gate.noBiometric")}</Note>}
+    </Form>
+  );
+}
+
+function HavePhrase({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <Row>
+      <button type="button" className="btn" onClick={onClick} disabled={disabled}>
+        <Icon name="key" />
+        {t("rec.forgot")}
+      </button>
+    </Row>
+  );
+}
+
+/// The forgotten password: the words from the paper and a new one. What was
+/// typed stays in the fields until the vault opens, whatever is refused.
+function Recover({ m, s, v }: StepProps<GateStep.Recover>) {
+  const words = useRef<WordInputHandle>(null);
+  const first = useRef<SecretInputHandle>(null);
+  const second = useRef<SecretInputHandle>(null);
+  const [count, setCount] = useState(0);
+  const [filled, setFilled] = useState({ first: false, second: false });
+  const [server, setServer] = useState(v.server);
+  const [email, setEmail] = useState(v.email);
+  const busy = s.busy !== null;
+  const askServer = v.ask && m.chooseServer;
+  const ready = count === WORD_COUNT && filled.first && filled.second && (!v.ask || (!!email.trim() && (!askServer || !!server.trim())));
+  const submit = () => {
+    if (busy || !ready || !words.current || !first.current || !second.current) return;
+    const password = first.current.read();
+    if ([...password].length < PASSWORD_MIN) return m.refuse({ key: "err.passwordTooShort" });
+    if (password !== second.current.read()) return m.refuse({ key: "rec.differ" });
+    void m.recover({ server, email, typed: words.current.read(), password });
+  };
+  return (
+    <Form title={t("rec.resetTitle")} sub={v.ask ? t("rec.resetBody") : `${v.email} · ${host(v.server)}. ${t("rec.resetBody")}`} busy={busy} onSubmit={submit} className="rec-form">
+      {askServer && (
+        <Row label={t("gate.serverUrl")}>
+          <TextInput type="url" value={server} onChange={setServer} placeholder={t("gate.serverPlaceholder")} autoComplete="url" autoFocus={!server} disabled={busy} />
+        </Row>
+      )}
+      {v.ask && (
+        <Row label={t("gate.email")}>
+          <TextInput type="email" value={email} onChange={setEmail} autoComplete="username" autoFocus={!!server && !email} disabled={busy} />
+        </Row>
+      )}
+      <Row label={t("rec.phrase")} group>
+        <WordInput ref={words} onCount={setCount} disabled={busy} autoFocus={!v.ask || (!!server && !!email)} />
+      </Row>
+      <Secret label={t("rec.newPassword")} handle={first} onFilled={(f) => setFilled((x) => ({ ...x, first: f }))} disabled={busy} autoFocus={false} fresh />
+      <Secret label={t("rec.repeat")} handle={second} onFilled={(f) => setFilled((x) => ({ ...x, second: f }))} disabled={busy} autoFocus={false} fresh />
+      <Note faint>{t("rec.passwordHint")}</Note>
+      <ErrorLine s={s} />
+      <Progress s={s} />
+      <Actions>
+        <Submit label="rec.resetGo" busyLabel="rec.resetting" busy={s.busy === GateAction.Recover} disabled={busy || !ready} />
+        <Back m={m} disabled={busy} />
+      </Actions>
     </Form>
   );
 }

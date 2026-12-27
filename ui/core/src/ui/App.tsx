@@ -26,6 +26,7 @@ import { type Segment, Query } from "../path/query";
 import { CORE_VERBS } from "../verbs/core";
 import type { Effect } from "../verbs/spec";
 import { Gate } from "./Gate";
+import { RecoveryScreen, RecoveryStart } from "./Recovery";
 import { ICONS, Icon } from "./Icons";
 import { CoreContext, useLang, type Core } from "./marks";
 import { RepromptPrompt } from "./RepromptPrompt";
@@ -43,7 +44,7 @@ import { Toaster } from "./Toaster";
 import { LoadPhase, Loading } from "./Loading";
 import { SettingsContext, type SettingsHold } from "./settings-context";
 import { SettingsPage, SETTINGS_ID } from "../settings/pages";
-import type { AppSettings, SettingsPatch, UnlockState } from "../settings/types";
+import { type AppSettings, RecoveryState, type RecoveryStatus, type SettingsPatch, type UnlockState } from "../settings/types";
 import { ACCOUNT_VERBS } from "../verbs/account";
 import { type FillContext, fillable, fillModeOf, fillVerb } from "../verbs/fill";
 import { WindowButtons, WindowControlsContext } from "./WindowButtons";
@@ -172,7 +173,14 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
     if (!backend.unlockState) return;
     backend.unlockState().then(setUnlock, report);
   }, [backend, report]);
-  const settingsHold: SettingsHold = useMemo(() => ({ settings, failed: settingsFailed, patch: patchSettings, unlock, accountTick }), [settings, settingsFailed, patchSettings, unlock, accountTick]);
+  // The recovery phrase's screen over the window: asked for once an opening
+  // while there is no checked phrase, and from its row in the settings.
+  const [recovery, setRecovery] = useState<{ start: RecoveryStart; status: RecoveryStatus } | null>(null);
+  // The account it was asked for: another one may come without a lock between.
+  const asked = useRef<string | null>(null);
+  const openRecovery = useCallback((start: RecoveryStart, status: RecoveryStatus) => setRecovery({ start, status }), []);
+  const closeRecovery = useCallback(() => setRecovery(null), []);
+  const settingsHold: SettingsHold = useMemo(() => ({ settings, failed: settingsFailed, patch: patchSettings, unlock, accountTick, openRecovery }), [settings, settingsFailed, patchSettings, unlock, accountTick, openRecovery]);
   const pages = useMemo(
     () => (backend.settings ? [...(backend.profile ? [SettingsPage.Account] : []), SettingsPage.Security, ...(backend.caps.biometric ? [SettingsPage.Unlock] : []), ...(backend.extensions ? [SettingsPage.Browsers] : []), SettingsPage.App, ...(backend.pluginList ? [SettingsPage.Plugins] : [])] : []),
     [backend],
@@ -215,12 +223,23 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
       setOffers(null);
       setSources(null);
       setConsentFor(null);
+      setRecovery(null);
+      asked.current = null;
       return;
     }
     // Reading the vault again after a sync or a write is shown like the call
     // that caused it: the bar runs until the window has the new catalogue.
     const end = activity.begin();
     if (!up.current) setPhase(LoadPhase.Catalog);
+    const account = `${session.server} ${session.email}`;
+    if (asked.current !== account) {
+      // Before the window is drawn, not over it a moment later. Not knowing
+      // is no reason to keep the vault closed.
+      const status = (await backend.recoveryStatus?.().catch((e: unknown) => void report(e))) ?? null;
+      if (n !== seq.current) return end();
+      asked.current = account;
+      setRecovery(status && status.state !== RecoveryState.Active ? { start: RecoveryStart.Intro, status } : null);
+    }
     const reading = backend.catalog();
     const show = (catalog: Catalog, contributions: Contribution[], installed: InstalledPlugin[] | null, partial: boolean) => {
       const opened = hold.opened(catalog, ICONS);
@@ -529,7 +548,11 @@ export function App({ backend, line = "", onLine, places: extra = [], placeStore
         <SettingsContext.Provider value={settingsHold}>
         <WritesProvider writes={changes}>
           <RenderGuard line={store?.get().line ?? ""} onBack={() => store?.commit("")}>
-            <Window name={s.name ?? s.email} syncedAt={loaded.at} version={version} perform={perform} startTyping={startTyping} />
+            {recovery ? (
+              <RecoveryScreen key={`${s.server} ${s.email}`} backend={calls} start={recovery.start} status={recovery.status} email={s.email} server={s.server} onClose={closeRecovery} />
+            ) : (
+              <Window name={s.name ?? s.email} syncedAt={loaded.at} version={version} perform={perform} startTyping={startTyping} />
+            )}
           </RenderGuard>
         </WritesProvider>
         </SettingsContext.Provider>

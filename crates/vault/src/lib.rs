@@ -439,7 +439,11 @@ impl Vault {
         let db = self.db()?;
         if self.is_keyward() {
             let kw = db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.nothingToUnlock"))?;
-            self.kw = Some(crate::keyward::unlock::unlock(password, kw)?);
+            self.kw = Some(crate::keyward::unlock::unlock(password, kw).map_err(|e| {
+                // The copy here may be older than the password: another device,
+                // or a recovery, replaced it and ended this session.
+                if db.needs_login() && e.to_string() == "err.badPassword" { keyward_core::fault!("err.sessionEnded") } else { e }
+            })?);
             tracing::info!(entries = db.entry_count(), "the vault was unlocked");
             return Ok(());
         }

@@ -23,7 +23,7 @@ import {
   TwoFactorProvider,
   SessionState,
   LoginStepKind,
-  type ServerKind,
+  ServerKind,
   SecretField,
   Permission,
   OrgRole,
@@ -48,6 +48,8 @@ import {
   type BrowserExtensions,
   type AccountProfile,
   type TwoFactorStatus as CoreTwoFactorStatus,
+  type RecoveryStatus as CoreRecoveryStatus,
+  parseRecoveryState,
   type Revealed,
   type FillContext,
   FillMode,
@@ -63,7 +65,7 @@ import {
 import { PluginLane, type ActionFill, type PluginAdminWrite, type PluginCall } from "@keyward/core";
 import { callWithFields } from "./plugins/call";
 import { pluginAdmin, pluginCatalog, pluginList, pluginSources } from "./plugins/admin";
-import { invokeSecret } from "./seal";
+import { invokeSecret, openSecret, sealSession, type SealedValue } from "./seal";
 import { pluginAct, pluginPlaces } from "./contributions";
 import { act, actOut, view } from "./declared/channel";
 import type {
@@ -80,6 +82,7 @@ import type {
   LoginReply,
   OrgMember,
   SecretField as DaemonField,
+  RecoveryStatus as DaemonRecovery,
   Status,
   TwoFactorProvider as DaemonProvider,
   VaultItem,
@@ -505,6 +508,9 @@ function sshDraftOf(w: unknown): SshKeyDraft {
 /// boundary: a key's kind in the daemon's words (keyward_core::edits::SshAlgorithm).
 const SSH_ALGORITHM_WIRE: Record<SshAlgorithm, string> = { [SshAlgorithm.Ed25519]: "ed25519", [SshAlgorithm.Rsa4096]: "rsa4096" };
 
+/// What the daemon says of a server that knows no recovery phrases.
+const NO_PHRASES = "unsupported";
+
 export class DaemonBackend implements Backend {
   window = WINDOW;
 
@@ -623,6 +629,7 @@ export class DaemonBackend implements Backend {
       id: a.account.id,
       email: a.account.email,
       server: a.account.base_url,
+      ...(a.account.kind === ServerKind.Keyward ? { kind: ServerKind.Keyward } : {}),
       // While one is being added, none of them is the one the gate shows.
       active: !this.adding && a.account.id === list.active,
       state: accountState(a.state),
@@ -974,6 +981,29 @@ export class DaemonBackend implements Backend {
   /// Sealed on its way from the daemon, as every secret the window shows.
   async recoveryCode(password: string): Promise<Revealed> {
     return held(await invokeSecret("two_factor_recovery_code", { masterPassword: password }));
+  }
+
+  async recoveryStatus(): Promise<CoreRecoveryStatus | null> {
+    const s = await invoke<DaemonRecovery>("recovery_status");
+    if (s.state === NO_PHRASES) return null;
+    return { state: parseRecoveryState(s.state), confirmedAt: s.confirmed_at, pendingId: s.pending_id, pendingSince: s.pending_since };
+  }
+  async recoveryCreate(input: { password: string; code: string | null; replacePending: string | null }): Promise<{ words: Revealed; mark: string; email: string }> {
+    await sealSession();
+    const made = await invoke<{ words: SealedValue; mark: string; email: string }>("recovery_create", { masterPassword: input.password, code: input.code, replacePending: input.replacePending });
+    return { words: held(await openSecret(made.words)), mark: made.mark, email: made.email };
+  }
+  async recoveryConfirm(typed: string): Promise<void> {
+    await invoke("recovery_confirm", { typed });
+  }
+  async recoveryReset(input: { account: { server: string; email: string } | null; typed: string; password: string }): Promise<void> {
+    if (input.account) {
+      await invoke<VaultState>("vault_setup", { baseUrl: input.account.server, email: input.account.email, identityUrl: null, kind: ServerKind.Keyward });
+      this.adding = false;
+    }
+    const v = await invoke<VaultState>("recovery_reset", { typed: input.typed, newPassword: input.password });
+    if (vaultOf(v).state !== DaemonVaultState.Unlocked) throw new Error(`err.recoveredSignIn ${JSON.stringify({ reason: v.state })}`);
+    this.emit({ kind: ChangeKind.Session });
   }
 
   async profile(): Promise<AccountProfile> {

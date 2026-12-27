@@ -17,7 +17,7 @@ let package = Package(
         .binaryTarget(name: "kdbxffiFFI", path: "Frameworks/Kdbxffi.xcframework"),
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"]),
-        .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], exclude: ["recovery_live.mjs"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
     ]
 )

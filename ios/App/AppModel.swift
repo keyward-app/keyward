@@ -39,6 +39,13 @@ final class AppModel {
     /// Opening the app asks for a face at once; locking it by hand does not.
     private(set) var asksOnOpen = true
     var offersBiometric = false
+    /// The recovery phrase as of the last sync; nil where there is none to have.
+    private(set) var recovery: RecoveryKeyState?
+    /// Asked for once after an unlock.
+    var showsRecoveryGate = false
+    private var recoveryGateOffered = false
+    /// The words of a phrase are on a screen outside the vault.
+    var typesPhrase = false
     var problem: String?
 
     private(set) var vault: Vault?
@@ -276,6 +283,9 @@ final class AppModel {
         await closeDecoy()
         snapshot = nil
         offersBiometric = false
+        recovery = nil
+        showsRecoveryGate = false
+        recoveryGateOffered = false
         if account != nil { phase = .locked }
     }
 
@@ -431,10 +441,18 @@ final class AppModel {
             await reload()
             noteOrganizations()
             await AutoFillIndex.update(items)
+            if vault === self.vault { await noteRecovery(vault) }
         }
         running = task
         await task.value
         if running == task { running = nil }
+    }
+
+    private func noteRecovery(_ vault: Vault) async {
+        recovery = try? await vault.recoveryKeyState()
+        guard let recovery else { return }
+        if recovery.status == .active { showsRecoveryGate = false } else if !recoveryGateOffered { showsRecoveryGate = true }
+        recoveryGateOffered = true
     }
 
     /// Runs a write and shows what the server now holds.

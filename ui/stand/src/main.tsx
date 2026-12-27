@@ -4,7 +4,7 @@
 // concept; the flags below open the gate instead of the window.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App, currentLang, onLang, setLang, type Item, type PlaceStore, FillField, Lang, LanguageChoice, SessionState } from "@keyward/core";
+import { App, currentLang, onLang, setLang, type Item, type PlaceStore, FillField, Lang, LanguageChoice, SessionState, parseRecoveryState } from "@keyward/core";
 import { DEMO, DemoBackend, DemoWrites, DEMO_PLACES, RecordedPlugins, synthetic, type PluginRecord } from "@keyward/core/demo";
 import { ICONS, type Words } from "@keyward/core";
 
@@ -110,6 +110,8 @@ const COPIES: Item[] = [
   appleId({ id: "second-icloud", name: "second icloud", uris: [] }),
   appleId({ id: "appleid", name: "appleid.icloud.com", uris: ["https://appleid.apple.com"], hasTotp: true, passkeys: 1 }),
 ];
+// ?phrase=missing|pending: the recovery phrase's screen before the window.
+const phrase = qs.get("phrase");
 const backend = new DemoBackend({
   // The language the stand was opened in is the demo's setting too: the
   // window follows its settings.
@@ -125,6 +127,7 @@ const backend = new DemoBackend({
         : flag(DemoFlag.SignIn) || flag(DemoFlag.TwoFactor) || flag(DemoFlag.NewDevice)
           ? SessionState.LoggedOut
           : SessionState.Unlocked,
+  ...(phrase !== null ? { recovery: parseRecoveryState(phrase) } : {}),
   twoFactor: flag(DemoFlag.TwoFactor),
   newDevice: flag(DemoFlag.NewDevice),
   chooseServer: flag(DemoFlag.Choose),

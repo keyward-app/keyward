@@ -1051,6 +1051,7 @@ mod recovery_phrase {
         Answers,
         SavesAndDies,
         SavesBehindAProxy,
+        SavesAndGoesDark,
         Dies,
         Refuses,
     }
@@ -1108,6 +1109,7 @@ mod recovery_phrase {
             match (method, path) {
                 ("POST", "/api/v1/prelogin") => (200, json!({"kdf_type": "argon2id", "kdf_memory": s.kdf["memory"],
                     "kdf_iters": s.kdf["iters"], "kdf_parallel": s.kdf["parallel"], "kdf_salt": s.salt}).to_string()),
+                ("POST", "/api/v1/login") if s.saved.is_some() && s.finish == Finish::SavesAndGoesDark => (503, String::new()),
                 ("POST", "/api/v1/login") => {
                     let good = s.saved.as_ref().map_or(json!(s.old_hash), |b| b["new_auth_hash"].clone());
                     if sent["auth_hash"] != good {
@@ -1144,7 +1146,7 @@ mod recovery_phrase {
                     s.profile["protected_private_key"] = sent["new_protected_private_key"].clone();
                     s.saved = Some(sent);
                     match s.finish {
-                        Finish::SavesAndDies => (200, String::new()),
+                        Finish::SavesAndDies | Finish::SavesAndGoesDark => (200, String::new()),
                         Finish::SavesBehindAProxy => (504, "gateway timeout".into()),
                         _ => (200, json!({"access_token": "a", "token_type": "Bearer", "expires_in": 1, "refresh_token": "r"}).to_string()),
                     }
@@ -1222,6 +1224,16 @@ mod recovery_phrase {
         let (r, dead) = recover(&url, EMAIL, None).await;
         assert_eq!((code(r).as_str(), dead), ("err.recoveryExpired", 0));
         assert!(!seen.lock().unwrap().iter().any(|r| r.ends_with("/login")), "a refusal is not a lost answer");
+    }
+
+    #[tokio::test]
+    async fn a_password_that_may_be_saved_is_not_called_unsaved() {
+        let (url, _, state) = server(Finish::SavesAndGoesDark);
+        let (r, dead) = recover(&url, EMAIL, None).await;
+        assert!(state.lock().unwrap().saved.is_some());
+        assert_eq!((code(r).as_str(), dead), ("err.recoveryUnsure", 0));
+        state.lock().unwrap().finish = Finish::Answers;
+        assert!(recover(&url, EMAIL, None).await.0.is_ok(), "the same phrase again");
     }
 
     #[tokio::test]

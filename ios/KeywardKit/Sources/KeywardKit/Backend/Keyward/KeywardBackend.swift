@@ -95,7 +95,9 @@ struct KeywardAPI: Sendable {
     static func check(_ status: Int, _ body: Data) throws {
         if (200..<300).contains(status) { return }
         let error = ((try? JSON.exact(body)) ?? .null)["error"]
+        if let phrase = RecoveryFlowError(code: error["code"].text) { throw phrase }
         switch status {
+        case 500...: throw APIError.status(status)
         case 401:
             switch error["code"].text {
             case "invalid_credentials": throw APIError.badPassword
