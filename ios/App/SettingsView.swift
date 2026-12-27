@@ -45,7 +45,7 @@ struct SettingsView: View {
                     ForEach(model.keepassFiles) { file in
                         Button { Task { await model.openKeePass(file) } } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: "lock.doc.fill").foregroundStyle(.white).frame(width: 36, height: 36).background(.green.gradient, in: .circle)
+                                Image(decorative: "lock.doc.fill").foregroundStyle(.white).frame(width: 36, height: 36).background(.green.gradient, in: .circle)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: file.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
                                     Text("KeePass, read only").font(.footnote).foregroundStyle(.secondary)
@@ -55,19 +55,19 @@ struct SettingsView: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(Press())
-                        .swipeActions(allowsFullSwipe: false) { Button("Remove", systemImage: "minus.circle") { model.keepassFiles.removeAll { $0.id == file.id } }.tint(.red) }
-                        .contextMenu { Button("Remove from the list", systemImage: "minus.circle", role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
+                        .swipeActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(.red) }
+                        .contextMenu { Button("Remove from the list", image: .minusCircle, role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
                     }
                 }
                 Menu {
-                    Button("Keyward or Bitwarden server", systemImage: "server.rack") { model.addAccount() }
-                    Button("KeePass file", systemImage: "lock.doc") { picking = true }
-                } label: { Label("Add account", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+                    Button("Keyward or Bitwarden server", image: .serverRack) { model.addAccount() }
+                    Button("KeePass file", image: .lockDoc) { picking = true }
+                } label: { Label("Add account", image: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
             }
             Section {
                 Button { Task { await model.sync() } } label: {
                     HStack {
-                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Sync now", image: "arrow.triangle.2.circlepath")
                         if model.syncing { Spacer(); ProgressView() }
                     }
                 }
@@ -76,22 +76,22 @@ struct SettingsView: View {
                 if let at = model.syncedAt { Text("Last sync: \(Text(at, format: .dateTime.day().month().hour().minute()))") }
             }
             Section {
-                NavigationLink { AccountSettingsView() } label: { Label("Account", systemImage: "person.circle") }
-                NavigationLink { OrganizationsView() } label: { Label("Organizations", systemImage: "building.2") }
-                NavigationLink { TransferView() } label: { Label("Export and import", systemImage: "arrow.up.arrow.down") }
-                NavigationLink { TrashView() } label: { Label("Trash", systemImage: "trash").badge(model.trash.count) }
+                NavigationLink { AccountSettingsView() } label: { Label("Account", image: "person.circle") }
+                NavigationLink { OrganizationsView() } label: { Label("Organizations", image: "building.2") }
+                NavigationLink { TransferView() } label: { Label("Export and import", image: "arrow.up.arrow.down") }
+                NavigationLink { TrashView() } label: { Label("Trash", image: "trash").badge(model.trash.count) }
             }
             Section {
-                NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", systemImage: "lock.shield") }
-                NavigationLink { LookSettings() } label: { Label("Look and language", systemImage: "paintbrush") }
-                NavigationLink { ClipboardSettings() } label: { Label("Clipboard", systemImage: "doc.on.clipboard") }
-                NavigationLink { TrapSettings() } label: { Label("Trap mode", systemImage: "theatermasks") }
-                if !Shared.hasGroup {} else if fills { Label("AutoFill is on", systemImage: "checkmark.circle") }
-                else { Button { ASSettingsHelper.openCredentialProviderAppSettings() } label: { Label("Turn on AutoFill in Settings", systemImage: "text.cursor") } }
+                NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", image: "lock.shield") }
+                NavigationLink { LookSettings() } label: { Label("Look and language", image: "paintbrush") }
+                NavigationLink { ClipboardSettings() } label: { Label("Clipboard", image: "doc.on.clipboard") }
+                NavigationLink { TrapSettings() } label: { Label("Trap mode", image: "theatermasks") }
+                if !Shared.hasGroup {} else if fills { Label("AutoFill is on", image: "checkmark.circle") }
+                else { Button { ASSettingsHelper.openCredentialProviderAppSettings() } label: { Label("Turn on AutoFill in Settings", image: "text.cursor") } }
             }
             Section {
-                Button { Task { await model.lockByHand() } } label: { Label("Lock now", systemImage: "lock") }
-                Button(role: .destructive) { leaving = true } label: { Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }
+                Button { Task { await model.lockByHand() } } label: { Label("Lock now", image: "lock") }
+                Button(role: .destructive) { leaving = true } label: { Label("Sign out", image: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }
             }
         }
         .listSectionSpacing(.compact)
@@ -128,11 +128,11 @@ private struct UnlockingSettings: View {
             Section {
                 if let biometry = Shared.biometry() {
                     Toggle(isOn: Binding { model.biometricOn } set: { on in Task { await model.setBiometric(on) } }) {
-                        Label { Text(verbatim: biometry.name) } icon: { Image(systemName: biometry.icon) }
+                        Label { Text(verbatim: biometry.name) } icon: { Image(decorative: biometry.icon) }
                     }
                 }
                 Toggle(isOn: Binding { model.hasPIN } set: { on in if on { settingPIN = true } else { Task { await model.setPIN(nil) } } }) {
-                    Label("PIN", systemImage: "circle.grid.3x3")
+                    Label("PIN", image: "circle.grid.3x3")
                 }
             }
             Section {
@@ -145,11 +145,11 @@ private struct UnlockingSettings: View {
                     Text("1 hour").tag(3600.0)
                     Text("4 hours").tag(14400.0)
                     Text("When the app closes").tag(-1.0)
-                } label: { Label("Time after leaving", systemImage: "timer") }
+                } label: { Label("Time after leaving", image: "timer") }
                 Picker(selection: $signsOut) {
                     Text("Lock").tag(false)
                     Text("Sign out").tag(true)
-                } label: { Label("When it is out", systemImage: "hourglass.bottomhalf.filled") }
+                } label: { Label("When it is out", image: "hourglass.bottomhalf.filled") }
             } footer: {
                 if !signsOut { Text("Only for \(model.account?.email ?? "").") }
                 else if lockSeconds < 0 { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.") }
@@ -157,9 +157,9 @@ private struct UnlockingSettings: View {
             }
             Section {
                 if lockSeconds == 0, clipboardSeconds == 10, !clipboardShared, !icons {
-                    Label("Maximum protection is on", systemImage: "checkmark.shield")
+                    Label("Maximum protection is on", image: "checkmark.shield")
                 } else {
-                    Button { (lockSeconds, clipboardSeconds, clipboardShared, icons) = (0, 10, false, false) } label: { Label("Maximum protection", systemImage: "shield") }
+                    Button { (lockSeconds, clipboardSeconds, clipboardShared, icons) = (0, 10, false, false) } label: { Label("Maximum protection", image: "shield") }
                 }
             } footer: { Text("Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this phone and does not load site icons.") }
         }
@@ -188,15 +188,15 @@ private struct LookSettings: View {
                     Text("System").tag(Appearance.system)
                     Text("Light").tag(Appearance.light)
                     Text("Dark").tag(Appearance.dark)
-                } label: { Label("Theme", systemImage: "circle.lefthalf.filled") }
+                } label: { Label("Theme", image: "circle.lefthalf.filled") }
                 Picker(selection: Binding { language } set: { $0.use() }) {
                     Text("Same as the phone").tag(Language.system)
                     Text(verbatim: "Русский").tag(Language.ru)
                     Text(verbatim: "English").tag(Language.en)
-                } label: { Label("Language", systemImage: "globe") }
+                } label: { Label("Language", image: "globe") }
             }
             Section {
-                Toggle(isOn: $icons) { Label("Site icons", systemImage: "photo") }
+                Toggle(isOn: $icons) { Label("Site icons", image: "photo") }
             } footer: { Text("Icons come from your server, so it sees the addresses of your sites.") }
         }
         .page().spokenTitle("Look and language").navigationBarTitleDisplayMode(.inline)
@@ -217,10 +217,10 @@ private struct ClipboardSettings: View {
                     Text("2 minutes").tag(120.0)
                     Text("5 minutes").tag(300.0)
                     Text("Never").tag(0.0)
-                } label: { Label("Clear the clipboard", systemImage: "timer") }
+                } label: { Label("Clear the clipboard", image: "timer") }
             }
             Section {
-                Toggle(isOn: $shared) { Label("Share with your other devices", systemImage: "laptopcomputer.and.iphone") }
+                Toggle(isOn: $shared) { Label("Share with your other devices", image: "laptopcomputer.and.iphone") }
             } footer: { Text("A copied password can then be pasted on a Mac or iPad with the same Apple Account.") }
         }
         .page().spokenTitle("Clipboard").navigationBarTitleDisplayMode(.inline)

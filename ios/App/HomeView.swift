@@ -33,13 +33,13 @@ struct NewItemMenu: View {
     var body: some View {
         Menu {
             ForEach(ItemKind.allCases, id: \.self) { kind in
-                Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, systemImage: kind.icon) }
+                Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, image: kind.icon) }
                     .disabled(place.draft(kind, model) == nil)
             }
             if generate != nil || folders != nil { Divider() }
-            if let folders { Button("Folders", systemImage: "folder", action: folders) }
-            if let generate { Button("Generate a password", systemImage: "wand.and.stars", action: generate) }
-        } label: { Image(systemName: "plus") }
+            if let folders { Button("Folders", image: .folder, action: folders) }
+            if let generate { Button("Generate a password", image: .wandAndStars, action: generate) }
+        } label: { Image("plus") }
         .accessibilityLabel(Text("New item"))
     }
 }
@@ -127,30 +127,30 @@ struct HomeView: View {
         .page().navigationTitle(Text(verbatim: title(model.space))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { Task { await model.lockByHand() } } label: { Image(systemName: "lock") }.accessibilityLabel(Text("Lock"))
+                Button { Task { await model.lockByHand() } } label: { Image("lock") }.accessibilityLabel(Text("Lock"))
             }
             if !arranging {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code"))
+                    Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code"))
                 }
             }
             if !organizations.isEmpty {
                 ToolbarTitleMenu {
                     Picker("Vault", selection: $model.space) {
-                        Label(title(.personal), systemImage: "person").tag(Space.personal)
-                        ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
-                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
+                        Label(title(.personal), image: "person").tag(Space.personal)
+                        ForEach(organizations) { Label(title(.organization($0)), image: "building.2").tag(Space.organization($0)) }
+                        Label(title(.all), image: "square.stack").tag(Space.all)
                     }
-                    Button("Organizations", systemImage: "gearshape") { listing = true }
+                    Button("Organizations", image: .gearshape) { listing = true }
                 }
             }
             if !arranging {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel(Text("Settings"))
+                    NavigationLink { SettingsView() } label: { Image("gearshape") }.accessibilityLabel(Text("Settings"))
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                if arranging { Button { grow(nil); arranging = false } label: { Image(systemName: "checkmark") }.accessibilityLabel(Text("Done")) }
+                if arranging { Button { grow(nil); arranging = false } label: { Image("checkmark") }.accessibilityLabel(Text("Done")) }
                 else if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
                 else { NewItemMenu(place: .all, new: $new, generate: { generating = true }) { managing = true } }
             }
@@ -200,8 +200,8 @@ struct HomeView: View {
                     Group {
                         if !cells.isEmpty { GeometryReader { pages(cells, folders, $0.size.height) } }
                         else if model.items.isEmpty {
-                            ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
-                        } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
+                            ContentUnavailableView("The vault is empty", image: "lock.square", description: Text("Add the first item with the plus button."))
+                        } else { ContentUnavailableView("Nothing here", image: "tray") }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // As tall as the trash that comes up here.
@@ -349,15 +349,15 @@ struct ItemMenu: View {
 
     var body: some View {
         if item.kind == .login, !item.needsReprompt {
-            if !item.subtitle.isEmpty { Button("Copy username", systemImage: "person") { Shared.copy(item.subtitle) } }
+            if !item.subtitle.isEmpty { Button("Copy username", image: .person) { Shared.copy(item.subtitle) } }
             if item.canViewPassword, let password = item.value("password") {
-                Button("Copy password", systemImage: "key") { Shared.copy(password) }
+                Button("Copy password", image: .key) { Shared.copy(password) }
             }
-            if let totp = item.totp { Button("Copy code", systemImage: "clock") { Shared.copy(totp.code()) } }
+            if let totp = item.totp { Button("Copy code", image: .clock) { Shared.copy(totp.code()) } }
         }
         if !item.isTrashed {
             MoveMenu(item: item)
-            if item.canEdit { Button("Move to trash", systemImage: "trash", role: .destructive) { model.move(item, .trash) } }
+            if item.canEdit { Button("Move to trash", image: .trash, role: .destructive) { model.move(item, .trash) } }
         }
     }
 }
@@ -376,7 +376,7 @@ struct ItemRows: View {
 
     var body: some View {
         if items.isEmpty {
-            ContentUnavailableView("Nothing here", systemImage: "tray").frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView("Nothing here", image: "tray").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List { ForEach(items) { ItemRowLink(item: $0) } }
                 .listStyle(.insetGrouped)
@@ -394,7 +394,7 @@ struct ItemRow: View {
                 if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            if item.hasPasskey { Image(systemName: "person.badge.key").foregroundStyle(.secondary).accessibilityLabel(Text("Has a passkey")) }
+            if item.hasPasskey { Image(decorative: "person.badge.key").foregroundStyle(.secondary).accessibilityLabel(Text("Has a passkey")) }
         }
     }
 }
@@ -430,7 +430,7 @@ struct CodesView: View {
         let items = model.items.filter(\.hasTOTP)
         Group {
             if items.isEmpty {
-                ContentUnavailableView("No one-time codes", systemImage: "clock", description: Text("Scan a site's QR code, or the export from Google Authenticator."))
+                ContentUnavailableView("No one-time codes", image: "clock", description: Text("Scan a site's QR code, or the export from Google Authenticator."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -454,7 +454,7 @@ struct CodesView: View {
         }
         .page().spokenTitle("Codes").refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
-        .toolbar { Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
+        .toolbar { Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
         .scansCodes(isPresented: $scanning)
     }
 }

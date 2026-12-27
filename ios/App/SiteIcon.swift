@@ -152,10 +152,7 @@ private struct NetworkTile: View {
     let size: CGFloat
 
     var body: some View {
-        let full = network == .amex
-        Image("Network-\(network.rawValue)").resizable().scaledToFit().padding(full ? 0 : size * 0.13)
-            .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).iconGlass(corner: size * 0.24)
-            .accessibilityHidden(true)
+        Monogram(name: network.rawValue, icon: "card.\(network.rawValue)", size: size, fill: ItemKind.card.color, flat: true)
     }
 }
 
@@ -165,7 +162,7 @@ private struct NetworkMark: View {
     let size: CGFloat
 
     var body: some View {
-        Image("Network-\(network.rawValue)").resizable().scaledToFit().padding(size * 0.035)
-            .frame(width: size * 0.4, height: size * 0.25).background(.white, in: .rect(cornerRadius: size * 0.07)).padding(size * 0.06)
+        Image(decorative: "card.\(network.rawValue)").resizable().scaledToFit().foregroundStyle(.black).padding(size * 0.025)
+            .frame(width: size * 0.4, height: size * 0.3).background(.white, in: .rect(cornerRadius: size * 0.08)).padding(size * 0.05)
     }
 }

@@ -81,8 +81,8 @@ struct FolderMenu: View {
 
     var body: some View {
         if !folder.readOnly {
-            Button("Rename", systemImage: "pencil") { edit = .rename(folder) }
-            Button("Delete folder", systemImage: "trash", role: .destructive) { edit = .delete(folder) }
+            Button("Rename", image: .pencil) { edit = .rename(folder) }
+            Button("Delete folder", image: .trash, role: .destructive) { edit = .delete(folder) }
         }
     }
 }
@@ -147,7 +147,7 @@ struct FoldersView: View {
                 Section {
                     ForEach(tiles.filter { $0.folder?.organizationID == nil && $0.folder != nil }) { row($0) }
                     if loose > 0 { PlaceRow(place: .loose, count: loose, chevron: false) }
-                    Button { edit = .create } label: { Label("New folder", systemImage: "folder.badge.plus") }
+                    Button { edit = .create } label: { Label("New folder", image: "folder.badge.plus") }
                 } header: { if space == .all, snapshot?.organizations.isEmpty == false { Text("Personal") } }
             }
             ForEach(snapshot?.organizations ?? []) { organization in
@@ -161,7 +161,7 @@ struct FoldersView: View {
         .refreshable { await model.sync() }
         .toolbar {
             if space.ownsFolders {
-                Button { edit = .create } label: { Image(systemName: "folder.badge.plus") }.accessibilityLabel(Text("New folder"))
+                Button { edit = .create } label: { Image("folder.badge.plus") }.accessibilityLabel(Text("New folder"))
             }
         }
         .folderEditing($edit)
@@ -283,21 +283,21 @@ struct MoveMenu: View {
     var body: some View {
         let folders = model.folders(for: item)
         if !folders.isEmpty {
-            Menu("Move to folder", systemImage: "folder") {
+            Menu("Move to folder", image: .folder) {
                 ForEach(folders) { folder in
                     Button { model.move(item, .folder(folder.id)) } label: {
-                        if folder.id == item.folderID { Label { Text(verbatim: folder.name) } icon: { Image(systemName: "checkmark") } } else { Text(verbatim: folder.name) }
+                        if folder.id == item.folderID { Label { Text(verbatim: folder.name) } icon: { Image(decorative: "checkmark") } } else { Text(verbatim: folder.name) }
                     }
                     .disabled(folder.id == item.folderID)
                 }
-                if item.folderID != nil { Button("No folder", systemImage: "tray") { model.move(item, .folder(nil)) } }
+                if item.folderID != nil { Button("No folder", image: .tray) { model.move(item, .folder(nil)) } }
             }
         }
         let vaults = model.destinations(for: item)
         if !vaults.isEmpty {
-            Menu("Move to another vault", systemImage: "arrow.right.arrow.left") {
+            Menu("Move to another vault", image: .arrowRightArrowLeft) {
                 ForEach(vaults) { vault in
-                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(systemName: vault.icon) } }
+                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(decorative: vault.icon) } }
                 }
             }
         }
@@ -389,7 +389,7 @@ struct FolderCell: View {
                 }
             }
             .padding(Self.gap).frame(width: Self.size, height: Self.size, alignment: .topLeading)
-            .overlay { if tile.items.isEmpty { Image(systemName: "folder").font(.title2).foregroundStyle(.tertiary) } }
+            .overlay { if tile.items.isEmpty { Image(decorative: "folder").font(.title2).foregroundStyle(.tertiary) } }
             .background(targeted ? Theme.accent.opacity(0.45) : .clear, in: .rect(cornerRadius: Self.size * 0.24))
             .background { Lens(corner: Self.size * 0.24) }
             .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22, flat: true).offset(x: 6, y: 6) } }
@@ -430,7 +430,7 @@ struct TrashZone: View {
                     }
                 }
                 .offset(y: targeted ? -24 : -17)
-                Image(systemName: "trash.fill").font(.system(size: 34)).foregroundStyle(targeted ? .white : .red)
+                Image(decorative: "trash.fill").font(.system(size: 34)).foregroundStyle(targeted ? .white : .red)
             }
             .scaleEffect(targeted ? 1.15 : 1).padding(.top, items.isEmpty ? 0 : 16)
             Text("Move to trash").font(.footnote.weight(.medium)).foregroundStyle(targeted ? .white : .primary)
@@ -460,11 +460,11 @@ struct FolderPanel: View {
                 VStack(spacing: 4) {
                     if arranging, let folder = tile.folder, !folder.readOnly { NameField(name: folder.name) { rename(folder.id, $0) } }
                     else { Text(verbatim: tile.name).font(.title.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) }
-                    if !tile.path.isEmpty, tile.path != [tile.name] { Label { Text(verbatim: tile.path.joined(separator: " · ")) } icon: { Image(systemName: "building.2") }.font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    if !tile.path.isEmpty, tile.path != [tile.name] { Label { Text(verbatim: tile.path.joined(separator: " · ")) } icon: { Image(decorative: "building.2") }.font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Group {
                     if tile.items.isEmpty {
-                        ContentUnavailableView("Nothing here", systemImage: "folder").frame(height: 220)
+                        ContentUnavailableView("Nothing here", image: "folder").frame(height: 220)
                     } else {
                         ScrollView {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns), spacing: 0) {
@@ -509,7 +509,7 @@ struct PlaceRow: View {
                 place.title
                 Spacer()
                 Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
-                if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+                if chevron { Image(decorative: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
             }
             .frame(minHeight: 34).contentShape(.rect)
         }

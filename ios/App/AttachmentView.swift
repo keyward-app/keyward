@@ -67,13 +67,13 @@ struct AttachmentsScreen: View {
                     ForEach(listed) { file in
                         AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if free(file), selected == nil, let owner = owners[file.id] { Button("Delete", systemImage: "trash", role: .destructive) { files.remove([file], from: owner) } }
+                                if free(file), selected == nil, let owner = owners[file.id] { Button("Delete", image: .trash, role: .destructive) { files.remove([file], from: owner) } }
                             }
                             .contextMenu {
                                 if selected == nil {
-                                    Button("Open", systemImage: "eye") { touch(file) }
-                                    if item == nil, let owner = owners[file.id] { Button("Show the item", systemImage: "arrow.right.circle") { visited = Visited(id: owner.id) } }
-                                    if free(file) { Button("Delete", systemImage: "trash", role: .destructive) { asking = [file] } }
+                                    Button("Open", image: .eye) { touch(file) }
+                                    if item == nil, let owner = owners[file.id] { Button("Show the item", image: .arrowRightCircle) { visited = Visited(id: owner.id) } }
+                                    if free(file) { Button("Delete", image: .trash, role: .destructive) { asking = [file] } }
                                 }
                             }
                             // Files wait for a touch; a PDF of a sane size is fetched for its first page.
@@ -85,7 +85,7 @@ struct AttachmentsScreen: View {
         .listSectionSpacing(12)
         .overlay {
             if kinds.isEmpty {
-                ContentUnavailableView("No files yet", systemImage: "paperclip", description: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
+                ContentUnavailableView("No files yet", image: "paperclip", description: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
             }
         }
         .page().navigationTitle(item == nil ? "Files" : "Attachments").navigationBarTitleDisplayMode(.inline)
@@ -157,35 +157,24 @@ struct AttachmentsScreen: View {
             let picked = all.filter { selected.contains($0.id) }, gone = picked.filter(free)
             HStack {
                 Button { allow { share(picked, owners) } } label: {
-                    Group { if preparing { ProgressView() } else { Label("Share (\(picked.count))", systemImage: "square.and.arrow.up").font(.body.weight(.semibold)) } }
+                    Group { if preparing { ProgressView() } else { Label("Share (\(picked.count))", image: "square.and.arrow.up").font(.body.weight(.semibold)) } }
                         .frame(minHeight: 44).padding(.horizontal, 6)
                 }
-                .glassButton(round: true).disabled(picked.isEmpty || preparing)
+                .glassButton().disabled(picked.isEmpty || preparing)
                 Spacer(minLength: 40)
                 if canWrite {
-                    Button { asking = gone } label: { Label("Delete (\(gone.count))", systemImage: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
-                        .glassButton(prominent: true, round: true).tint(.red).disabled(gone.isEmpty)
+                    Button { asking = gone } label: { Label("Delete (\(gone.count))", image: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
+                        .glassButton(prominent: true, destructive: true).disabled(gone.isEmpty)
                 }
             }
         } else {
             HStack(spacing: 10) {
-                way("Photo", "photo.on.rectangle") { choosesPhoto = true }
-                if Capture.hasCamera { way("Camera", "camera") { start(.photo) } }
-                if Capture.hasScanner { way("Scan", "doc.viewfinder") { start(.document) } }
-                way("File", "folder") { choosesFile = true }
+                RoundAction(title: "Photo", icon: "photo.on.rectangle") { choosesPhoto = true }
+                if Capture.hasCamera { RoundAction(title: "Camera", icon: "camera") { start(.photo) } }
+                if Capture.hasScanner { RoundAction(title: "Scan", icon: "doc.viewfinder") { start(.document) } }
+                RoundAction(title: "File", icon: "folder") { choosesFile = true }
             }
         }
-    }
-
-    private func way(_ title: LocalizedStringKey, _ icon: String, _ work: @escaping () -> Void) -> some View {
-        Button(action: work) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.title3).foregroundStyle(Theme.accent).frame(height: 24)
-                Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: 50)
-        }
-        .glassButton().foregroundStyle(.primary)
     }
 
     private func share(_ picked: [Attachment], _ owners: [String: Item]) {
@@ -298,7 +287,7 @@ struct AttachmentRow: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if locked { Image(systemName: "lock").foregroundStyle(.secondary) }
+                if locked { Image(decorative: "lock").foregroundStyle(.secondary) }
                 if downloading { ProgressView().tint(Theme.accent) }
             }
             .contentShape(.rect)
@@ -347,7 +336,7 @@ struct AttachmentViewerSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if captured { ContentUnavailableView("Hidden while the screen is recorded", systemImage: "eye.slash") }
+                if captured { ContentUnavailableView("Hidden while the screen is recorded", image: "eye.slash") }
                 else {
                     Unseen(touchable: true, fills: true) {
                         if isZip { zipView } else if isTextLike || isTextSourceForced { textView } else { quickLookOrFallback }
@@ -362,7 +351,7 @@ struct AttachmentViewerSheet: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     ShareLink(item: viewer.url) {
-                        Image(systemName: "square.and.arrow.up")
+                        Image("square.and.arrow.up")
                     }
                     .accessibilityLabel(Text("Share"))
                 }
@@ -516,11 +505,11 @@ struct ZipEntryRow: View {
         if entry.isDirectory {
             Label {
                 Text(verbatim: entry.path).font(.footnote).foregroundStyle(.secondary)
-            } icon: { Image(systemName: "folder").foregroundStyle(.secondary) }
+            } icon: { Image(decorative: "folder").foregroundStyle(.secondary) }
         } else {
             Button(action: action) {
                 HStack(spacing: 10) {
-                    Image(systemName: fileIcon(entry.path))
+                    Image(decorative: fileIcon(entry.path))
                         .foregroundStyle(Theme.accent).frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: entry.path).lineLimit(2)
@@ -529,7 +518,7 @@ struct ZipEntryRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if entry.isEncrypted {
-                        Image(systemName: "lock").foregroundStyle(.secondary)
+                        Image(decorative: "lock").foregroundStyle(.secondary)
                     } else if busy {
                         ProgressView()
                     }
@@ -557,7 +546,7 @@ struct NoPreviewView: View {
     var body: some View {
         VStack(spacing: 20) {
             Spacer()
-            Image(systemName: "doc.questionmark").font(.system(size: 64)).foregroundStyle(.secondary)
+            Image(decorative: "doc.questionmark").font(.system(size: 64)).foregroundStyle(.secondary)
             VStack(spacing: 6) {
                 Text(verbatim: fileName).font(.headline).multilineTextAlignment(.center)
                 Text(verbatim: "\(ext) · \(size.formatted(.byteCount(style: .file)))")
@@ -566,7 +555,7 @@ struct NoPreviewView: View {
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             ShareLink(item: url) {
-                Label("Share", systemImage: "square.and.arrow.up")
+                Label("Share", image: "square.and.arrow.up")
                     .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
             }
             .glassButton().padding(.horizontal, 32)

@@ -288,7 +288,7 @@ struct LockView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(verbatim: model.account?.email ?? "").lineLimit(1).truncationMode(.middle)
-                        Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                        Image(decorative: "chevron.up.chevron.down").font(.footnote)
                     }
                     .frame(minHeight: 44)
                 }
@@ -344,7 +344,7 @@ struct LockView: View {
         .disabled(secret.isEmpty)
         HStack {
             if let biometry, model.biometricOn {
-                Button { typing = false; biometric() } label: { Label(biometry.name, systemImage: biometry.icon) }
+                Button { typing = false; biometric() } label: { Label(biometry.name, image: biometry.icon) }
             }
             Spacer()
             if model.hasPIN { Button(usePassword ? "Use PIN" : "Use password") { usePassword.toggle(); secret = "" } }
@@ -380,7 +380,7 @@ struct BiometricOffer: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: biometry.icon).font(.system(size: 64)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            Image(decorative: biometry.icon).font(.system(size: 64)).foregroundStyle(Theme.accent).accessibilityHidden(true)
             Text("Unlock with \(biometry.name)?").font(.title2.weight(.bold))
             Text("No need to type the master password every time.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

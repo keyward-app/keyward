@@ -27,14 +27,14 @@ struct TrashView: View {
                     } else { ItemRowLink(item: item) }
                 }
                 .swipeActions(edge: .leading) {
-                    if item.canEdit, selected == nil { Button("Restore", systemImage: "arrow.uturn.backward") { model.move(item, .restore) }.tint(.green) }
+                    if item.canEdit, selected == nil { Button("Restore", image: .arrowUturnBackward) { model.move(item, .restore) }.tint(.green) }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if item.canEdit, selected == nil { Button("Delete forever", systemImage: "trash") { asking = [item] }.tint(.red) }
+                    if item.canEdit, selected == nil { Button("Delete forever", image: .trash) { asking = [item] }.tint(.red) }
                 }
             }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", systemImage: "trash") } }
+        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "trash") } }
         .page().navigationTitle("Trash").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(selected != nil)
         .searchable(text: $query, prompt: "Name, login or site")
@@ -49,7 +49,7 @@ struct TrashView: View {
             } else if !own.isEmpty {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Select") { withAnimation { selected = [] } }
-                    Menu { Button("Empty the trash", systemImage: "trash", role: .destructive) { asking = model.trash.filter(\.canEdit) } } label: { Image(systemName: "ellipsis") }
+                    Menu { Button("Empty the trash", image: .trash, role: .destructive) { asking = model.trash.filter(\.canEdit) } } label: { Image("ellipsis") }
                         .accessibilityLabel(Text("More"))
                 }
             }
@@ -60,12 +60,12 @@ struct TrashView: View {
                 let chosen = own.filter { selected.contains($0.id) }
                 HStack {
                     Button { withAnimation { chosen.forEach { model.move($0, .restore) }; self.selected = nil } } label: {
-                        Label("Restore (\(chosen.count))", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6)
+                        Label("Restore (\(chosen.count))", image: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6)
                     }
-                    .glassButton(prominent: true, round: true)
+                    .glassButton(prominent: true)
                     Spacer(minLength: 40)
-                    Button { asking = chosen } label: { Image(systemName: "trash").font(.title3).foregroundStyle(chosen.isEmpty ? Color.secondary : .red).frame(width: 44, height: 44) }
-                        .glassButton(round: true).accessibilityLabel(Text("Delete forever"))
+                    Button { asking = chosen } label: { Image("trash").font(.title3).foregroundStyle(chosen.isEmpty ? Color.secondary : .red).frame(width: 44, height: 44) }
+                        .glassButton(circle: true).accessibilityLabel(Text("Delete forever"))
                 }
                 .disabled(chosen.isEmpty).padding(.horizontal, 20).padding(.bottom, 8)
             }

@@ -8,19 +8,15 @@ enum Theme {
     static let rose = Color.red
     static let sky = Color.accentColor
 
-    static let cell = tone(light: 0xFFFFFF, dark: 0x1D2028)
-    static let back = tone(light: 0xE8ECF4, dark: 0x0B0D12)
+    static let cell = tone(light: 0xFFFFFF, dark: 0x1B1D22)
+    static let back = tone(light: 0xEAECEF, dark: 0x0D0E12)
 
-    /// The page's own colour with a little blue, violet and teal let in at the corners, row by row.
-    static let glow = [
-        tone(light: 0xD6E2FA, dark: 0x14213F), tone(light: 0xE3E8F6, dark: 0x10162A), tone(light: 0xE6DFF7, dark: 0x1E1836),
-        tone(light: 0xE6ECF6, dark: 0x0D121E), back, tone(light: 0xE9E8F5, dark: 0x11111F),
-        tone(light: 0xDDEEF0, dark: 0x0C1F25), tone(light: 0xE5ECF5, dark: 0x0C131D), tone(light: 0xDCE4F9, dark: 0x131B35),
-    ]
-
-    static let lights: [(color: Color, at: UnitPoint, size: CGFloat)] = [
-        (.blue, UnitPoint(x: 0.1, y: 0.18), 0.6), (.purple, UnitPoint(x: 0.95, y: 0.38), 0.55), (.teal, UnitPoint(x: 0.25, y: 0.85), 0.6),
-    ]
+    /// What the main button is filled with; white is read on it in both themes. `accent` is for signs and text.
+    static let main = tone(light: 0x051230, dark: 0x1D2F66)
+    static let accentOn = tone(light: 0xFFFFFF, dark: 0x2B1808)
+    /// The one most frequent action of a screen.
+    static let warm = tone(light: 0xEEB480, dark: 0xEEB480)
+    static let warmOn = tone(light: 0x2B1808, dark: 0x2B1808)
 
     static let wrong = tone(light: 0xFBDDDD, dark: 0x3A1A1E)
 
@@ -31,7 +27,7 @@ enum Theme {
         })
     }
 
-    static let control: CGFloat = 16
+    static let control: CGFloat = 20
     static let card: CGFloat = 26
 }
 
@@ -50,8 +46,8 @@ struct Press: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.7 : 1).scaleEffect(configuration.isPressed && !still ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -59,17 +55,39 @@ struct PrimaryButton: View {
     let title: LocalizedStringKey
     var icon: String?
     var busy = false
+    var destructive = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if busy { ProgressView().tint(.white) } else if let icon { Image(systemName: icon) }
+                if busy { ProgressView().tint(.white) } else if let icon { Image(decorative: icon) }
                 Text(title)
             }
             .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
         }
-        .glassButton(prominent: true).disabled(busy)
+        .glassButton(prominent: true, destructive: destructive).disabled(busy)
+    }
+}
+
+/// A round button with its name under it, one of a few in a row.
+struct RoundAction: View {
+    let title: LocalizedStringKey
+    let icon: String
+    var hint: LocalizedStringKey = ""
+    /// The one most frequent action of the screen.
+    var warm = false
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button(action: action) {
+                Image(decorative: icon).font(.title3).foregroundStyle(warm ? Theme.warmOn : Theme.accent).frame(width: 40, height: 44)
+            }
+            .glassButton(prominent: warm, circle: true, fill: Theme.warm).accessibilityLabel(Text(title)).accessibilityHint(Text(hint))
+            Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -109,13 +127,13 @@ struct Field: View {
                 .accessibilityLabel(Text(title))
                 if clears, !text.isEmpty {
                     Button { selection = nil; text = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 28)
+                        Image(decorative: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 28)
                     }
                     .buttonStyle(.borderless).accessibilityLabel(Text("Clear"))
                 }
                 if secret {
                     Button { shown.toggle() } label: {
-                        Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 28)
+                        Image(decorative: shown ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 28)
                     }
                     .buttonStyle(.borderless).accessibilityLabel(Text(shown ? "Hide" : "Show"))
                 }
@@ -151,7 +169,7 @@ struct CodeField: View {
         }
         .contentShape(.rect).onTapGesture { focused = true }
         .contextMenu {
-            Button("Paste", systemImage: "doc.on.clipboard") { if let copied = UIPasteboard.general.string { text = copied } }
+            Button("Paste", image: .docOnClipboard) { if let copied = UIPasteboard.general.string { text = copied } }
         }
         .onAppear { focused = true }
         .onChange(of: wrong) { if wrong { focused = true } }
@@ -175,7 +193,7 @@ struct BrandMark: View {
     let size: CGFloat
 
     var body: some View {
-        Image("BrandMark").resizable().frame(width: size, height: size).accessibilityHidden(true)
+        Image("BrandMark").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -183,12 +201,12 @@ struct Monogram: View {
     let name: String
     var icon: String?
     var size: CGFloat = 40
-    var fill = Theme.accent
+    var fill = Theme.main
     var flat = false
 
     var body: some View {
         Group {
-            if let icon { Image(systemName: icon).font(.system(size: size * 0.42, weight: .medium)) }
+            if let icon { Image(decorative: icon).font(.system(size: size * 0.42, weight: .medium)) }
             else { Text((name.first { $0.isLetter || $0.isNumber }.map(String.init) ?? "•").uppercased()).font(.system(size: size * 0.42, weight: .semibold)) }
         }
         .foregroundStyle(.white)
@@ -228,7 +246,7 @@ struct FailureCard: View {
     var body: some View {
         if let failure {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: failure.icon).font(.title2).foregroundStyle(.red).accessibilityHidden(true)
+                Image(decorative: failure.icon).font(.title2).foregroundStyle(.red).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: failure.title).font(.headline)
                     if !failure.text.isEmpty { Text(verbatim: failure.text).font(.subheadline).foregroundStyle(.secondary) }
@@ -264,21 +282,7 @@ private struct Refusal: ViewModifier {
 }
 
 struct Backdrop: View {
-    var body: some View {
-        MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.55, 0.5], [1, 0.4], [0, 1], [0.5, 1], [1, 1]], colors: Theme.glow)
-            .overlay {
-                // Out-of-focus lights. Drawn soft: a real blur of this size is paid for on every frame of a transition.
-                GeometryReader { space in
-                    let side = max(space.size.width, space.size.height)
-                    ForEach(Array(Theme.lights.enumerated()), id: \.offset) { _, light in
-                        Circle().fill(RadialGradient(colors: [light.color.opacity(0.13), light.color.opacity(0.05), .clear], center: .center, startRadius: 0, endRadius: side * light.size / 2))
-                            .frame(width: side * light.size, height: side * light.size)
-                            .position(x: space.size.width * light.at.x, y: space.size.height * light.at.y)
-                    }
-                }
-            }
-            .clipped().ignoresSafeArea().accessibilityHidden(true)
-    }
+    var body: some View { Theme.back.ignoresSafeArea().accessibilityHidden(true) }
 }
 
 extension View {
@@ -286,7 +290,7 @@ extension View {
 
     /// The shadow belongs to the shape, not to the text on it.
     func card() -> some View {
-        background { RoundedRectangle(cornerRadius: Theme.card).fill(Theme.cell).shadow(color: Color(red: 0.1, green: 0.15, blue: 0.35).opacity(0.10), radius: 14, y: 6) }
+        background { RoundedRectangle(cornerRadius: Theme.card).fill(Theme.cell).shadow(color: Color(red: 0.02, green: 0.07, blue: 0.19).opacity(0.12), radius: 1.5, y: 1) }
     }
 
     func tileShadow(_ on: Bool = true) -> some View { shadow(color: .black.opacity(on ? 0.14 : 0), radius: 5, y: 3) }
@@ -307,7 +311,7 @@ extension View {
     }
 
     /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
-    @ViewBuilder func glassButton(prominent: Bool = false, round: Bool = false) -> some View {
+    @ViewBuilder func glassButton(prominent: Bool = false, destructive: Bool = false, circle: Bool = false, fill: Color = Theme.main) -> some View {
         Group {
             if #available(iOS 26, *) {
                 if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
@@ -315,7 +319,8 @@ extension View {
                 if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
             }
         }
-        .buttonBorderShape(round ? .capsule : .roundedRectangle(radius: Theme.control))
+        .buttonBorderShape(circle ? .circle : .capsule)
+        .tint(prominent ? (destructive ? .red : fill) : nil)
     }
 
     /// Fills the screen and scrolls only when large text leaves no other way.

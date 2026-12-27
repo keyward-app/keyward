@@ -88,7 +88,7 @@ struct ImportView: View {
                 }
                 Spacer(minLength: 8)
                 if open.contains(i) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
+                    Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.title3)
                         .foregroundStyle(on ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
                 }
             }

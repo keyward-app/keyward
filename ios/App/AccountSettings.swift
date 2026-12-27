@@ -10,17 +10,17 @@ struct AccountSettingsView: View {
         List {
             AccountProfileSection()
             Section {
-                NavigationLink { ChangePasswordView() } label: { Label("Change the master password", systemImage: "key") }
-                NavigationLink { ChangeKdfView() } label: { Label("Password stretching (KDF)", systemImage: "cpu") }
+                NavigationLink { ChangePasswordView() } label: { Label("Change the master password", image: "key") }
+                NavigationLink { ChangeKdfView() } label: { Label("Password stretching (KDF)", image: "cpu") }
             }
             if model.account?.server.kind == .bitwarden {
                 Section {
-                    NavigationLink { TwoFactorView() } label: { Label("Two-step login", systemImage: "lock.shield") }
+                    NavigationLink { TwoFactorView() } label: { Label("Two-step login", image: "lock.shield") }
                 }
             }
             RecoverySettingsSection()
             Section {
-                NavigationLink { SessionsView() } label: { Label("Sessions", systemImage: "laptopcomputer.and.iphone") }
+                NavigationLink { SessionsView() } label: { Label("Sessions", image: "laptopcomputer.and.iphone") }
             }
             Section {
                 DeleteAccountRow()
@@ -48,7 +48,7 @@ private struct AccountProfileSection: View {
             } else if let p = profile {
                 LabeledContent("KDF") { Text(verbatim: kdfLabel(p.kdf)) }
                 if p.twoFactorEnabled {
-                    Label("Two-step login is on", systemImage: "checkmark.shield").foregroundStyle(.secondary)
+                    Label("Two-step login is on", image: "checkmark.shield").foregroundStyle(.secondary)
                 }
             }
             if let code { CodeRow(title: "Your code", code: code) }
@@ -320,7 +320,7 @@ private struct TwoFactorView: View {
                 }
             }
             Section {
-                Button { showRecovery = true } label: { Label("Recovery code", systemImage: "key.horizontal") }
+                Button { showRecovery = true } label: { Label("Recovery code", image: "key.horizontal") }
             }
         }
         .listSectionSpacing(.compact)
@@ -446,9 +446,9 @@ private struct AuthenticatorSetupView: View {
                             Unseen(s.key, touchable: true).font(.body.monospaced()).textSelection(.enabled)
                             Spacer(minLength: 0)
                             Button { Shared.copy(s.key) } label: {
-                                Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
+                                Image(decorative: "doc.on.doc").foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).accessibilityLabel(Text("Copy"))
                         }
                     } header: {
                         Text("Scan the QR code or copy the secret into your authenticator app.")
@@ -591,9 +591,9 @@ private struct RecoveryCodeView: View {
                         Unseen(code, touchable: true).font(.body.monospaced()).textSelection(.enabled)
                         Spacer(minLength: 0)
                         Button { Shared.copy(code) } label: {
-                            Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
+                            Image(decorative: "doc.on.doc").foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).accessibilityLabel(Text("Copy"))
                     }
                 } footer: {
                     Text("Save this code somewhere safe. It is the only way to get in if you lose all your two-step devices.")
@@ -646,7 +646,7 @@ private struct DeleteAccountRow: View {
 
     var body: some View {
         Button(role: .destructive) { showing = true } label: {
-            Label("Delete the account", systemImage: "trash").foregroundStyle(.red)
+            Label("Delete the account", image: "trash").foregroundStyle(.red)
         }
         .sheet(isPresented: $showing) {
             NavigationStack {

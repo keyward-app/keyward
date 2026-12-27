@@ -41,7 +41,7 @@ struct EditorView: View {
                     if let item {
                         NavigationLink { AttachmentsScreen(item: item) { $0() } } label: {
                             HStack {
-                                Label("Attachments", systemImage: "paperclip")
+                                Label("Attachments", image: "paperclip")
                                 Spacer()
                                 if !item.attachments.isEmpty { Text(item.attachments.count, format: .number).foregroundStyle(.secondary) }
                             }
@@ -73,7 +73,7 @@ struct EditorView: View {
                 .page().scrollDismissesKeyboard(.interactively).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
-                Label(title, systemImage: icon)
+                Label(title, image: icon)
                 Spacer()
                 if count > 0 { Text(count, format: .number).foregroundStyle(.secondary) }
             }
@@ -110,7 +110,7 @@ struct EditorView: View {
     }
 
     private func removal(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
-        Button(role: .destructive, action: action) { Label(title, systemImage: "trash").foregroundStyle(.red) }
+        Button(role: .destructive, action: action) { Label(title, image: "trash").foregroundStyle(.red) }
     }
 
     private var organization: Snapshot.Named? { model.snapshot?.organizations.first { $0.id == draft.organizationID } }
@@ -122,7 +122,7 @@ struct EditorView: View {
             draft.folderID = nil
         }) {
             ForEach(model.snapshot?.writableCollections(of: organization.id) ?? []) { Text(verbatim: $0.name).tag(Optional($0.id)) }
-        } label: { Label { Text(verbatim: organization.name) } icon: { Image(systemName: "building.2") } }
+        } label: { Label { Text(verbatim: organization.name) } icon: { Image(decorative: "building.2") } }
     }
 
     private var sites: some View {
@@ -150,7 +150,7 @@ struct EditorView: View {
                 Button("Text") { draft.fields.append(CustomField(kind: .text, name: "", value: "")) }
                 Button("Hidden") { draft.fields.append(CustomField(kind: .hidden, name: "", value: "")) }
                 Button("Checkbox") { draft.fields.append(CustomField(kind: .boolean, name: "", value: "false")) }
-            } label: { Label("Add a field", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+            } label: { Label("Add a field", image: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
         }
     }
 
@@ -212,13 +212,13 @@ struct EditorView: View {
     private func removable(_ remove: @escaping () -> Void, @ViewBuilder field: () -> some View) -> some View {
         HStack(spacing: 0) {
             field()
-            Button(action: remove) { Image(systemName: "minus.circle").foregroundStyle(.secondary).frame(width: 44, height: 44) }
+            Button(action: remove) { Image(decorative: "minus.circle").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                 .buttonStyle(.plain).accessibilityLabel(Text("Remove"))
         }
     }
 
     private func link(_ title: LocalizedStringKey, _ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: icon) }
+        Button(action: action) { Label(title, image: icon) }
     }
 
     private func save() {
