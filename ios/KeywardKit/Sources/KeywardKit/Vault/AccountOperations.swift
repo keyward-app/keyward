@@ -245,6 +245,14 @@ extension Vault {
 
     // MARK: - Bitwarden helpers
 
+    /// What the server takes as the master password. A wrong one is found here, before anything is sent.
+    func passwordHash(_ password: String) throws -> String {
+        switch account.server.kind {
+        case .bitwarden: try bwPasswordHash(password)
+        case .keyward: try kwAuthHash(password)
+        }
+    }
+
     /// Password hash as the Bitwarden server expects it: PBKDF2(masterKey, password, 1).
     private func bwPasswordHash(_ password: String) throws -> String {
         try backend.key(password: password, account: account) // local check first

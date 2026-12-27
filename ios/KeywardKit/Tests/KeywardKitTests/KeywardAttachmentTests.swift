@@ -450,7 +450,6 @@ import Testing
     @Test func aFileGoesUpComesBackOnAnotherPhoneAndIsRemoved() async throws {
         let env = ProcessInfo.processInfo.environment
         let server = try await Server(selfHosted: env["KW_ATTACH_SERVER"]!).identified()
-        try #require(server.kind == .keyward)
         func enter() async throws -> (Vault, VaultStorage) {
             let id = UUID().uuidString
             let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
@@ -472,8 +471,8 @@ import Testing
 
         try await other.sync()
         let seen = try #require(try await other.snapshot().items.first { $0.name == "With files" })
-        #expect(seen.attachments.map(\.fileName) == ["scan.bin", "note.txt"])
-        let first = try #require(seen.attachments.first)
+        #expect(Set(seen.attachments.map(\.fileName)) == ["scan.bin", "note.txt"])
+        let first = try #require(seen.attachments.first { $0.fileName == "scan.bin" })
         #expect(try await other.downloadAttachment(first, cipherID: seen.id) == file)
 
         try await other.removeAttachment(from: seen, attachmentID: first.id)

@@ -41,6 +41,10 @@ struct KeywardAPI: Sendable {
         try await data("GET", Self.root(server).appending(path: "icons").appending(path: domain).appending(path: "icon.png"), nil, token: token)
     }
 
+    func bankIcon(_ id: String, token: String) async throws -> Data {
+        try await data("GET", HTTP.path(Self.root(server), ["cards", "banks", id]).appending(path: "icon.png"), nil, token: token)
+    }
+
     private func post(_ path: String, _ body: JSON) async throws -> JSON { try await call("POST", [path], body) }
 
     // MARK: Attachment raw-byte operations
@@ -127,10 +131,10 @@ struct KeywardBackend: Backend {
         KeywardCrypto.hkdf(master.bytes, "keyward:auth").withBytes { Data($0).base64EncodedString() }
     }
 
-    static func privateKey(_ protected: String, key: SymmetricKeyPair, userID: String) throws -> Curve25519.KeyAgreement.PrivateKey {
+    static func privateKeys(_ protected: String, key: SymmetricKeyPair, userID: String) throws -> KeywardKeys {
         let pair = try KeywardCrypto.open(protected, key: key.enc.withBytes { SymmetricKey(data: $0) }, aad: Data(userID.utf8))
         guard pair.count == 64 else { throw CryptoError.badKeyLength(pair.count) }
-        return try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: pair.prefix(32))
+        return try KeywardKeys(agreement: .init(rawRepresentation: pair.prefix(32)), signing: .init(rawRepresentation: pair.suffix(32)))
     }
 
     func signIn(email: String, password: String, second: SecondFactor?, newDeviceCode: String?, known: Account?) async throws -> SignInStep {
@@ -140,7 +144,7 @@ struct KeywardBackend: Backend {
         let (tokens, protectedKey) = try await api.login(email: email, authHash: Self.authHash(master))
         let sync = try await sync(token: tokens.access)
         guard let id = sync["profile"]["user_id"].text else { throw APIError.unreadable }
-        _ = try Self.privateKey(protectedKey, key: key, userID: id)
+        _ = try Self.privateKeys(protectedKey, key: key, userID: id)
         let account = Account(id: id, email: email, server: api.server, kdf: kdf, protectedKey: protectedKey, privateKey: nil)
         return .done(Entry(account: account, tokens: tokens, remember: nil, key: key, sync: sync))
     }
@@ -186,10 +190,12 @@ struct KeywardBackend: Backend {
     }
 
     func icon(domain: String, token: String) async throws -> Data? { try await api.icon(domain: domain, token: token) }
+    func banks(prefix: String, token: String) async throws -> JSON { try await api.call("GET", ["cards", "bins", prefix], token: token) }
+    func bankIcon(_ id: String, token: String) async throws -> Data? { try await api.bankIcon(id, token: token) }
 
     func key(password: String, account: Account) throws -> SymmetricKeyPair {
         let key = Self.unlockKey(try MasterKey.derive(password: password, email: account.email, kdf: account.kdf))
-        do { _ = try Self.privateKey(account.protectedKey, key: key, userID: account.id) }
+        do { _ = try Self.privateKeys(account.protectedKey, key: key, userID: account.id) }
         catch CryptoError.macMismatch { throw APIError.badPassword }
         return key
     }
@@ -199,6 +205,6 @@ struct KeywardBackend: Backend {
     }
 
     func open(_ sync: JSON, key: SymmetricKeyPair, account: Account) throws -> any VaultContents {
-        KeywardContents(raw: sync, privateKey: try Self.privateKey(account.protectedKey, key: key, userID: account.id))
+        KeywardContents(raw: sync, keys: try Self.privateKeys(account.protectedKey, key: key, userID: account.id), userID: account.id)
     }
 }

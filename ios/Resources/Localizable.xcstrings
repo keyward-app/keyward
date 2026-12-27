@@ -221,12 +221,42 @@
         }
       }
     },
-    "Add Photo": {
+    "Take a photo": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добавить фото"
+            "value": "Снять фото"
+          }
+        }
+      }
+    },
+    "Scan a document": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканировать документ"
+          }
+        }
+      }
+    },
+    "Choose a photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать фото"
+          }
+        }
+      }
+    },
+    "Allow the camera in Settings.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите камеру в Настройках."
           }
         }
       }
@@ -1546,7 +1576,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Есть ключ доступа"
+            "value": "Есть пасскей"
           }
         }
       }
@@ -2596,7 +2626,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ключи доступа"
+            "value": "Пасскеи"
           }
         }
       }
@@ -2666,7 +2696,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пароли, ключи доступа и коды из keyward теперь видны над клавиатурой."
+            "value": "Пароли, пасскеи и коды из keyward теперь видны над клавиатурой."
           }
         }
       }
@@ -2886,7 +2916,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранить ключ доступа"
+            "value": "Сохранить пасскей"
           }
         }
       }
@@ -2937,6 +2967,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранено, но новая версия не загрузилась. Потяните вниз, чтобы обновить."
+          }
+        }
+      }
+    },
+    "Remove the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать пароль"
+          }
+        }
+      }
+    },
+    "Clear the password history": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить историю паролей"
+          }
+        }
+      }
+    },
+    "Delete all passkeys": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить все passkeys"
+          }
+        }
+      }
+    },
+    "After saving you will not be able to sign in with the deleted passkeys. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После сохранения войти с удалёнными passkeys не получится. Отменить это нельзя."
+          }
+        }
+      }
+    },
+    "Remove the one-time code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать одноразовый код"
           }
         }
       }
@@ -3966,7 +4046,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это не одноразовый код и не ключ доступа."
+            "value": "Это не одноразовый код и не пасскей."
           }
         }
       }
@@ -4066,7 +4146,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот ключ доступа от другого сайта."
+            "value": "Этот пасскей от другого сайта."
           }
         }
       }
@@ -4586,7 +4666,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "С ключом доступа"
+            "value": "С пасскеем"
           }
         }
       }
@@ -4686,7 +4766,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откроется страница вашего сервера: подтвердите вход ключом безопасности или ключом доступа."
+            "value": "Откроется страница вашего сервера: подтвердите вход ключом безопасности или пасскеем."
           }
         }
       }
@@ -5011,102 +5091,722 @@
         }
       }
     },
-    "A phrase has 24 words; %lld are filled in.": {
+    "Folders": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Во фразе 24 слова, а заполнено %lld."
+            "value": "Папки"
           }
         }
       }
     },
-    "Also write on the paper:": {
+    "This is not a one-time code, a passkey or an invitation.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ещё напишите на бумаге:"
+            "value": "Это не одноразовый код, не пасскей и не приглашение."
           }
         }
       }
     },
-    "Another device has just made its own phrase": {
+    "Move to another vault": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Другое устройство только что создало свою фразу"
+            "value": "Перенести в другой сейф"
           }
         }
       }
     },
-    "Check": {
+    "Move items to another vault": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверить"
+            "value": "Перенести записи в другой сейф"
           }
         }
       }
     },
-    "Checked": {
+    "Move items": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверена"
+            "value": "Перенос записей"
           }
         }
       }
     },
-    "Check the phrase": {
+    "Where to": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверить фразу"
+            "value": "Куда"
           }
         }
       }
     },
-    "Check the spelling of the words with these numbers.": {
+    "Move: %lld": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверьте, как написаны слова с этими номерами."
+            "value": "Перенести: %lld"
           }
         }
       }
     },
-    "Check that you took the right paper.": {
+    "The other members will no longer see these items.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверьте, ту ли бумагу вы взяли."
+            "value": "Остальные участники больше не увидят эти записи."
           }
         }
       }
     },
-    "Choose a new master password": {
+    "Everyone with access to that vault will see these items.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Придумайте новый мастер-пароль"
+            "value": "Эти записи увидят все, у кого есть доступ к тому сейфу."
           }
         }
       }
     },
-    "Close this screen and sign in with the new password. %@": {
+    "In the trash": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Закройте этот экран и войдите с новым паролем. %@"
+            "value": "В корзине"
+          }
+        }
+      }
+    },
+    "Move to folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переместить в папку"
+          }
+        }
+      }
+    },
+    "This item cannot be moved there: folders are open only to items of their own vault that you may edit.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сюда запись не переместить: в папку можно класть только записи её же сейфа, которые тебе разрешено менять."
+          }
+        }
+      }
+    },
+    "Site name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название сайта"
+          }
+        }
+      }
+    },
+    "Created": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создан"
+          }
+        }
+      }
+    },
+    "Display name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отображаемое имя"
+          }
+        }
+      }
+    },
+    "Shown when you choose a passkey. The site itself does not see the change.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видно при выборе пасскея. Сам сайт изменения не увидит."
+          }
+        }
+      }
+    },
+    "Delete the passkey": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пасскей"
+          }
+        }
+      }
+    },
+    "Delete the passkey?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пасскей?"
+          }
+        }
+      }
+    },
+    "You will not be able to sign in to the site with it. This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти с ним на сайт больше не получится. Отменить это нельзя."
+          }
+        }
+      }
+    },
+    "Move “%@” to the trash?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать «%@» в корзину?"
+          }
+        }
+      }
+    },
+    "It can be restored from there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оттуда можно восстановить."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить"
+          }
+        }
+      }
+    },
+    "Photo %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото %@"
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld из %2$lld"
+          }
+        }
+      }
+    },
+    "Media": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Медиа"
+          }
+        }
+      }
+    },
+    "PDF": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
+    "Texts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тексты"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Музыка"
+          }
+        }
+      }
+    },
+    "Archives": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архивы"
+          }
+        }
+      }
+    },
+    "Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы"
+          }
+        }
+      }
+    },
+    "Open %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть %@"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать"
+          }
+        }
+      }
+    },
+    "Deselect all": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять выбор"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить"
+          }
+        }
+      }
+    },
+    "Photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        }
+      }
+    },
+    "File": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл"
+          }
+        }
+      }
+    },
+    "Camera": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В очереди"
+          }
+        }
+      }
+    },
+    "No files yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов пока нет"
+          }
+        }
+      }
+    },
+    "Photos, scans and documents are encrypted like the passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото, сканы и документы шифруются так же, как пароли."
+          }
+        }
+      }
+    },
+    "Delete (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить (%lld)"
+          }
+        }
+      }
+    },
+    "Delete the selected files (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить выбранные файлы (%lld)?"
+          }
+        }
+      }
+    },
+    "This cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это нельзя отменить."
+          }
+        }
+      }
+    },
+    "%@ was not added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ не добавлен"
+          }
+        }
+      }
+    },
+    "Stop adding %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остановить загрузку %@"
+          }
+        }
+      }
+    },
+    "The vault was locked before all the files were added.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейф закрылся раньше, чем добавились все файлы."
+          }
+        }
+      }
+    },
+    "Restore (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить (%lld)"
+          }
+        }
+      }
+    },
+    "Empty the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить корзину"
+          }
+        }
+      }
+    },
+    "Delete “%@” forever?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@» навсегда?"
+          }
+        }
+      }
+    },
+    "Delete the items forever (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить записи навсегда (%lld)?"
+          }
+        }
+      }
+    },
+    "No passkeys": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пасскеев нет"
+          }
+        }
+      }
+    },
+    "Create one on a site and choose keyward to keep it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте пасскей на сайте и выберите keyward, чтобы сохранить его."
+          }
+        }
+      }
+    },
+    "Could not be read": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать"
+          }
+        }
+      }
+    },
+    "Delete the passkeys (%lld)?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пасскеи (%lld)?"
+          }
+        }
+      }
+    },
+    "Asks for the password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашивает пароль"
+          }
+        }
+      }
+    },
+    "File or item name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя файла или записи"
+          }
+        }
+      }
+    },
+    "Show the item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать запись"
+          }
+        }
+      }
+    },
+    "Files are added on the screen of an item.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлы добавляются на экране записи."
+          }
+        }
+      }
+    },
+    "Share (%lld)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить (%lld)"
+          }
+        }
+      }
+    },
+    "KeePass, read only": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KeePass, только чтение"
+          }
+        }
+      }
+    },
+    "Remove from the list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать из списка"
+          }
+        }
+      }
+    },
+    "Keyward or Bitwarden server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер Keyward или Bitwarden"
+          }
+        }
+      }
+    },
+    "Items: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записей: %lld"
+          }
+        }
+      }
+    },
+    "New organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая организация"
+          }
+        }
+      }
+    },
+    "An organization keeps items apart from the personal ones, to share them with others.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация держит записи отдельно от личных, чтобы делиться ими с другими."
+          }
+        }
+      }
+    },
+    "Organizations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организации"
+          }
+        }
+      }
+    },
+    "Organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация"
+          }
+        }
+      }
+    },
+    "You are the owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы владелец"
+          }
+        }
+      }
+    },
+    "Delete the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить организацию"
+          }
+        }
+      }
+    },
+    "Only its owner can delete it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить её может только владелец."
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи"
           }
         }
       }
@@ -5121,172 +5821,762 @@
         }
       }
     },
-    "Create a phrase": {
+    "The server sees this name. The items inside are encrypted.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Создать фразу"
+            "value": "Название видно серверу. Записи внутри зашифрованы."
           }
         }
       }
     },
-    "Create your recovery phrase": {
+    "Everything in it is deleted for all its members, past the trash. This cannot be undone.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Создайте фразу восстановления"
+            "value": "Всё, что в ней есть, удалится у всех участников, минуя корзину. Отменить нельзя."
           }
         }
       }
     },
-    "Each of them is in the list, but one is wrong, or two are swapped.": {
+    "Will be lost": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое из них есть в списке, но одно неверное или два стоят не на своих местах."
+            "value": "Пропадёт"
           }
         }
       }
     },
-    "I do not have it, make a new one": {
+    "Two-step code": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Её нет, создать новую"
+            "value": "Код двухэтапного входа"
           }
         }
       }
     },
-    "I have a recovery phrase": {
+    "General": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У меня есть фраза восстановления"
+            "value": "Общее"
           }
         }
       }
     },
-    "I have it on paper": {
+    "Can view": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Она у меня на бумаге"
+            "value": "Просмотр"
           }
         }
       }
     },
-    "I have written them down": {
+    "Can edit": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Слова записаны"
+            "value": "Изменение"
           }
         }
       }
     },
-    "If you forget your master password, these 24 words are the only way back to your vault. Nobody can reset it for you.": {
+    "Owner": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если вы забудете мастер-пароль, вернуться в хранилище можно будет только по этим 24 словам. Сбросить пароль за вас никто не сможет."
+            "value": "Владелец"
           }
         }
       }
     },
-    "It may have been replaced: look for a newer paper.": {
+    "Administrator": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Возможно, её заменили: поищите бумагу поновее."
+            "value": "Администратор"
           }
         }
       }
     },
-    "It no longer works. Create a new one.": {
+    "Member": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Она больше не действует. Создайте новую."
+            "value": "Участник"
           }
         }
       }
     },
-    "It opens %@. Nothing was changed.": {
+    "Your code": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Она открывает %@. Ничего не изменилось."
+            "value": "Ваш код"
           }
         }
       }
     },
-    "Make a new one": {
+    "Waiting for access": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Создать новую"
+            "value": "Ждут доступа"
           }
         }
       }
     },
-    "New master password": {
+    "You are waiting for access": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Новый мастер-пароль"
+            "value": "Вы ждёте доступа"
           }
         }
       }
     },
-    "No account has this phrase.": {
+    "Whoever invited you opens this organization and lets you in. Tell them this code by voice or in person.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ни у одного аккаунта нет такой фразы."
+            "value": "Тот, кто вас пригласил, открывает эту организацию и впускает вас. Скажите ему этот код голосом или при встрече."
           }
         }
       }
     },
-    "Not checked yet": {
+    "Finish changing the keys": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ещё не проверена"
+            "value": "Закончить смену ключей"
           }
         }
       }
     },
-    "Not created": {
+    "Someone lost access and may still know the old keys.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не создана"
+            "value": "Кто-то лишился доступа, но может помнить старые ключи."
           }
         }
       }
     },
-    "Not in the word list: %@": {
+    "Compare the codes and let in": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет в списке слов: %@"
+            "value": "Сверить коды и впустить"
+          }
+        }
+      }
+    },
+    "Members": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Участники"
+          }
+        }
+      }
+    },
+    "Invite": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пригласить"
+          }
+        }
+      }
+    },
+    "Works until %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действует до %@"
+          }
+        }
+      }
+    },
+    "Cancel the invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить приглашение"
+          }
+        }
+      }
+    },
+    "Unused invitations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неиспользованные приглашения"
+          }
+        }
+      }
+    },
+    "Leave the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти из организации"
+          }
+        }
+      }
+    },
+    "Leave the organization?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти из организации?"
+          }
+        }
+      }
+    },
+    "Leave": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти"
+          }
+        }
+      }
+    },
+    "Its items disappear from your devices. Only a new invitation brings you back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Её записи исчезнут с ваших устройств. Вернуться можно только по новому приглашению."
+          }
+        }
+      }
+    },
+    "you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "вы"
+          }
+        }
+      }
+    },
+    "The keys were replaced": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи подменены"
+          }
+        }
+      }
+    },
+    "It must be the same as on their screen.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он должен совпадать с кодом на экране этого человека."
+          }
+        }
+      }
+    },
+    "Role": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Роль"
+          }
+        }
+      }
+    },
+    "Administrators invite and remove people.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы приглашают и удаляют людей."
+          }
+        }
+      }
+    },
+    "Collections": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коллекции"
+          }
+        }
+      }
+    },
+    "Make the owner": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать владельцем"
+          }
+        }
+      }
+    },
+    "You stay as an administrator.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы останетесь администратором."
+          }
+        }
+      }
+    },
+    "Hand the organization over?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать организацию?"
+          }
+        }
+      }
+    },
+    "Hand over": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать"
+          }
+        }
+      }
+    },
+    "Only %@ will be able to delete the organization or give it back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить организацию или вернуть её вам сможет только %@."
+          }
+        }
+      }
+    },
+    "Remove from the organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из организации"
+          }
+        }
+      }
+    },
+    "Remove %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %@?"
+          }
+        }
+      }
+    },
+    "The keys of the collections change at once. What was already seen or copied stays known: change those passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи коллекций сразу сменятся. То, что человек уже видел или скопировал, он знает: эти пароли лучше сменить."
+          }
+        }
+      }
+    },
+    "Call them or meet: the page of the organization on their screen shows the same code. If it differs, someone stands between you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позвоните или встретьтесь: на странице организации у этого человека тот же код. Если он другой, между вами кто-то стоит."
+          }
+        }
+      }
+    },
+    "The codes match, let in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды совпали, впустить"
+          }
+        }
+      }
+    },
+    "Invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение"
+          }
+        }
+      }
+    },
+    "Works for": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действует"
+          }
+        }
+      }
+    },
+    "Create a link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ссылку"
+          }
+        }
+      }
+    },
+    "Works once, until %@. The link is not kept: it is shown only now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сработает один раз, до %@. Ссылка не хранится: она видна только сейчас."
+          }
+        }
+      }
+    },
+    "Codes to compare": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды для сверки"
+          }
+        }
+      }
+    },
+    "The person sees the same ones before joining. Tell them by voice or in another chat, not where you send the link.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человек увидит такие же перед вступлением. Скажите их голосом или в другом чате, не там, куда шлёте ссылку."
+          }
+        }
+      }
+    },
+    "Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка"
+          }
+        }
+      }
+    },
+    "The person who invites you has the link and the QR code.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка и QR-код есть у того, кто вас приглашает."
+          }
+        }
+      }
+    },
+    "Join": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить"
+          }
+        }
+      }
+    },
+    "Join an organization": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить в организацию"
+          }
+        }
+      }
+    },
+    "Who invites": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто приглашает"
+          }
+        }
+      }
+    },
+    "Ask the person who invites you to read theirs. If they differ, do not join. Items appear after they let you in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попросите пригласившего прочитать свои. Если они отличаются, не вступайте. Записи появятся, когда он вас впустит."
+          }
+        }
+      }
+    },
+    "Join by invitation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вступить по приглашению"
+          }
+        }
+      }
+    },
+    "This is not an invitation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не приглашение."
+          }
+        }
+      }
+    },
+    "This is not a link of an invitation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не ссылка-приглашение."
+          }
+        }
+      }
+    },
+    "This invitation is from %@, another server than this account's.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение с сервера %@, а этот аккаунт на другом."
+          }
+        }
+      }
+    },
+    "The invitation was used, cancelled or is out of date. Ask for a new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение уже использовано, отменено или устарело. Попросите новое."
+          }
+        }
+      }
+    },
+    "The invitation was changed on its way. Do not join: ask for a new one in another chat.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашение изменили по дороге. Не вступайте: попросите новое в другом чате."
+          }
+        }
+      }
+    },
+    "You are already in this organization.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы уже в этой организации."
+          }
+        }
+      }
+    },
+    "The server gives other keys for %@ than before. Nothing is shared with them: someone may pretend to be them.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер выдаёт для %@ не те ключи, что раньше. Доступ не выдан: возможно, кто-то выдаёт себя за этого человека."
+          }
+        }
+      }
+    },
+    "Some items do not open, so the keys cannot be changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые записи не открываются, поэтому сменить ключи нельзя."
+          }
+        }
+      }
+    },
+    "Suspended": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ приостановлен"
+          }
+        }
+      }
+    },
+    "This server shows the other members to administrators only.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальных участников этот сервер показывает только администраторам."
+          }
+        }
+      }
+    },
+    "Administrators of this server see every collection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы на этом сервере видят все коллекции."
+          }
+        }
+      }
+    },
+    "What was already seen or copied stays known: change those passwords.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что человек уже видел или скопировал, он знает: смените эти пароли."
+          }
+        }
+      }
+    },
+    "Call them or meet: the settings of their account show the same words, in keyward as “Your code”, in Bitwarden as the fingerprint phrase. If they differ, someone stands between you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позвоните или встретьтесь: в настройках аккаунта у человека те же слова, в keyward это «Ваш код», в Bitwarden «фраза отпечатка». Если слова другие, между вами кто-то стоит."
+          }
+        }
+      }
+    },
+    "Administrators invite and remove people and see every collection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Администраторы приглашают и исключают людей и видят все коллекции."
+          }
+        }
+      }
+    },
+    "After they accept, come back here, compare the words and let them in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда человек примет приглашение, вернитесь сюда, сверьте слова и впустите его."
+          }
+        }
+      }
+    },
+    "Whoever lets you into an organization sees the same code. Tell it by voice or in person.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тот, кто впускает вас в организацию, видит такой же код. Назовите его голосом или при встрече."
+          }
+        }
+      }
+    },
+    "The connection was lost: it is not known whether the new password was saved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь оборвалась: неизвестно, сохранился ли новый пароль"
+          }
+        }
+      }
+    },
+    "Word %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слово %lld"
+          }
+        }
+      }
+    },
+    "Recovery phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фраза восстановления"
+          }
+        }
+      }
+    },
+    "Check the spelling of the words with these numbers.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, как написаны слова с этими номерами."
+          }
+        }
+      }
+    },
+    "Check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
           }
         }
       }
@@ -5301,32 +6591,282 @@
         }
       }
     },
-    "Open the vault for now": {
+    "The phrase is right. This is the account %@. All other devices will be signed out, and the second factor will be turned off. Only this phrase will keep working: any other one stops.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пока открыть хранилище"
+            "value": "Фраза верная. Это аккаунт %@. На всех других устройствах придётся войти заново, второй фактор выключится. Дальше будет работать только эта фраза: другие, если они есть, перестанут."
           }
         }
       }
     },
-    "Recover your vault": {
+    "No account has this phrase.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Восстановление доступа"
+            "value": "Ни у одного аккаунта нет такой фразы."
           }
         }
       }
     },
-    "Recovery phrase": {
+    "Also write on the paper:": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фраза восстановления"
+            "value": "Ещё напишите на бумаге:"
+          }
+        }
+      }
+    },
+    "Type the 24 words of your recovery phrase. You do not need your old password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите 24 слова фразы восстановления. Старый пароль не нужен."
+          }
+        }
+      }
+    },
+    "Type it once from your paper, so that you know it opens your vault.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите её один раз с бумаги, чтобы убедиться, что она открывает хранилище."
+          }
+        }
+      }
+    },
+    "Try again with the same phrase. %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите с той же фразой. %@"
+          }
+        }
+      }
+    },
+    "Close this screen and sign in with the new password. %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закройте этот экран и войдите с новым паролем. %@"
+          }
+        }
+      }
+    },
+    "Each of them is in the list, but one is wrong, or two are swapped.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждое из них есть в списке, но одно неверное или два стоят не на своих местах."
+          }
+        }
+      }
+    },
+    "Choose a new master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Придумайте новый мастер-пароль"
+          }
+        }
+      }
+    },
+    "Not checked yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не проверена"
+          }
+        }
+      }
+    },
+    "Save and open my vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить и открыть хранилище"
+          }
+        }
+      }
+    },
+    "Create a phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать фразу"
+          }
+        }
+      }
+    },
+    "These words are not a phrase together": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вместе эти слова не образуют фразу"
+          }
+        }
+      }
+    },
+    "If you forget your master password, these 24 words are the only way back to your vault. Nobody can reset it for you.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если вы забудете мастер-пароль, вернуться в хранилище можно будет только по этим 24 словам. Сбросить пароль за вас никто не сможет."
+          }
+        }
+      }
+    },
+    "I do not have it, make a new one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Её нет, создать новую"
+          }
+        }
+      }
+    },
+    "Make a new one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать новую"
+          }
+        }
+      }
+    },
+    "The new password is set, but signing in failed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пароль сохранён, но войти не удалось"
+          }
+        }
+      }
+    },
+    "Show my 24 words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать 24 слова"
+          }
+        }
+      }
+    },
+    "Check that you took the right paper.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, ту ли бумагу вы взяли."
+          }
+        }
+      }
+    },
+    "Write down these 24 words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запишите эти 24 слова"
+          }
+        }
+      }
+    },
+    "These words were not saved. Close this screen and start again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти слова не сохранены. Закройте экран и начните заново."
+          }
+        }
+      }
+    },
+    "New master password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый мастер-пароль"
+          }
+        }
+      }
+    },
+    "I have it on paper": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она у меня на бумаге"
+          }
+        }
+      }
+    },
+    "This proves that what you wrote down really opens your vault.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Так вы убедитесь, что записанное действительно открывает хранилище."
+          }
+        }
+      }
+    },
+    "Not in the word list: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет в списке слов: %@"
+          }
+        }
+      }
+    },
+    "Checked": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверена"
+          }
+        }
+      }
+    },
+    "This took too long. Try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошло слишком много времени. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Check the phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить фразу"
           }
         }
       }
@@ -5351,172 +6891,12 @@
         }
       }
     },
-    "Save and open my vault": {
+    "It no longer works. Create a new one.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранить и открыть хранилище"
-          }
-        }
-      }
-    },
-    "Show my 24 words": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать 24 слова"
-          }
-        }
-      }
-    },
-    "Show the words again": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать слова ещё раз"
-          }
-        }
-      }
-    },
-    "The new password is set, but signing in failed": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Новый пароль сохранён, но войти не удалось"
-          }
-        }
-      }
-    },
-    "The phrase is right. This is the account %@. All other devices will be signed out, and the second factor will be turned off. Only this phrase will keep working: any other one stops.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фраза верная. Это аккаунт %@. На всех других устройствах придётся войти заново, второй фактор выключится. Дальше будет работать только эта фраза: другие, если они есть, перестанут."
-          }
-        }
-      }
-    },
-    "The phrase itself is right. Do not throw the paper away.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сама фраза верная. Не выбрасывайте бумагу."
-          }
-        }
-      }
-    },
-    "The server's copy of the key does not open": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копия ключа на сервере не открывается"
-          }
-        }
-      }
-    },
-    "These words are not a phrase together": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вместе эти слова не образуют фразу"
-          }
-        }
-      }
-    },
-    "These words were not saved. Close this screen and start again.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Эти слова не сохранены. Закройте экран и начните заново."
-          }
-        }
-      }
-    },
-    "This is a valid phrase, but not the new one.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фраза правильная, но это не новая."
-          }
-        }
-      }
-    },
-    "This phrase is of another account": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Это фраза от другого аккаунта"
-          }
-        }
-      }
-    },
-    "This phrase was replaced on another device.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Эту фразу заменили на другом устройстве."
-          }
-        }
-      }
-    },
-    "This proves that what you wrote down really opens your vault.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Так вы убедитесь, что записанное действительно открывает хранилище."
-          }
-        }
-      }
-    },
-    "This took too long. Try again.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Прошло слишком много времени. Попробуйте ещё раз."
-          }
-        }
-      }
-    },
-    "Type it once from your paper, so that you know it opens your vault.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите её один раз с бумаги, чтобы убедиться, что она открывает хранилище."
-          }
-        }
-      }
-    },
-    "Type the 24 words of your recovery phrase. You do not need your old password.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите 24 слова фразы восстановления. Старый пароль не нужен."
-          }
-        }
-      }
-    },
-    "Type the new one once from your paper. Until then the phrase you checked before works too, so keep both papers.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите новую фразу один раз с бумаги. До этого действует и прежняя, поэтому храните обе бумаги."
+            "value": "Она больше не действует. Создайте новую."
           }
         }
       }
@@ -5531,32 +6911,22 @@
         }
       }
     },
-    "Word %lld": {
+    "This is a valid phrase, but not the new one.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Слово %lld"
+            "value": "Фраза правильная, но это не новая."
           }
         }
       }
     },
-    "Write down these 24 words": {
+    "The server's copy of the key does not open": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запишите эти 24 слова"
-          }
-        }
-      }
-    },
-    "You will get 24 new words. A phrase you have checked before keeps working until you have checked the new one.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вы получите 24 новых слова. Прежняя проверенная фраза действует, пока вы не проверите новую."
+            "value": "Копия ключа на сервере не открывается"
           }
         }
       }
@@ -5571,22 +6941,162 @@
         }
       }
     },
-    "The connection was lost: it is not known whether the new password was saved": {
+    "Show the words again": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Связь оборвалась: неизвестно, сохранился ли новый пароль"
+            "value": "Показать слова ещё раз"
           }
         }
       }
     },
-    "Try again with the same phrase. %@": {
+    "Create your recovery phrase": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Повторите с той же фразой. %@"
+            "value": "Создайте фразу восстановления"
+          }
+        }
+      }
+    },
+    "It opens %@. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она открывает %@. Ничего не изменилось."
+          }
+        }
+      }
+    },
+    "This phrase is of another account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это фраза от другого аккаунта"
+          }
+        }
+      }
+    },
+    "Not created": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не создана"
+          }
+        }
+      }
+    },
+    "This phrase was replaced on another device.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эту фразу заменили на другом устройстве."
+          }
+        }
+      }
+    },
+    "It may have been replaced: look for a newer paper.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возможно, её заменили: поищите бумагу поновее."
+          }
+        }
+      }
+    },
+    "The phrase itself is right. Do not throw the paper away.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сама фраза верная. Не выбрасывайте бумагу."
+          }
+        }
+      }
+    },
+    "You will get 24 new words. A phrase you have checked before keeps working until you have checked the new one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы получите 24 новых слова. Прежняя проверенная фраза действует, пока вы не проверите новую."
+          }
+        }
+      }
+    },
+    "Type the new one once from your paper. Until then the phrase you checked before works too, so keep both papers.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите новую фразу один раз с бумаги. До этого действует и прежняя, поэтому храните обе бумаги."
+          }
+        }
+      }
+    },
+    "I have written them down": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова записаны"
+          }
+        }
+      }
+    },
+    "Recover your vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление доступа"
+          }
+        }
+      }
+    },
+    "I have a recovery phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У меня есть фраза восстановления"
+          }
+        }
+      }
+    },
+    "A phrase has 24 words; %lld are filled in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Во фразе 24 слова, а заполнено %lld."
+          }
+        }
+      }
+    },
+    "Open the vault for now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока открыть хранилище"
+          }
+        }
+      }
+    },
+    "Another device has just made its own phrase": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое устройство только что создало свою фразу"
           }
         }
       }

@@ -101,7 +101,7 @@ extension Item {
     init?(keyward raw: JSON, in vault: KeywardContents.Place) {
         guard let id = raw["id"].text, let type = raw["item_type"].text else { return nil }
         let kind = ItemKind.allCases.first { $0.keyward == type } ?? .note
-        let record = KeywardRecord(raw: raw, vaultID: vault.id, type: type, kind: kind, id: id, key: vault.key)
+        let record = KeywardRecord(raw: raw, vaultID: vault.id, type: type, kind: kind, id: id, key: vault.key(ofVersion: raw["key_version"]))
         guard let payload = record.payload() else { return nil }
         self.init(
             id: id, kind: kind, name: payload["name"].text ?? payload["username"].text ?? "",
@@ -137,6 +137,12 @@ extension Item {
         if payload["username"].text == nil, let name = passkey.userName, !name.isEmpty { payload["username"] = .string(name) }
         return payload
     }
+
+    func payload(removing credentialID: String) throws -> JSON {
+        var payload = try openPayload()
+        payload["passkeys"] = .array(payload["passkeys"].array.filter { Passkey(record: $0) { $0 }?.credentialID != credentialID })
+        return payload
+    }
 }
 
 extension ItemDraft {
@@ -163,6 +169,13 @@ extension ItemDraft {
             put("url", uris.first ?? "")
             if uris.count > 1 || !payload["urls"].array.isEmpty { payload["urls"] = .array(uris.dropFirst().map(JSON.string)) }
         }
+
+        if !removedPasskeys.isEmpty {
+            payload["passkeys"] = .array(payload["passkeys"].array.filter { record in
+                Passkey(record: record) { $0 }.map { !removedPasskeys.contains($0.credentialID) } ?? true
+            })
+        }
+        if forgetsHistory { payload["password_history"] = [] }
 
         if original == nil, kind == .login {
             if !passkeys.isEmpty { payload["passkeys"] = .array(try passkeys.map { try $0.record { $0 } }) }

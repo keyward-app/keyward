@@ -27,7 +27,7 @@ struct NewItemMenu: View {
     let place: Place
     @Binding var new: EditorSeed?
     var generate: (() -> Void)?
-    var folder: (() -> Void)?
+    var folders: (() -> Void)?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -36,8 +36,8 @@ struct NewItemMenu: View {
                 Button { new = place.draft(kind, model).map { EditorSeed(draft: $0) } } label: { Label(kind.single, systemImage: kind.icon) }
                     .disabled(place.draft(kind, model) == nil)
             }
-            if generate != nil || folder != nil { Divider() }
-            if let folder { Button("New folder", systemImage: "folder.badge.plus", action: folder) }
+            if generate != nil || folders != nil { Divider() }
+            if let folders { Button("Folders", systemImage: "folder", action: folders) }
             if let generate { Button("Generate a password", systemImage: "wand.and.stars", action: generate) }
         } label: { Image(systemName: "plus") }
         .accessibilityLabel(Text("New item"))
@@ -56,25 +56,22 @@ extension ItemKind {
     }
 }
 
-/// Whose items: the title. Folders first, then the items used most, on pages like the phone's own home screen.
+/// Whose items: the title. Folders first, then the items outside them, on pages like the phone's own home screen.
 struct HomeView: View {
     private enum Cell: Identifiable {
         case folder(FolderTile), item(Item)
 
         var id: String {
             switch self {
-            case .folder(let tile):
-                switch tile.place {
-                case .folder(let named), .collection(let named): "folder " + named.id
-                case .all, .trash: ""
-                }
+            case .folder(let tile): "folder " + (tile.place.folderID ?? "")
             case .item(let item): item.id
             }
         }
     }
 
     private struct Opened: Equatable {
-        let place: Place
+        /// Not the place itself: that one changes with the folder's name.
+        let id: String?
         let from: UnitPoint
     }
 
@@ -82,9 +79,20 @@ struct HomeView: View {
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
     @State private var new: EditorSeed?
     @State private var page = 0
-    @State private var edit: FolderEdit?
     @State private var generating = false
+    @State private var scanning = false
+    @State private var filter: ItemKind?
     @State private var opened: Opened?
+    /// The item grown to be renamed.
+    @State private var grown: String?
+    @State private var managing = false
+    @State private var listing = false
+    @State private var target: Place?
+    @State private var overHome = false
+    /// An item is being dragged: the trash is up from below, and gone with the release.
+    @State private var dragging = false
+    @State private var arranging = false
+    @State private var shown: String?
     @Environment(\.accessibilityReduceMotion) private var still
 
     private static let maxPages = 3
@@ -102,57 +110,91 @@ struct HomeView: View {
 
     var body: some View {
         @Bindable var model = model
-        let tiles = model.folderTiles, open = opened.flatMap { opened in tiles.first { $0.place == opened.place } }
+        // An empty folder stays in the list of folders. One that is open stays open while its last item leaves.
+        let tiles = model.folderTiles.filter { !$0.items.isEmpty || $0.place.folderID == opened?.id }, open = opened.flatMap { opened in tiles.first { $0.place.folderID == opened.id } }
+        let item = grown.flatMap { id in model.items.first { $0.id == id && !$0.isTrashed } }, covered = open != nil || item != nil
         ZStack {
-            springboard(tiles.map(Cell.folder) + model.byUse(model.shown).map(Cell.item), folders: tiles.count)
-                .blur(radius: open == nil ? 0 : 14).opacity(open == nil ? 1 : 0.5)
-                .allowsHitTesting(open == nil).accessibilityHidden(open != nil)
+            springboard(tiles)
+                .blur(radius: covered ? 18 : 0).opacity(covered ? 0.8 : 1)
+                .allowsHitTesting(!covered).accessibilityHidden(covered)
             if let open, let opened {
-                FolderPanel(tile: open) { show(nil) }
+                FolderPanel(tile: open, arranging: $arranging, choose: choose) { show(nil) }
+                    .blur(radius: item == nil ? 0 : 14).opacity(item == nil ? 1 : 0.4).allowsHitTesting(item == nil).accessibilityHidden(item != nil)
                     .transition(still ? .opacity : .scale(scale: 0.15, anchor: opened.from).combined(with: .opacity))
             }
+            if let item { ItemPanel(item: item) { grow(nil) }.transition(still ? .opacity : .scale(scale: 0.4).combined(with: .opacity)) }
         }
         .page().navigationTitle(Text(verbatim: title(model.space))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { Task { await model.lockByHand() } } label: { Image(systemName: "lock") }.accessibilityLabel(Text("Lock"))
             }
+            if !arranging {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code"))
+                }
+            }
             if !organizations.isEmpty {
                 ToolbarTitleMenu {
                     Picker("Vault", selection: $model.space) {
-                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
                         Label(title(.personal), systemImage: "person").tag(Space.personal)
                         ForEach(organizations) { Label(title(.organization($0)), systemImage: "building.2").tag(Space.organization($0)) }
+                        Label(title(.all), systemImage: "square.stack").tag(Space.all)
                     }
+                    Button("Organizations", systemImage: "gearshape") { listing = true }
+                }
+            }
+            if !arranging {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }.accessibilityLabel(Text("Settings"))
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
-                else { NewItemMenu(place: .all, new: $new, generate: { generating = true }, folder: ownsFolders ? { edit = .create } : nil) }
+                if arranging { Button { grow(nil); arranging = false } label: { Image(systemName: "checkmark") }.accessibilityLabel(Text("Done")) }
+                else if let open { if open.place.draft(.login, model) != nil { NewItemMenu(place: open.place, new: $new) } }
+                else { NewItemMenu(place: .all, new: $new, generate: { generating = true }) { managing = true } }
             }
         }
-        .onChange(of: model.space) { (page, opened) = (0, nil) }
-        .navigationDestination(for: Place.self) { PlaceView(place: $0) }
-        .navigationDestination(for: String.self) { ItemView(id: $0) }
+        .onChange(of: model.space) { (page, opened, grown, arranging, filter) = (0, nil, nil, false, nil) }
+        .onChange(of: filter) { page = 0 }
+        .onChange(of: dragging) { if dragging { arranging = true } }
+        .onDisappear { arranging = false }
+        .sensoryFeedback(trigger: arranging) { _, now in now ? .impact : nil }
+        .navigationDestination(item: $shown) { ItemView(id: $0) }
+        .navigationDestination(isPresented: $managing) { FoldersView() }
+        .navigationDestination(isPresented: $listing) { OrganizationsView() }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
+        .scansCodes(isPresented: $scanning)
         .sheet(isPresented: $generating) {
             NavigationStack {
                 GeneratorView().navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { generating = false } } }
             }
         }
-        .folderEditing($edit)
     }
-
-    private var ownsFolders: Bool { model.space == .all || model.space == .personal }
 
     private func show(_ next: Opened?) {
         withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { opened = next }
     }
 
+    private func grow(_ id: String?) {
+        withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.12)) { grown = id }
+    }
+
+    /// A touched item opens; while icons are arranged, it grows to be renamed.
+    private func choose(_ item: Item) {
+        if !arranging { shown = item.id } else if item.canEdit { grow(item.id) }
+    }
+
     /// Fills the space it has; the scroll view is there for pull to sync.
-    private func springboard(_ cells: [Cell], folders: Int) -> some View {
-        GeometryReader { space in
+    private func springboard(_ tiles: [FolderTile]) -> some View {
+        let present = Set(model.shown.map(\.kind)), kinds = [ItemKind.login, .card, .note, .identity, .sshKey].filter(present.contains)
+        let kind = filter.flatMap { present.contains($0) ? $0 : nil }
+        // One kind is taken out of the folders too, and goes on for as many pages as it needs.
+        let cells = kind.map { kind in model.byUse(model.shown.filter { $0.kind == kind }).map(Cell.item) } ?? tiles.map(Cell.folder) + model.byUse(model.loose).map(Cell.item)
+        // Without the slider nothing else leads to the items past the last page.
+        let folders = kind == nil && kinds.count > 1 ? tiles.count : cells.count
+        return GeometryReader { space in
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
@@ -161,12 +203,22 @@ struct HomeView: View {
                             ContentUnavailableView("The vault is empty", systemImage: "lock.square", description: Text("Add the first item with the plus button."))
                         } else { ContentUnavailableView("Nothing here", systemImage: "tray") }
                     }
-                    .frame(maxHeight: .infinity)
-                    Card {
-                        PlaceRow(place: .all, count: model.shown.count)
-                        PlaceRow(place: .trash, count: model.trash.count)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // As tall as the trash that comes up here.
+                    Group { if kinds.count > 1 { KindSlider(kinds: kinds, chosen: Binding { kind } set: { filter = $0 }) } else { Color.clear } }
+                    .frame(maxWidth: .infinity).frame(height: 84).contentShape(.rect).onTapGesture { arranging = false }
+                    .opacity(dragging ? 0 : 1)
+                    .overlay { if dragging { TrashZone(items: model.trash, targeted: target == .trash).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) } }
+                    .padding(.horizontal, 16).padding(.bottom, 12).contentShape(.rect)
+                    .takesItems(on: .trash) { over in
+                        if over { target = .trash } else if target == .trash { target = nil }
                     }
-                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    .task(id: overHome || target != nil) {
+                        let over = overHome || target != nil
+                        // Between two targets there is a moment over neither.
+                        if !over, (try? await Task.sleep(for: .milliseconds(200))) == nil { return }
+                        withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.2)) { dragging = over }
+                    }
                 }
                 .frame(width: space.size.width, height: space.size.height)
             }
@@ -176,53 +228,80 @@ struct HomeView: View {
 
     /// Items stop at a few pages, folders never do: there is no other way to them.
     private func pages(_ cells: [Cell], _ folders: Int, _ height: CGFloat) -> some View {
-        let row: CGFloat = 104, rows = max(1, Int((height - 36) / row)), perPage = rows * 4
+        // As many rows as fit with air between them, drawn out to the slider below.
+        let top: CGFloat = 10, dots: CGFloat = 18, space = height - top - dots
+        let rows = max(1, Int(space / (TileCell<EmptyView>.least + 3))), row = space / CGFloat(rows), perPage = rows * 4
         func filled(_ count: Int) -> Int { (count + perPage - 1) / perPage }
         let pages = min(max(Self.maxPages, filled(folders)), filled(cells.count))
         return VStack(spacing: 0) {
             TabView(selection: $page) {
                 ForEach(0..<pages, id: \.self) { index in
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 0) {
                         ForEach(Array(cells.dropFirst(index * perPage).prefix(perPage).enumerated()), id: \.element.id) { at, cell in
                             switch cell {
-                            case .item(let item): NavigationLink(value: item.id) { ItemCell(item: item) }.buttonStyle(Press())
+                            case .item(let item): ItemTile(item: item, arranging: $arranging, open: choose)
                             case .folder(let tile):
-                                Button { show(Opened(place: tile.place, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile) }
-                                    .buttonStyle(Press())
-                                    .contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+                                HoldButton(arranging: $arranging) { show(Opened(id: tile.place.folderID, from: UnitPoint(x: (CGFloat(at % 4) + 0.5) / 4, y: (CGFloat(at / 4) + 0.4) * row / height))) } label: { FolderCell(tile: tile, targeted: target == tile.place, swaying: arranging) }
+                                    .takesItems(on: tile.place) { over in
+                                        if over { target = tile.place } else if target == tile.place { target = nil }
+                                    }
                             }
                         }
                     }
-                    .padding(.horizontal, 12).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top).tag(index)
+                    .environment(\.tileHeight, row)
+                    .padding(.horizontal, 16).padding(.top, top).frame(maxHeight: .infinity, alignment: .top).contentShape(.rect)
+                    .onTapGesture { arranging = false }
+                    // Each page is a hosting view of its own: a drag over it never reaches a target outside the pages.
+                    .takesItems(on: nil) { overHome = $0 }
+                    .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             HStack(spacing: 8) {
-                if pages > 1 {
+                if pages > 8 { Text(verbatim: "\(page + 1) / \(pages)").font(.caption2).monospacedDigit().foregroundStyle(.secondary) }
+                else if pages > 1 {
                     ForEach(0..<pages, id: \.self) { Circle().fill(Color.primary.opacity($0 == page ? 0.8 : 0.2)).frame(width: 7, height: 7) }
                 }
             }
-            .frame(height: 28).accessibilityHidden(true)
+            .frame(height: dots).accessibilityHidden(true)
         }
     }
 }
+
+/// The icon alone out of the whole tile: what rises under a held finger, as on the phone's own home screen.
+struct IconShape: Shape {
+    static let size: CGFloat = 60, corner = size * 0.24
+
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: CGRect(x: rect.midX - Self.size / 2, y: rect.minY, width: Self.size, height: Self.size), cornerRadius: Self.corner, style: .continuous)
+    }
+}
+
+extension EnvironmentValues { @Entry var tileHeight: CGFloat = 100 }
 
 /// An icon with its name under it, and a smaller line that tells namesakes apart.
 struct TileCell<Icon: View>: View {
     let title: String
     let tag: String?
     @ViewBuilder let icon: Icon
+    @Environment(\.tileHeight) private var height
+
+    /// The icon and both lines, with nothing to spare.
+    static var least: CGFloat {
+        IconShape.size + 5 + UIFont.preferredFont(forTextStyle: .caption1).lineHeight + UIFont.preferredFont(forTextStyle: .caption2).lineHeight
+    }
 
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 6) {
             icon
-            VStack(spacing: 0) {
+            VStack(spacing: -1) {
                 Text(verbatim: title).font(.caption).lineLimit(1)
                 if let tag { Text(verbatim: tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
             }
             .padding(.horizontal, 2)
         }
-        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: 104, alignment: .top).contentShape(.rect)
+        .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: height, alignment: .top).contentShape(.rect)
+            .contentShape([.dragPreview, .contextMenuPreview], IconShape())
     }
 }
 
@@ -230,8 +309,56 @@ struct ItemCell: View {
     let item: Item
 
     var body: some View {
-        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: 62) }
+        TileCell(title: item.label.title, tag: item.label.tag) { ItemIcon(item: item, size: IconShape.size) }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: item.name))
+    }
+}
+
+/// An item on the home screen or in an open folder: a touch opens it, a held one is dragged.
+struct ItemTile: View {
+    let item: Item
+    @Binding var arranging: Bool
+    let open: (Item) -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        // No context menu here: it opens under the finger, and a drag downwards turns into a choice in it, "Move to trash" too.
+        Button { open(item) } label: { ItemCell(item: item) }
+            .buttonStyle(Press())
+            // Inside what is dragged: outside it, the minus stays under the risen icon.
+            .overlay(alignment: .top) {
+                if arranging, item.canEdit {
+                    Color.clear.frame(width: IconShape.size, height: IconShape.size).allowsHitTesting(false)
+                        .overlay(alignment: .topLeading) { RemoveBadge(item: item).offset(x: -15, y: -15) }
+                }
+            }
+            .sways(arranging, seed: item.id.hashValue & 0xff)
+            // Asked for when the icon rises, before the finger has moved. The preview is built outside this view's environment.
+            .onDrag {
+                arranging = true
+                let provider = NSItemProvider()
+                provider.register(ItemDrag(id: item.id))
+                return provider
+            } preview: { ItemIcon(item: item, size: IconShape.size, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
+    }
+}
+
+struct ItemMenu: View {
+    let item: Item
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if item.kind == .login, !item.needsReprompt {
+            if !item.subtitle.isEmpty { Button("Copy username", systemImage: "person") { Shared.copy(item.subtitle) } }
+            if item.canViewPassword, let password = item.value("password") {
+                Button("Copy password", systemImage: "key") { Shared.copy(password) }
+            }
+            if let totp = item.totp { Button("Copy code", systemImage: "clock") { Shared.copy(totp.code()) } }
+        }
+        if !item.isTrashed {
+            MoveMenu(item: item)
+            if item.canEdit { Button("Move to trash", systemImage: "trash", role: .destructive) { model.move(item, .trash) } }
+        }
     }
 }
 
@@ -239,16 +366,8 @@ struct ItemCell: View {
 struct ItemRowLink: View {
     let item: Item
     var body: some View {
-        NavigationLink(value: item.id) { ItemRow(item: item) }
-            .contextMenu {
-                if item.kind == .login, !item.needsReprompt {
-                    if !item.subtitle.isEmpty { Button("Copy username", systemImage: "person") { Shared.copy(item.subtitle) } }
-                    if item.canViewPassword, let password = item.value("password") {
-                        Button("Copy password", systemImage: "key") { Shared.copy(password) }
-                    }
-                    if let totp = item.totp { Button("Copy code", systemImage: "clock") { Shared.copy(totp.code()) } }
-                }
-            }
+        // Not by value: from a screen that was itself opened by a plain link such a link does nothing.
+        NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
     }
 }
 
@@ -296,7 +415,9 @@ struct PlaceView: View {
             .page().navigationTitle(place.title).navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Name, login or site")
             .refreshable { await model.sync() }
-            .toolbar { if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) } }
+            .toolbar {
+                if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) }
+            }
             .sheet(item: $new) { EditorView(draft: $0.draft) }
     }
 }
@@ -304,10 +425,6 @@ struct PlaceView: View {
 struct CodesView: View {
     @Environment(AppModel.self) private var model
     @State private var scanning = false
-    @State private var draft: EditorSeed?
-    @State private var codes: CodeImport?
-    @State private var scannedDraft: EditorSeed?
-    @State private var scannedCodes: CodeImport?
 
     var body: some View {
         let items = model.items.filter(\.hasTOTP)
@@ -338,20 +455,7 @@ struct CodesView: View {
         .page().spokenTitle("Codes").refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
         .toolbar { Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
-        .sheet(isPresented: $scanning, onDismiss: {
-            (draft, codes) = (scannedDraft, scannedCodes)
-            (scannedDraft, scannedCodes) = (nil, nil)
-        }) {
-            ScannerView(imported: { scannedCodes = CodeImport(entries: $0) }) { text in
-                guard let totp = TOTP(text) else { return }
-                var new = ItemDraft(new: .login)
-                new.name = totp.issuer ?? totp.account ?? ""
-                new.values = ["username": totp.account ?? "", "totp": text]
-                scannedDraft = EditorSeed(draft: new)
-            }
-        }
-        .sheet(item: $draft) { EditorView(draft: $0.draft) }
-        .sheet(item: $codes) { ImportView(entries: $0.entries) }
+        .scansCodes(isPresented: $scanning)
     }
 }
 

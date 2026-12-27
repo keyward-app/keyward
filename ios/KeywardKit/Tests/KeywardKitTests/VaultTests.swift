@@ -72,6 +72,8 @@ private struct FakeBackend: Backend {
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON { try await server.call(method, path, body) }
     func revision(token: String) async throws -> JSON { await server.date }
     func icon(domain: String, token: String) async throws -> Data? { nil }
+    func banks(prefix: String, token: String) async throws -> JSON { .null }
+    func bankIcon(_ id: String, token: String) async throws -> Data? { nil }
     func key(password: String, account: Account) throws -> SymmetricKeyPair { userKey }
     func cacheKey(_ key: SymmetricKeyPair) -> SymmetricKeyPair { key }
     func open(_ sync: JSON, key: SymmetricKeyPair, account: Account) throws -> any VaultContents {
@@ -249,6 +251,12 @@ private struct FakeBackend: Backend {
             let again = try await reopened(storage, "1470")
             #expect(try await again.item(id).value("password") == "two")
             #expect(try await again.snapshot().folders.map(\.name) == ["Home"])
+            let home = try await again.snapshot().folders[0].id
+            try await again.move(id, to: home)
+            #expect(try await again.item(id).folderID == home)
+            try await again.move(id, to: nil)
+            #expect(try await again.item(id).folderID == nil)
+            #expect(try await again.item(id).value("password") == "two")
             try await again.trash(id)
             #expect(try await again.item(id).isTrashed)
             try await again.restore(id)

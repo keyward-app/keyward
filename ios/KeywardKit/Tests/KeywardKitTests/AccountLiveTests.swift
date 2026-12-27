@@ -26,6 +26,21 @@ import Testing
         if server.kind == .bitwarden {
             #expect((try await vault.item(item).record as? BitwardenRecord)?.raw["key"].text != nil, "a key of its own")
         }
+        do {
+            let id = try await vault.createOrganization("Band", collection: "General")
+            let made = try await vault.snapshot(), place = try #require(made.collections.first { $0.organizationID == id })
+            #expect(made.organizations.first { $0.id == id }.map { $0.name == "Band" && $0.isOwned } == true && place.name == "General" && !place.readOnly)
+            var shared = ItemDraft(new: .login, organizationID: id, collectionIDs: [place.id])
+            shared.name = "Shared"
+            shared.values = ["password": "ours"]
+            let item = try await vault.save(shared)
+            #expect(try await vault.item(item).value("password") == "ours")
+            await #expect(throws: APIError.badPassword) { try await vault.deleteOrganization(id, password: "wrong-password-1") }
+            try await vault.deleteOrganization(id, password: first)
+            let left = try await vault.snapshot()
+            #expect(!left.organizations.contains { $0.id == id } && !left.items.contains { $0.id == item } && left.items.contains { $0.name == "Kept" })
+        }
+
         func opens(_ why: Comment) async throws { #expect(try await vault.item(item).value("password") == "s3cret", why) }
 
         do {

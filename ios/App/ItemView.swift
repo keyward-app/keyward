@@ -13,6 +13,8 @@ struct ItemView: View {
     @State private var opened: ItemGroup?
     @State private var tint: Color?
 
+    private static let margin: CGFloat = 8, maxSites = 4
+
     private var item: Item? { model.snapshot?.items.first { $0.id == id } }
 
     var body: some View {
@@ -29,6 +31,13 @@ struct ItemView: View {
         .page().navigationBarTitleDisplayMode(.inline)
         .onAppear { model.noteOpened(id) }
         .toolbar { if let item { actions(item) } }
+        // Alone at the bottom: deleting for good is at the other end of the screen, in a menu.
+        .safeAreaInset(edge: .bottom) {
+            if let item, item.isTrashed, item.canEdit {
+                Button { run { try await $0.restore(id) } } label: { Label("Restore", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                    .glassButton(prominent: true, round: true).padding(.horizontal, 16).padding(.bottom, 8)
+            }
+        }
         .sheet(isPresented: $editing) { if let item { EditorView(draft: ItemDraft(editing: item)) } }
         .alert("Master password", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }) {
             SecureField("Master password", text: $password)
@@ -60,11 +69,14 @@ struct ItemView: View {
     @ToolbarContentBuilder private func actions(_ item: Item) -> some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if item.isTrashed {
-                Button("Restore") { run { try await $0.restore(id) } }
-                Button { deleting = true } label: { Image(systemName: "trash") }.accessibilityLabel(Text("Delete forever"))
+                if item.canEdit {
+                    Menu { Button("Delete forever", systemImage: "trash", role: .destructive) { deleting = true } } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel(Text("More"))
+                }
             } else if item.canEdit {
                 Button { guarded(item) { editing = true } } label: { Image(systemName: "pencil") }.accessibilityLabel(Text("Edit"))
                 Menu {
+                    MoveMenu(item: item)
                     Button("Move to trash", systemImage: "trash", role: .destructive) { run { try await $0.trash(id) } }
                 } label: { Image(systemName: "ellipsis") }
                 .accessibilityLabel(Text("More"))
@@ -74,9 +86,8 @@ struct ItemView: View {
 
     private func content(_ item: Item) -> some View {
         let names = item.kind.fieldNames.filter { $0 != "totp" && item.value($0)?.isEmpty == false }
-        let isKeyward = model.account?.server.kind == .keyward
         let groups = ItemGroup.allCases.filter {
-            $0.count(in: item) > 0 || ($0 == .attachments && isKeyward && item.canEdit)
+            $0 != .sites && $0.count(in: item) > 0 || ($0 == .attachments && item.canEdit && !item.isTrashed)
         }
         return VStack(spacing: 20) {
             VStack(spacing: 10) {
@@ -87,32 +98,31 @@ struct ItemView: View {
             .frame(maxWidth: .infinity)
             .background {
                 (tint ?? (item.kind == .login ? Monogram.color(item.label.title) : item.kind.color)).opacity(0.2)
-                    .padding(.horizontal, -16).padding(.top, -800).padding(.bottom, -52)
+                    .padding(.horizontal, -Self.margin).padding(.top, -800).padding(.bottom, -52)
             }
             if item.kind == .login { quick(item) }
-            if !names.isEmpty || item.hasTOTP {
+            if item.hasTOTP { Card { code(item) } }
+            if !names.isEmpty {
                 Card {
                     ForEach(names, id: \.self) { name in
                         ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name),
                                  visible: name != "password" || item.canViewPassword, value: item.value(name) ?? "") { guarded(item, $0) }
                     }
-                    if item.hasTOTP { code(item) }
                 }
             }
             if item.kind == .note, let notes = item.notes, !notes.isEmpty {
                 Card { ValueRow(title: Text("Note"), secret: item.needsReprompt, unseen: true, value: notes) { guarded(item, $0) } }
             }
-            if !groups.isEmpty {
+            if !item.sites.isEmpty {
                 Card {
-                    ForEach(groups, id: \.self) { group in
-                        // One address needs no screen of its own.
-                        if group == .sites, item.sites.count == 1 { SiteRow(site: item.sites[0]) } else { line(group, item) }
-                    }
+                    ForEach(Array(item.sites.prefix(Self.maxSites).enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
+                    if item.sites.count > Self.maxSites { line(.sites, item) }
                 }
             }
+            if !groups.isEmpty { Card { ForEach(groups, id: \.self) { line($0, item) } } }
             Spacer(minLength: 0)
         }
-        .padding(16).fitted()
+        .padding(.horizontal, Self.margin).padding(.vertical, 16).fitted()
         .navigationDestination(item: $opened) { group in ItemGroupView(item: item, group: group) { guarded(item, $0) } }
     }
 
@@ -182,8 +192,8 @@ enum ItemGroup: CaseIterable {
         }
     }
 
-    /// Holds no secret, so a guarded item does not ask for the password here. A file asks when it is opened.
-    var isOpen: Bool { [.sites, .passkeys, .attachments].contains(self) }
+    /// Holds nothing to guard. The rest asks before it opens: the question cannot be shown over the group's own screen.
+    var isOpen: Bool { self == .sites }
 
     var title: LocalizedStringKey {
         switch self {
@@ -228,14 +238,20 @@ private struct ItemGroupView: View {
     let allow: (@escaping () -> Void) -> Void
 
     var body: some View {
+        if group == .attachments { AttachmentsScreen(item: item, allow: allow) } else { list }
+    }
+
+    private var list: some View {
         List {
             switch group {
             case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
             case .passkeys:
-                ForEach(item.passkeys, id: \.credentialID) { passkey in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: passkey.rpID)
-                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                ForEach(item.passkeys.sorted { ($0.rpID, $0.credentialID) < ($1.rpID, $1.credentialID) }, id: \.credentialID) { passkey in
+                    NavigationLink { PasskeyView(item: item, passkey: passkey, allow: allow) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: passkey.rpID)
+                            if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                        }
                     }
                 }
             case .fields:
@@ -243,14 +259,84 @@ private struct ItemGroupView: View {
                     ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
                 }
             case .notes: ValueRow(title: Text("Note"), unseen: true, value: item.notes ?? "") { $0() }
-            case .attachments: AttachmentsCard(item: item, allow: allow).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            case .attachments: EmptyView()
             case .history:
                 ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
                     ValueRow(title: Text(verbatim: String(entry.date.prefix(10))), secret: true, value: entry.password) { $0() }
                 }
             }
         }
+        .overlay { if group == .passkeys, item.passkeys.isEmpty { ContentUnavailableView("Nothing here", systemImage: group.icon) } }
         .page().navigationTitle(group.title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// One passkey. Only the names are a person's to change: the rest is what the site knows it by.
+struct PasskeyView: View {
+    let item: Item
+    let passkey: Passkey
+    let allow: (@escaping () -> Void) -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var user: String
+    @State private var name: String
+    @State private var busy = false
+    @State private var deleting = false
+
+    init(item: Item, passkey: Passkey, allow: @escaping (@escaping () -> Void) -> Void) {
+        (self.item, self.passkey, self.allow) = (item, passkey, allow)
+        _user = State(initialValue: passkey.userName ?? "")
+        _name = State(initialValue: passkey.userDisplayName ?? "")
+    }
+
+    private var editable: Bool { item.canEdit && !item.isTrashed }
+    private var changed: Bool { user != passkey.userName ?? "" || name != passkey.userDisplayName ?? "" }
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Site") { Text(verbatim: passkey.rpID).textSelection(.enabled) }
+                if let site = passkey.rpName, !site.isEmpty, site != passkey.rpID { LabeledContent("Site name") { Text(verbatim: site) } }
+                if let created { LabeledContent("Created") { Text(created, format: .dateTime.year().month().day()) } }
+            }
+            Section {
+                Field(title: "Username", text: $user, boxed: false)
+                Field(title: "Display name", text: $name, boxed: false)
+            } footer: { Text("Shown when you choose a passkey. The site itself does not see the change.") }
+            .disabled(!editable || busy)
+            if editable {
+                Section { Button("Delete the passkey", role: .destructive) { allow { deleting = true } }.disabled(busy) }
+            }
+        }
+        .page().scrollDismissesKeyboard(.interactively).navigationTitle(Text(verbatim: passkey.rpID)).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if editable {
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy { ProgressView() } else { Button("Save") { allow(save) }.disabled(!changed) }
+                }
+            }
+        }
+        .confirmationDialog("Delete the passkey?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete the passkey", role: .destructive) { run { try await $0.remove(passkey: passkey.credentialID, from: item.id) } }
+        } message: { Text("You will not be able to sign in to the site with it. This cannot be undone.") }
+    }
+
+    private var created: Date? {
+        passkey.creationDate.flatMap { (try? Date($0, strategy: .iso8601)) ?? (try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
+    }
+
+    private func save() {
+        var edited = passkey
+        (edited.userName, edited.userDisplayName) = (user, name)
+        run { [edited] in try await $0.save(edited, in: item.id) }
+    }
+
+    private func run(_ work: @escaping (Vault) async throws -> Void) {
+        busy = true
+        Task {
+            do { try await model.write(work); dismiss() } catch { model.problem = describe(error) }
+            busy = false
+        }
     }
 }
 

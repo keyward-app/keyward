@@ -30,6 +30,9 @@ protocol Backend: Sendable {
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON
     /// The server's own icon service, so no third party learns which sites are in the vault.
     func icon(domain: String, token: String) async throws -> Data?
+    /// Banks by the first three digits of their cards. Null from a server that keeps no such list.
+    func banks(prefix: String, token: String) async throws -> JSON
+    func bankIcon(_ id: String, token: String) async throws -> Data?
 
     /// Where the account is signed in, as far as this server tells.
     func sessions(token: String) async throws -> [Session]
@@ -80,6 +83,9 @@ protocol VaultContents: Sendable {
     /// Returns the item's id.
     func save(_ draft: ItemDraft, _ call: Call) async throws -> String
     func save(_ passkey: Passkey, in item: Item, _ call: Call) async throws
+    func remove(passkey credentialID: String, from item: Item, _ call: Call) async throws
+    /// To another collection, or among the personal ones when it is nil. Files go with the item.
+    func move(_ item: Item, toCollection id: String?, _ call: Call) async throws
     func trash(_ id: String, _ call: Call) async throws
     func restore(_ id: String, _ call: Call) async throws
     func deleteForever(_ id: String, _ call: Call) async throws
@@ -89,9 +95,15 @@ protocol VaultContents: Sendable {
     func add(_ entries: [VaultFile.Entry], _ call: Call) async throws
     func renameFolder(_ id: String, to name: String, _ call: Call) async throws
     func deleteFolder(_ id: String, _ call: Call) async throws
+
+    /// With one collection to begin with. Returns the organization's id.
+    func createOrganization(_ name: String, collection: String, email: String, _ call: Call) async throws -> String
+    func deleteOrganization(_ id: String, passwordHash: String, code: String?, _ call: Call) async throws
 }
 
 extension VaultContents {
+    func move(_ item: Item, toCollection id: String?, _ call: Call) async throws { throw VaultError.notFound }
+
     func change(after writes: [Done], _ call: Call) async throws -> (@Sendable (inout JSON) -> Void)? { nil }
 
     /// One by one: for a server without an import of its own.

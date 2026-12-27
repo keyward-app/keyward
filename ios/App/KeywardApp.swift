@@ -37,7 +37,7 @@ struct KeywardApp: App {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.adding = nil } } }
                 }
             }
-            .sheet(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
+            .fullScreenCover(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
             .environment(model)
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
@@ -112,7 +112,8 @@ struct MainView: View {
         TabView {
             Tab("Vault", systemImage: "square.grid.2x2") { NavigationStack { HomeView() } }
             Tab("Codes", systemImage: "clock") { NavigationStack { CodesView() } }
-            Tab("Settings", systemImage: "gearshape") { NavigationStack { SettingsView() } }
+            Tab("Passkeys", systemImage: "person.badge.key") { NavigationStack { PasskeysView() } }
+            Tab("Files", systemImage: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } } }
             Tab(role: .search) { NavigationStack { SearchView() } }
         }
         .sheet(isPresented: $model.offersBiometric) {

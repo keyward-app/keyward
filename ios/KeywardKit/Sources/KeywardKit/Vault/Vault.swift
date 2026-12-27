@@ -21,9 +21,13 @@ public struct Snapshot: Sendable {
         public let readOnly: Bool
         /// The collection a folder belongs to, on servers where folders do.
         public var collectionID: String? = nil
+        /// Of an organization: whether this account may delete it.
+        public var isOwned = false
+        /// Of an organization: whether this account lets people in and out.
+        public var isManaged = false
     }
 
-    public let items: [Item]
+    public private(set) var items: [Item]
     public let folders: [Named]
     public let collections: [Named]
     public let organizations: [Named]
@@ -42,6 +46,14 @@ public struct Snapshot: Sendable {
         self.organizations = sorted(organizations, \.name)
         self.unreadable = unreadable
         self.foldersAreShared = foldersAreShared
+    }
+
+    /// The same vault with some items changed. The order stays until the next copy from the server.
+    /// An item changed to nil is gone.
+    public func replacing(_ change: (Item) -> Item?) -> Snapshot {
+        var changed = self
+        changed.items = items.compactMap(change)
+        return changed
     }
 
     /// Folders the item can go to.
@@ -91,6 +103,10 @@ public struct VaultStorage: Sendable {
         try read("vault.sealed").map { try JSON.parse(EncString(String(decoding: $0, as: UTF8.self)).decrypt(with: key)) }
     }
 
+    /// The identity keys of other members as first seen here.
+    func identities() throws -> [String: String] { try read("identities.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:] }
+    func saveIdentities(_ seen: [String: String]) throws { try write(JSONEncoder().encode(seen), to: "identities.json") }
+
     func erase() throws {
         for name in ["tokens", "biometric", "pin", "remember"] { try keychain.remove(name) }
         if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
@@ -119,6 +135,7 @@ public actor Vault {
     private(set) var local = false
     let backend: any Backend
     private var refreshing: Task<Tokens, Error>?
+    private var banks: [String: BankList] = [:]
     /// Pulls are numbered as they start: a slow one must not bring back what a later one replaced.
     private var pulls = 0
     private var shownPull = 0
@@ -346,6 +363,7 @@ public actor Vault {
     // MARK: Reading
 
     public func snapshot() throws -> Snapshot { try unlocked(contents).snapshot }
+    func opened() throws -> any VaultContents { try unlocked(contents) }
 
     public func item(_ id: String) throws -> Item {
         guard let item = try snapshot().items.first(where: { $0.id == id }) else { throw VaultError.notFound }
@@ -377,6 +395,20 @@ public actor Vault {
         return try await authorized { try await $0.icon(domain: domain, token: $1) }
     }
 
+    /// The bank of a card. The server learns only the first three digits, which many banks share.
+    public func bank(of item: Item) async throws -> Bank? {
+        guard !local, item.kind == .card, let bin = item.value("number").flatMap(Card.bin) else { return nil }
+        let prefix = String(String(bin).prefix(3))
+        if let list = banks[prefix] { return list.bank(bin) }
+        let list = BankList(try await authorized { try await $0.banks(prefix: prefix, token: $1) })
+        banks[prefix] = list
+        return list.bank(bin)
+    }
+
+    public func icon(of bank: Bank) async throws -> Data? {
+        try await authorized { try await $0.bankIcon(bank.id, token: $1) }
+    }
+
     /// Downloads and decrypts one attachment.
     public func downloadAttachment(_ attachment: Attachment, cipherID: String) async throws -> Data {
         switch account.server.kind {
@@ -400,8 +432,9 @@ public actor Vault {
 
     /// Encrypts and uploads a file, then updates the item. The blob is deleted only when the update surely did not happen.
     public func uploadAttachment(to item: Item, name: String, plainData: Data) async throws {
-        guard account.server.kind == .keyward else { return }
         guard plainData.count <= keywardAttachmentSizeLimit else { throw AttachmentError.tooLargeToUpload }
+        guard !local else { throw APIError.unreachable("") }
+        if let api = (backend as? BitwardenBackend)?.api { return try await upload(to: item.id, name: name, plainData, api) }
         guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
         let aid = UUID().uuidString.lowercased()
         let key = SymmetricKey(size: .bits256)
@@ -425,6 +458,24 @@ public actor Vault {
         }
     }
 
+    private func upload(to itemID: String, name: String, _ plain: Data, _ api: BitwardenAPI) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            let sealed = try item.sealedAttachment(name: name, plain)
+            let made = try await call("POST", ["ciphers", itemID, "attachment", "v2"], sealed.body)
+            guard let aid = made["attachmentId"].text else { throw APIError.unreadable }
+            do {
+                // 1 is a storage of Azure, which only bitwarden.com uses.
+                guard made["fileUploadType"].int ?? 0 == 0 else { throw AttachmentError.badUrl }
+                try await self.authorized { _, token in try await api.putAttachment(itemID: itemID, aid: aid, name: sealed.name, blob: sealed.blob, token: token) }
+            } catch {
+                // Otherwise the item keeps a name with no file behind it. In a task of its own: a cancelled one sends nothing.
+                await Task { _ = try? await self.authorized { try await $0.call("DELETE", ["ciphers", itemID, "attachment", aid], nil, token: $1) } }.value
+                throw error
+            }
+        }
+    }
+
     /// A lost answer does not mean a lost write: the item may already name the file, and deleting it then loses it.
     static func surelyNotWritten(_ error: Error) -> Bool {
         switch error {
@@ -436,7 +487,9 @@ public actor Vault {
 
     /// Removes an attachment entry from the item first, then best-effort deletes the blob.
     public func removeAttachment(from item: Item, attachmentID: String) async throws {
-        guard account.server.kind == .keyward else { return }
+        guard account.server.kind == .keyward else {
+            return try await write { _, call in _ = try await call("DELETE", ["ciphers", item.id, "attachment", attachmentID], nil) }
+        }
         guard let kwAPI = (backend as? KeywardBackend).map({ $0.api }) else { return }
         // 1. Update item
         try await write { contents, call in
@@ -484,6 +537,52 @@ public actor Vault {
         }
     }
 
+    public func remove(passkey credentialID: String, from itemID: String) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            try await contents.remove(passkey: credentialID, from: item, call)
+        }
+    }
+
+    /// Out of any folder when `folder` is nil.
+    public func move(_ itemID: String, to folder: String?) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            var draft = ItemDraft(editing: item)
+            draft.folderID = folder
+            _ = try await contents.save(draft, call)
+        }
+    }
+
+    /// Whether an item can go from one vault to another: only keyward's own server does it without a copy.
+    public nonisolated var movesBetweenVaults: Bool { backend is KeywardBackend }
+
+    /// Among the personal ones when `collection` is nil. What has moved stays moved when a later one is refused.
+    public func move(_ itemIDs: [String], toCollection collection: String?) async throws {
+        do {
+            try await write { contents, call in
+                let items = Dictionary(contents.snapshot.items.map { ($0.id, $0) }) { a, _ in a }
+                for id in itemIDs {
+                    guard let item = items[id] else { throw VaultError.notFound }
+                    // Begun anew after a conflict: the first ones are there already.
+                    if item.collectionIDs != [collection].compactMap({ $0 }) { try await contents.move(item, toCollection: collection, call) }
+                }
+            }
+        } catch {
+            do { try await sync() } catch { isBehind = true }
+            throw error
+        }
+    }
+
+    public func rename(_ itemID: String, to name: String) async throws {
+        try await write { contents, call in
+            guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }
+            var draft = ItemDraft(editing: item)
+            draft.name = name
+            _ = try await contents.save(draft, call)
+        }
+    }
+
     public func trash(_ id: String) async throws { try await write { try await $0.trash(id, $1) } }
     public func restore(_ id: String) async throws { try await write { try await $0.restore(id, $1) } }
     public func deleteForever(_ id: String) async throws { try await write { try await $0.deleteForever(id, $1) } }
@@ -491,6 +590,19 @@ public actor Vault {
     public func createFolder(_ name: String) async throws { try await write { _ = try await $0.createFolder(name, $1) } }
     public func renameFolder(_ id: String, to name: String) async throws { try await write { try await $0.renameFolder(id, to: name, $1) } }
     public func deleteFolder(_ id: String) async throws { try await write { try await $0.deleteFolder(id, $1) } }
+
+    /// `collection`: the name of its first collection. Returns the organization's id.
+    public func createOrganization(_ name: String, collection: String) async throws -> String {
+        if local { throw APIError.unreachable("") }
+        return try await write { try await $0.createOrganization(name, collection: collection, email: account.email, $1) }
+    }
+
+    /// With everything in it, for all its members.
+    public func deleteOrganization(_ id: String, password: String, code: String? = nil) async throws {
+        if local { throw APIError.unreachable("") }
+        let hash = try passwordHash(password)
+        try await write { try await $0.deleteOrganization(id, passwordHash: hash, code: code, $1) }
+    }
 
     private func applyLocal(_ method: String, _ path: [String], _ body: JSON?) throws -> JSON {
         let key = try unlocked(key)
@@ -501,7 +613,7 @@ public actor Vault {
         return answer
     }
 
-    private func write<T: Sendable>(_ work: (any VaultContents, Call) async throws -> T) async throws -> T {
+    func write<T: Sendable>(_ work: (any VaultContents, Call) async throws -> T) async throws -> T {
         if local { return try await work(unlocked(contents)) { try await self.applyLocal($0, $1, $2) } }
         let send: Call = { method, path, body in
             try await self.authorized { try await $0.call(method, path, body, token: $1) }

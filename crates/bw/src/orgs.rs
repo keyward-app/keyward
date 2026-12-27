@@ -381,8 +381,8 @@ pub async fn delete(
     master_password_hash: &str,
 ) -> anyhow::Result<()> {
     let body = serde_json::json!({ "masterPasswordHash": master_password_hash });
-    let path = format!("api/organizations/{}/delete", checked_id(id)?);
-    send(base_url, access_token, reqwest::Method::POST, &path, Some(body)).await?;
+    let path = format!("api/organizations/{}", checked_id(id)?);
+    send(base_url, access_token, reqwest::Method::DELETE, &path, Some(body)).await?;
     Ok(())
 }
 
@@ -574,11 +574,11 @@ pub async fn remove_member(
     member_id: &str,
 ) -> anyhow::Result<()> {
     let path = format!(
-        "api/organizations/{}/users/{}/delete",
+        "api/organizations/{}/users/{}",
         checked_id(org_id)?,
         checked_id(member_id)?
     );
-    send(base_url, access_token, reqwest::Method::POST, &path, None).await?;
+    send(base_url, access_token, reqwest::Method::DELETE, &path, None).await?;
     Ok(())
 }
 
