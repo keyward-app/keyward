@@ -19,6 +19,7 @@ import { SettingRowView } from "./settings-context";
 import { BrowsersRow, ExtensionsList } from "./Extensions";
 import { ProfileView } from "./Profile";
 import { EmailChange, TwoFactorPanel } from "./TwoFactor";
+import { RecoveryRow } from "./Recovery";
 import { useSettingsMaybe } from "./settings-context";
 
 const say = (x: Text) => text(x);
@@ -492,7 +493,7 @@ function BlockView({ b }: { b: Block }) {
   const { report } = useCore();
   const profileTick = useSettingsMaybe()?.accountTick ?? 0;
   if ("setting" in b) return <SettingRowView setting={b.setting} report={report} />;
-  if ("live" in b) return b.live === LiveBlock.Extensions ? <ExtensionsList /> : b.live === LiveBlock.TwoFactor ? <TwoFactorPanel /> : b.live === LiveBlock.Email ? <EmailChange /> : b.live === LiveBlock.Browsers ? <BrowsersRow /> : <ProfileView version={profileTick} />;
+  if ("live" in b) return b.live === LiveBlock.Extensions ? <ExtensionsList /> : b.live === LiveBlock.TwoFactor ? <TwoFactorPanel /> : b.live === LiveBlock.Email ? <EmailChange /> : b.live === LiveBlock.Recovery ? <RecoveryRow /> : b.live === LiveBlock.Browsers ? <BrowsersRow /> : <ProfileView version={profileTick} />;
   if ("secret" in b) return <SecretField b={b} />;
   if ("totp" in b) return <TotpField b={b} />;
   if ("danger" in b)

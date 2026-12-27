@@ -18,6 +18,7 @@ struct AccountSettingsView: View {
                     NavigationLink { TwoFactorView() } label: { Label("Two-step login", systemImage: "lock.shield") }
                 }
             }
+            RecoverySettingsSection()
             Section {
                 NavigationLink { SessionsView() } label: { Label("Sessions", systemImage: "laptopcomputer.and.iphone") }
             }

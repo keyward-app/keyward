@@ -4,7 +4,7 @@
 // like a real password. It also brings what a plugin would: SSH hosts, keys
 // and a topology, and Kubernetes clusters, as nodes of the graph with pages in
 // the core's vocabulary and words of their own.
-import { type AppSettings, LanguageChoice, LockAction, LockTimeoutKind, type SettingsPatch, ThemeChoice, type UnlockState, type BrowserExtensions, type AccountProfile, KdfKind, type TwoFactorStatus } from "./settings/types";
+import { RecoveryState, type RecoveryStatus, type AppSettings, LanguageChoice, LockAction, LockTimeoutKind, type SettingsPatch, ThemeChoice, type UnlockState, type BrowserExtensions, type AccountProfile, KdfKind, type TwoFactorStatus } from "./settings/types";
 import { AccountOp, type AccountWrite } from "./verbs/spec";
 import type { FillContext, FillMode } from "./verbs/fill";
 import { type Account, type Backend, type Capabilities, type Change, type Copied, type LoginStep, type Revealed, type Session, type SshKeyDraft, type SshKeyFrom, SshAlgorithm, type WindowControls, TwoFactorProvider, SessionState, ChangeKind, LoginStepKind, type ServerKind } from "./backend";
@@ -523,6 +523,8 @@ export type DemoOptions = {
   pin?: boolean;
   /// Touch ID is set up for the locked account.
   biometric?: boolean;
+  /// Where the recovery phrase stands (default: checked).
+  recovery?: RecoveryState;
   /// The vault to serve instead of the demo's (the stand's `?synthetic=N`).
   catalog?: Catalog;
   /// Real plugins' records, served beside the demo's own (the stand's).
@@ -541,6 +543,8 @@ export type DemoOptions = {
 /// The demo's refusals: a password or code of exactly this is refused, so the
 /// stand can show an error.
 export const DEMO_WRONG = "wrong";
+/// The demo's recovery phrase: made-up words, no account's.
+export const DEMO_PHRASE = "apple river stone cloud amber north field lemon paper green music tiger ocean table light round bread smile train happy winter bridge silver garden";
 
 /// The settings the demo starts with: the daemon's defaults.
 export const DEMO_SETTINGS: AppSettings = {
@@ -857,6 +861,44 @@ export class DemoBackend implements Backend {
     this.calls.push(`tf:off:${provider}`);
     this.tf = { authenticator: provider === 0 ? false : this.tf.authenticator, email: provider === 1 ? false : this.tf.email, others: this.tf.others.filter((o) => o.provider !== provider) };
     return structuredClone(this.tf);
+  }
+  /// The demo's recovery phrase: the paper's words, and where it stands.
+  private phrase: RecoveryStatus | null = null;
+  private phraseNow(): RecoveryStatus {
+    const state = this.opts.recovery ?? RecoveryState.Active;
+    const at = "2026-03-14T10:00:00Z";
+    return (this.phrase ??= { state, confirmedAt: state === RecoveryState.Active ? at : null, pendingId: state === RecoveryState.Pending ? "old" : null, pendingSince: state === RecoveryState.Pending ? at : null });
+  }
+  async recoveryStatus(): Promise<RecoveryStatus> {
+    await this.wait();
+    return structuredClone(this.phraseNow());
+  }
+  async recoveryCreate(input: { password: string; code: string | null; replacePending: string | null }) {
+    this.tfCheck(input.password);
+    if (this.opts.twoFactor && !input.code) throw new Error("err.recoveryNeedsCode");
+    if (input.code === DEMO_WRONG) throw new Error("err.badTwoFactor");
+    const now = this.phraseNow();
+    if (now.pendingId !== input.replacePending) throw new Error("err.recoveryPendingExists");
+    this.calls.push(`recovery:create ${input.replacePending ?? "-"}`);
+    this.phrase = { state: RecoveryState.Pending, confirmedAt: now.confirmedAt, pendingId: "new", pendingSince: "2026-04-01T10:00:00Z" };
+    this.emit({ kind: ChangeKind.Catalog });
+    return { words: { value: DEMO_PHRASE, drop: () => void this.calls.push("recovery:drop") }, mark: "K7-Q2", email: this.demoProfile.email };
+  }
+  private phraseCheck(typed: string) {
+    const words = typed.split(/\s+/).filter(Boolean);
+    if (words.length !== 24) throw new Error(`err.recoveryWordCount {"n":${words.length}}`);
+    if (words.join(" ") !== DEMO_PHRASE) throw new Error("err.recoveryChecksum");
+  }
+  async recoveryConfirm(typed: string): Promise<void> {
+    this.phraseCheck(typed);
+    this.calls.push("recovery:confirm");
+    this.phrase = { state: RecoveryState.Active, confirmedAt: "2026-04-01T10:05:00Z", pendingId: null, pendingSince: null };
+    this.emit({ kind: ChangeKind.Catalog });
+  }
+  async recoveryReset(input: { account: { server: string; email: string } | null; typed: string; password: string }): Promise<void> {
+    this.phraseCheck(input.typed);
+    this.calls.push(`recovery:reset ${input.account ? `${input.account.server} ${input.account.email}` : "-"}`);
+    this.open();
   }
   async recoveryCode(password: string) {
     this.tfCheck(password);

@@ -158,6 +158,21 @@ enum Command {
         #[arg(default_value = "Testing notifications")]
         text: String,
     },
+    /// Recovery phrase: create it, check it, or reset the master password.
+    #[command(subcommand)]
+    Recovery(RecoveryCommand),
+}
+
+#[derive(Subcommand)]
+enum RecoveryCommand {
+    /// The recovery phrase's current status.
+    Status,
+    /// Create or finish creating the recovery phrase.
+    Create,
+    /// Confirm a pending phrase by typing it back (finish an interrupted create).
+    Check,
+    /// Reset the master password with the recovery phrase (works while locked).
+    Reset,
 }
 
 #[derive(Subcommand)]
@@ -574,8 +589,208 @@ async fn run() -> anyhow::Result<()> {
         },
 
         Command::SshConfig => println!("{}", keyward_core::paths::ssh_config_snippet()),
+
+        Command::Recovery(cmd) => recovery_cmd(cmd)?,
     }
 
+    Ok(())
+}
+
+/// The other screen of the terminal: what is on it stays in neither the window
+/// nor the scrollback, also after Ctrl-C.
+struct SecretScreen;
+
+const LEAVE_SCREEN: &[u8] = b"\x1b[2J\x1b[?1049l";
+
+impl SecretScreen {
+    fn open() -> anyhow::Result<Self> {
+        use std::io::IsTerminal as _;
+        if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+            anyhow::bail!("the words must not go through a file or a pipe: run this in a terminal");
+        }
+        extern "C" fn leave(_: libc::c_int) {
+            // SAFETY: both calls are allowed in a signal handler.
+            unsafe {
+                libc::write(1, LEAVE_SCREEN.as_ptr().cast(), LEAVE_SCREEN.len());
+                libc::_exit(130)
+            }
+        }
+        for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+            // SAFETY: `leave` calls nothing that is unsafe in a handler.
+            unsafe { libc::signal(signal, leave as extern "C" fn(libc::c_int) as libc::sighandler_t) };
+        }
+        print!("\x1b[?1049h");
+        let screen = Self;
+        screen.clear();
+        Ok(screen)
+    }
+
+    fn clear(&self) {
+        print!("\x1b[2J\x1b[H");
+    }
+
+    /// Visible while it is typed: 24 words are not typed blind.
+    fn ask(&self, prompt: &str) -> anyhow::Result<keyward_core::proto::Secret> {
+        ask(prompt).map(Into::into)
+    }
+}
+
+impl Drop for SecretScreen {
+    fn drop(&mut self) {
+        use std::io::Write as _;
+        let mut out = std::io::stdout();
+        let _ = out.write_all(LEAVE_SCREEN).and_then(|()| out.flush());
+    }
+}
+
+fn ask(prompt: &str) -> anyhow::Result<String> {
+    use std::io::Write as _;
+    print!("{prompt}");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    if std::io::stdin().read_line(&mut line)? == 0 {
+        anyhow::bail!("nothing was typed");
+    }
+    line.truncate(line.trim_end().len());
+    Ok(line)
+}
+
+/// Asks until the server takes the words. `show` is there only right after they
+/// were made: later nobody has them.
+fn check_phrase(screen: &SecretScreen, show: Option<&dyn Fn()>) -> anyhow::Result<()> {
+    loop {
+        screen.clear();
+        let typed = screen.ask("Type the 24 words from your paper, with spaces between them:\n\n")?;
+        match client::call(&Request::RecoveryConfirm { typed })? {
+            Response::Done => return Ok(()),
+            Response::Error { message } => println!("\n{}\n", keyward_core::text::render(&message)),
+            other => return print_unexpected(other),
+        }
+        let Some(show) = show else {
+            ask("Press Enter to type them again, or Ctrl-C to stop. ")?;
+            continue;
+        };
+        if ask("Press Enter to type them again, or type s to see the words. ")?.eq_ignore_ascii_case("s") {
+            screen.clear();
+            show();
+            ask("Press Enter to go on. ")?;
+        }
+    }
+}
+
+/// The date of an RFC 3339 time.
+fn day(mut time: String) -> String {
+    time.truncate(10);
+    time
+}
+
+const NOT_CHECKED: &str = "The phrase is not checked yet. To finish, run `keyward recovery check`.";
+
+fn recovery_cmd(cmd: RecoveryCommand) -> anyhow::Result<()> {
+    use keyward_core::proto::Secret;
+    match cmd {
+        RecoveryCommand::Status => match client::call(&Request::RecoveryStatus)? {
+            Response::RecoveryStatus { state, confirmed_at, pending_since, .. } => {
+                let (confirmed_at, pending_since) = (confirmed_at.map(day), pending_since.map(day));
+                if state == "unsupported" {
+                    println!("This server has no recovery phrases.");
+                } else if state == "missing" {
+                    println!("There is no recovery phrase. To make one, run `keyward recovery create`.");
+                }
+                if let Some(at) = confirmed_at {
+                    println!("The recovery phrase was checked on {at}.");
+                }
+                if let Some(since) = pending_since {
+                    println!("The phrase made on {since} is not checked yet. To finish, run `keyward recovery check`.");
+                }
+            }
+            other => print_unexpected(other)?,
+        },
+
+        RecoveryCommand::Create => {
+            let (had_one, replace_pending) = match client::call(&Request::RecoveryStatus)? {
+                Response::RecoveryStatus { confirmed_at, pending_id: Some(id), pending_since, .. } => {
+                    println!("The phrase made on {} is not checked yet.", pending_since.map_or_else(|| "another day".into(), day));
+                    println!("If you have it on paper, run `keyward recovery check` instead.");
+                    if !ask("Make a new one? The unchecked one will stop working. [y/N] ")?.eq_ignore_ascii_case("y") {
+                        return Ok(());
+                    }
+                    (confirmed_at.is_some(), Some(id))
+                }
+                Response::RecoveryStatus { confirmed_at, .. } => (confirmed_at.is_some(), None),
+                other => return print_unexpected(other),
+            };
+
+            let screen = SecretScreen::open()?;
+            let password: Secret = rpassword::prompt_password("Master password: ")?.into();
+            let create = |code| {
+                client::call(&Request::RecoveryCreate { password: password.clone(), code, replace_pending: replace_pending.clone() })
+            };
+            let mut answer = create(None)?;
+            if matches!(&answer, Response::Error { message } if message.starts_with("err.recoveryNeedsCode")) {
+                answer = create(Some(rpassword::prompt_password("Two-step code: ")?.into()))?;
+            }
+            let Response::RecoveryPhrase { words, mark, email } = answer else {
+                return print_unexpected(answer);
+            };
+            let show = || {
+                println!("Write these 24 words on paper, in this order:\n");
+                for row in 0..12 {
+                    println!("{:>4}. {:<12}{:>4}. {}", row + 1, words[row], row + 13, words[row + 12]);
+                }
+                println!("\nAlso write on the paper: {email}, {mark}\n");
+                println!("Anyone who has the words can open your vault. Do not photograph them or save them in a file.\n");
+            };
+            screen.clear();
+            show();
+            let checked = ask("Press Enter when they are on paper. ").and_then(|_| check_phrase(&screen, Some(&show)));
+            drop(screen);
+            if let Err(e) = checked {
+                println!("{NOT_CHECKED}");
+                return Err(e);
+            }
+            println!("The recovery phrase is checked and works. The words are no longer on the screen.");
+            if had_one {
+                println!("The old phrase no longer works. Keep its paper until the server has made a new backup.");
+            }
+        }
+
+        RecoveryCommand::Check => {
+            let screen = SecretScreen::open()?;
+            check_phrase(&screen, None)?;
+            drop(screen);
+            println!("The recovery phrase is checked and works.");
+        }
+
+        RecoveryCommand::Reset => {
+            let screen = SecretScreen::open()?;
+            let typed = loop {
+                let typed = screen.ask("Type the 24 words from your paper, with spaces between them:\n\n")?;
+                match keyward_vault::parse_recovery_phrase(&typed) {
+                    Ok(()) => break typed,
+                    Err(e) => println!("\n{}\n", keyward_core::text::render(&e.to_string())),
+                }
+            };
+            drop(screen);
+            let new_password: Secret = loop {
+                let first = rpassword::prompt_password("New master password: ")?;
+                if first.chars().count() < 12 {
+                    println!("{}", keyward_core::text::render("err.passwordTooShort"));
+                } else if first != rpassword::prompt_password("Repeat it: ")? {
+                    println!("The passwords do not match.");
+                } else {
+                    break first.into();
+                }
+            };
+            match client::call(&Request::RecoveryReset { typed, new_password })? {
+                Response::Vault { state } => {
+                    println!("The new master password is set. {}", state.summary());
+                    println!("All other devices are signed out, and the second factor is off.");
+                }
+                other => print_unexpected(other)?,
+            }
+        }
+    }
     Ok(())
 }
 
@@ -601,7 +816,7 @@ fn change_plugins(req: &Request) -> anyhow::Result<Response> {
 
 fn print_unexpected(r: Response) -> anyhow::Result<()> {
     match r {
-        Response::Error { message } => anyhow::bail!("{message}"),
+        Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
         other => anyhow::bail!("an unexpected answer from the daemon: {other:?}"),
     }
 }

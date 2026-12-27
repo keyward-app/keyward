@@ -8,7 +8,14 @@
 mod account;
 pub mod crypto;
 mod keyward;
+pub use keyward::recovery::NewPhrase;
 pub use keyward_kw::client::is_secure as keyward_address_is_secure;
+
+/// Validate a recovery phrase typed by the user. Returns an error key if the
+/// words are wrong before any network call.
+pub fn parse_recovery_phrase(typed: &str) -> anyhow::Result<()> {
+    keyward::recovery::parse(typed).map(|_| ())
+}
 mod legacy;
 mod session;
 mod sync;
@@ -432,7 +439,11 @@ impl Vault {
         let db = self.db()?;
         if self.is_keyward() {
             let kw = db.keyward.as_ref().ok_or_else(|| keyward_core::fault!("err.nothingToUnlock"))?;
-            self.kw = Some(crate::keyward::unlock::unlock(password, kw)?);
+            self.kw = Some(crate::keyward::unlock::unlock(password, kw).map_err(|e| {
+                // The copy here may be older than the password: another device,
+                // or a recovery, replaced it and ended this session.
+                if db.needs_login() && e.to_string() == "err.badPassword" { keyward_core::fault!("err.sessionEnded") } else { e }
+            })?);
             tracing::info!(entries = db.entry_count(), "the vault was unlocked");
             return Ok(());
         }

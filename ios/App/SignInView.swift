@@ -31,6 +31,7 @@ struct SignInView: View {
     /// A cloud named key settings too weak to send the password with.
     @State private var weak = false
     @State private var returning = false
+    @State private var forgotPassword = false
 
     var body: some View {
         ScrollView {
@@ -86,6 +87,11 @@ struct SignInView: View {
             Field(title: "Master password", text: $password, secret: true, wrong: mismatch)
         }
         .refused(refusals)
+        if region == .own, let server = try? Server(selfHosted: address) {
+            Button("I have a recovery phrase") { forgotPassword = true }
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+                .sheet(isPresented: $forgotPassword) { RecoveryForgotView(server: server, slot: slot) }
+        }
     }
 
     @ViewBuilder private func twoFactor(_ providers: [Int]) -> some View {
@@ -258,6 +264,7 @@ struct LockView: View {
     @State private var refusals = 0
     @State private var leaving = false
     @State private var typing = false
+    @State private var forgotPassword = false
     @AppStorage("wipeOnLock", store: Shared.defaults) private var wipes = true
     @AppStorage("trap", store: Shared.defaults) private var trap = false
     @AppStorage("trapLink", store: Shared.defaults) private var link = false
@@ -292,6 +299,10 @@ struct LockView: View {
             if let biometry, model.biometricOn, !typing { face(biometry) } else { typed }
             Spacer()
             if trap, link { Button("Forgot the password?") { Task { await model.wipe() } }.frame(maxWidth: .infinity, minHeight: 44) }
+            if model.account?.server.kind == .keyward {
+                Button("I have a recovery phrase") { forgotPassword = true }
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+            }
             if trap, wipes { WipeButton() }
             Button("Sign out") { leaving = true }.foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
         }
@@ -303,6 +314,11 @@ struct LockView: View {
         }
         .confirmationDialog("Sign out and erase the vault from this phone?", isPresented: $leaving, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+        }
+        .sheet(isPresented: $forgotPassword) {
+            if let account = model.account {
+                RecoveryForgotView(server: account.server, slot: model.slot)
+            }
         }
     }
 

@@ -374,6 +374,25 @@ pub enum Request {
     /// decides nothing.
     PasskeyBridge { key: String, signed: String, sig: String },
 
+    // -- Recovery phrase -------------------------------------------------------
+    /// The recovery phrase's status as of the last sync.
+    RecoveryStatus,
+    /// Create a recovery phrase. Repeated after an error it sends the same
+    /// words, in case the server saved them and the answer was lost. The words
+    /// come once, in `RecoveryPhrase`: whoever asked shows them again itself.
+    RecoveryCreate {
+        password: Secret,
+        #[serde(default)]
+        code: Option<Secret>,
+        #[serde(default)]
+        replace_pending: Option<String>,
+    },
+    /// Confirm the pending phrase by typing it back.
+    RecoveryConfirm { typed: Secret },
+    /// Reset the master password with the phrase. Works while locked or signed
+    /// out. Run the way login runs: the daemon is not held.
+    RecoveryReset { typed: Secret, new_password: Secret },
+
     // -- Browser extensions ---------------------------------------------------
     /// The paired extensions, and those that asked lately without being
     /// paired.
@@ -557,6 +576,10 @@ impl std::fmt::Debug for Request {
             Self::Extensions => write!(f, "Extensions"),
             Self::ExtensionPair { .. } => write!(f, "ExtensionPair"),
             Self::ExtensionUnpair { .. } => write!(f, "ExtensionUnpair"),
+            Self::RecoveryStatus => write!(f, "RecoveryStatus"),
+            Self::RecoveryCreate { .. } => write!(f, "RecoveryCreate {{ password: <hidden> }}"),
+            Self::RecoveryConfirm { .. } => write!(f, "RecoveryConfirm {{ typed: <hidden> }}"),
+            Self::RecoveryReset { .. } => write!(f, "RecoveryReset {{ typed: <hidden>, new_password: <hidden> }}"),
         }
     }
 }
@@ -653,6 +676,17 @@ pub enum Response {
     /// The sensor cannot ask, and this change may be confirmed with the master
     /// password instead: `ConfirmPlugins`, then the same request again.
     PasswordNeeded,
+    /// The recovery phrase's status.
+    RecoveryStatus {
+        /// "missing" | "pending" | "active" | "unsupported"
+        state: String,
+        confirmed_at: Option<String>,
+        pending_id: Option<String>,
+        pending_since: Option<String>,
+    },
+    /// A freshly made recovery phrase: the words, the mark, and the email.
+    /// The words are secret; `Debug` hides them.
+    RecoveryPhrase { words: Vec<String>, mark: String, email: String },
     /// Done; there is nothing more to say.
     Done,
     Error {
@@ -727,6 +761,9 @@ impl std::fmt::Debug for Response {
             Self::Created { id } => write!(f, "Created({id})"),
             Self::PasswordChecked { ok } => write!(f, "PasswordChecked({ok})"),
             Self::PasswordNeeded => write!(f, "PasswordNeeded"),
+            Self::RecoveryStatus { state, .. } => write!(f, "RecoveryStatus({state})"),
+            // The words are secret: a phrase on the screen is a phrase in the log.
+            Self::RecoveryPhrase { mark, .. } => write!(f, "RecoveryPhrase(mark={mark})"),
             Self::Done => write!(f, "Done"),
             Self::Error { message } => write!(f, "Error({message:?})"),
         }
@@ -919,6 +956,33 @@ mod tests {
     }
 
     #[test]
+    fn recovery_secrets_never_reach_debug() {
+        for shown in [
+            format!("{:?}", Request::RecoveryCreate {
+                password: "pw-secret".to_string().into(),
+                code: Some("code-secret".to_string().into()),
+                replace_pending: None,
+            }),
+            format!("{:?}", Request::RecoveryConfirm { typed: "phrase-words".to_string().into() }),
+            format!("{:?}", Request::RecoveryReset {
+                typed: "phrase-words".to_string().into(),
+                new_password: "new-pw-secret".to_string().into(),
+            }),
+            format!("{:?}", Response::RecoveryPhrase {
+                words: vec!["one".into(), "two".into()],
+                mark: "ab12".into(),
+                email: "a@b.com".into(),
+            }),
+        ] {
+            assert!(!shown.contains("pw-secret"), "password leaked: {shown}");
+            assert!(!shown.contains("code-secret"), "code leaked: {shown}");
+            assert!(!shown.contains("phrase-words"), "phrase leaked: {shown}");
+            assert!(!shown.contains("new-pw-secret"), "new password leaked: {shown}");
+            assert!(!shown.contains("one") || shown.contains("mark="), "words leaked without mark: {shown}");
+        }
+    }
+
+    #[test]
     fn a_second_factor_remembers_only_when_asked() {
         // An older window sends no `remember`: the device is not remembered.
         let old: Request = serde_json::from_str(r#"{"op":"login_two_factor","provider":0,"token":"123456"}"#).unwrap();
@@ -962,6 +1026,8 @@ mod tests {
             Response::Vault { state: VaultState::Disabled },
             Response::Plugins { plugins: vec![serde_json::json!({"id": "ssh"})] },
             Response::Plugin { payload: serde_json::json!({"ok": true}) },
+            Response::RecoveryStatus { state: "active".into(), confirmed_at: Some("2025-01-01".into()), pending_id: None, pending_since: None },
+            Response::RecoveryPhrase { words: vec!["word".into(); 24], mark: "ab12".into(), email: "a@b.com".into() },
             Response::Done,
             Response::Error { message: "no".into() },
         ];

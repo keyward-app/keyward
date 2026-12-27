@@ -56,7 +56,7 @@ struct KeywardApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in Task { await model.phoneLocked() } }
             .onChange(of: scene) { _, now in
                 if now == .active { TouchWatch.install { model.used() } }
-                Cover.show(now != .active && model.phase == .unlocked)
+                Cover.show(now != .active && (model.phase == .unlocked || model.typesPhrase))
                 Task { await model.scene(now) }
             }
             .alert("Something went wrong", isPresented: Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }) {
@@ -118,6 +118,9 @@ struct MainView: View {
         }
         .sheet(isPresented: $model.offersBiometric) {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry) }
+        }
+        .fullScreenCover(isPresented: Binding { model.showsRecoveryGate && !model.offersBiometric } set: { model.showsRecoveryGate = $0 }) {
+            RecoveryGateView()
         }
     }
 }

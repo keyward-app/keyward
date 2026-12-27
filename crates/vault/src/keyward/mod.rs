@@ -4,6 +4,7 @@
 
 pub(crate) mod login;
 pub(crate) mod read;
+pub(crate) mod recovery;
 pub(crate) mod sync;
 pub(crate) mod unlock;
 pub(crate) mod write;

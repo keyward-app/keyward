@@ -22,17 +22,15 @@ struct KeywardAPI: Sendable {
     }
 
     func login(email: String, authHash: String) async throws -> (tokens: Tokens, protectedKey: String) {
-        do {
-            let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID),
-                                                   "device_name": "keyward iOS", "platform": "ios"])
-            guard let key = v["protected_private_key"].text else { throw APIError.unreadable }
-            return (try Self.tokens(v), key)
-        } catch APIError.unauthorized { throw APIError.badPassword }
+        let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID),
+                                         "device_name": "keyward iOS", "platform": "ios"])
+        guard let key = v["protected_private_key"].text else { throw APIError.unreadable }
+        return (try Self.tokens(v), key)
     }
 
     func refresh(_ tokens: Tokens) async throws -> Tokens {
         do { return try Self.tokens(try await post("refresh", ["refresh_token": .string(tokens.refresh), "device_id": .string(deviceID)])) }
-        catch APIError.unauthorized { throw APIError.sessionEnded }
+        catch APIError.badPassword, APIError.unauthorized { throw APIError.sessionEnded }
     }
 
     func call(_ method: String, _ path: [String], _ body: JSON? = nil, token: String? = nil) async throws -> JSON {
@@ -101,10 +99,12 @@ struct KeywardAPI: Sendable {
     static func check(_ status: Int, _ body: Data) throws {
         if (200..<300).contains(status) { return }
         let error = ((try? JSON.exact(body)) ?? .null)["error"]
+        if let phrase = RecoveryFlowError(code: error["code"].text) { throw phrase }
         switch status {
+        case 500...: throw APIError.status(status)
         case 401:
             switch error["code"].text {
-            // The session is fine: a new token would not help.
+            case "invalid_credentials": throw APIError.badPassword
             case "second_factor_required", "second_factor_invalid": throw APIError.badTwoFactor
             default: throw APIError.unauthorized
             }

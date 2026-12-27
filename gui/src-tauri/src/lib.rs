@@ -476,6 +476,52 @@ async fn two_factor_recovery_code(window: tauri::WebviewWindow, master_password:
     }
 }
 
+/// The daemon's `RecoveryStatus` as it is: the window reads its fields.
+#[tauri::command]
+async fn recovery_status() -> Result<Response, String> {
+    match ask(Request::RecoveryStatus).await? {
+        status @ Response::RecoveryStatus { .. } => Ok(status),
+        Response::Error { message } => Err(humanize(&message)),
+        other => Err(format!("an unexpected answer from the daemon: {other:?}")),
+    }
+}
+
+/// A phrase just made. The words are sealed; the mark and the email go on the
+/// paper beside them and are no secret.
+#[derive(serde::Serialize)]
+struct RecoveryPaper {
+    words: seal::Sealed,
+    mark: String,
+    email: String,
+}
+
+#[tauri::command]
+async fn recovery_create(
+    window: tauri::WebviewWindow,
+    master_password: Secret,
+    code: Option<Secret>,
+    replace_pending: Option<String>,
+) -> Result<RecoveryPaper, String> {
+    match ask(Request::RecoveryCreate { password: master_password, code, replace_pending }).await? {
+        Response::RecoveryPhrase { words, mark, email } => {
+            let words = zeroize::Zeroizing::new(words);
+            Ok(RecoveryPaper { words: seal::seal(window.label(), &zeroize::Zeroizing::new(words.join(" ")))?, mark, email })
+        }
+        Response::Error { message } => Err(humanize(&message)),
+        other => Err(format!("an unexpected answer from the daemon: {other:?}")),
+    }
+}
+
+#[tauri::command]
+async fn recovery_confirm(typed: Secret) -> Result<(), String> {
+    done_op(Request::RecoveryConfirm { typed }).await
+}
+
+#[tauri::command]
+async fn recovery_reset(typed: Secret, new_password: Secret) -> Result<VaultState, String> {
+    vault_op(Request::RecoveryReset { typed, new_password }).await
+}
+
 #[tauri::command]
 async fn devices() -> Result<Vec<Device>, String> {
     match ask(Request::Devices).await? {
@@ -1409,6 +1455,10 @@ pub fn run() {
             two_factor_email_enable,
             two_factor_disable,
             two_factor_recovery_code,
+            recovery_status,
+            recovery_create,
+            recovery_confirm,
+            recovery_reset,
             devices,
             export_vault,
             pin_set,

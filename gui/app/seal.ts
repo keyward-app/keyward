@@ -49,7 +49,7 @@ async function open(): Promise<CryptoKey> {
 
 let session: Promise<CryptoKey> | null = null;
 
-function sealSession(): Promise<CryptoKey> {
+export function sealSession(): Promise<CryptoKey> {
   if (!session) {
     session = open().catch((e) => {
       session = null;
