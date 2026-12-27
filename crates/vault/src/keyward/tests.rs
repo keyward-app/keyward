@@ -318,6 +318,28 @@ fn clone_world(w: &World) -> World {
 }
 
 #[tokio::test]
+async fn kw_an_unfinished_key_change_hides_nothing() {
+    let mut w = world(&FLOOR);
+    let fresh = [0x0Au8; 32];
+    let public = crypto_box::SecretKey::from(w.secret).public_key();
+    let vault = &mut w.sync["vaults"][0];
+    vault["key_version"] = json!(2);
+    vault["wrapped_vault_key"] = json!(seal_to_public_key(&fresh, &public).unwrap());
+    vault["name_enc"] = json!(seal_blob(b"Personal", &fresh, &[]).unwrap());
+    vault["previous_key_enc"] = json!(seal_blob(&w.personal_key, &fresh, &[]).unwrap());
+    let mut moved = item("v1", &fresh, "i-moved", "login", json!({"name": "Moved", "password": "x"}));
+    moved["key_version"] = json!(2);
+    w.sync["items"].as_array_mut().unwrap().push(moved);
+    let (url, _) = serve(handler(&Arc::new(w)));
+    let db = session_for(&url, PASSWORD).await.unwrap();
+
+    let kw = db.keyward.as_ref().unwrap();
+    let c = read::catalog(kw, &unlock::unlock(PASSWORD, kw).unwrap());
+    assert_eq!(names(&c), ["Filed", "Mail", "Moved", "Team card"]);
+    assert_eq!(c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Work"]);
+}
+
+#[tokio::test]
 async fn kw_item_aad_swap_detected() {
     let w = world(&FLOOR);
     let mut moved = clone_world(&w);
@@ -1031,5 +1053,380 @@ mod writes {
                 Err(code) => assert!(r.err().unwrap().to_string().starts_with(code), "{label}"),
             }
         }
+    }
+}
+
+mod recovery_phrase {
+    use super::super::recovery;
+    use super::*;
+    use ed25519_dalek::{Signer as _, SigningKey};
+    use keyward_kw::recovery::{build_recovery_material, derive_recovery_keys, words_from_entropy};
+    use sha2::Digest as _;
+
+    const NEW: &str = "a new long password";
+    const ENTROPY: [u8; 32] = [0x11; 32];
+    const NONCE: [u8; 32] = [0x77; 32];
+    const UID: &str = "7b0b6f3e-3c1a-4c3b-9e0a-5d6f7a8b9c0d";
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Finish {
+        Answers,
+        SavesAndDies,
+        SavesBehindAProxy,
+        SavesAndGoesDark,
+        Dies,
+        Refuses,
+    }
+
+    struct Server {
+        profile: Value,
+        row: Value,
+        old_hash: String,
+        kdf: Value,
+        salt: String,
+        saved: Option<Value>,
+        confirmed: u32,
+        created: Vec<Value>,
+        finish: Finish,
+    }
+
+    fn envelope(user: &str) -> (String, String) {
+        let seed = SigningKey::from_bytes(&[0x24; 32]);
+        let public = *crypto_box::SecretKey::from([0x42u8; 32]).public_key().as_bytes();
+        let sig = seed.sign(&[b"keyward:pubkey:v1", user.as_bytes(), &public].concat());
+        let whole = [&[1u8][..], &public, &sig.to_bytes()].concat();
+        (b64(&whole), b64(seed.verifying_key().as_bytes()))
+    }
+
+    fn row(entropy: &[u8; 32], state: &str) -> Value {
+        let m = build_recovery_material(entropy, &[0x42; 32], &[0x24; 32], UID).unwrap();
+        let hash: String = derive_recovery_keys(entropy).auth_hash.iter().map(|b| format!("{b:02x}")).collect();
+        json!({"id": "row-1", "state": state, "created_at": "", "confirmed_at": null, "auth_hash": hash, "blob": m.blob,
+               "recovery_public_key": m.recovery_public_key, "recovery_public_key_sig": m.recovery_public_key_sig})
+    }
+
+    fn server(finish: Finish) -> (String, Arc<Mutex<Vec<String>>>, Arc<Mutex<Server>>) {
+        let master = MasterKey::derive(PASSWORD, &SALT, &FLOOR).unwrap();
+        let mut pair = vec![0x42u8; 32];
+        pair.extend_from_slice(&[0x24; 32]);
+        let protected = seal_blob(&pair, &master.unlock_key().0, UID.as_bytes()).unwrap();
+        let (public_key, identity) = envelope(UID);
+        let state = Arc::new(Mutex::new(Server {
+            profile: json!({"user_id": UID, "email": EMAIL, "name": null, "public_key": public_key,
+                "identity_public_key": identity, "protected_private_key": protected, "security_stamp": "s"}),
+            row: row(&ENTROPY, "active"),
+            old_hash: b64(&master.auth_hash()),
+            kdf: json!({"type": "argon2id", "memory": 65_536, "iters": 3, "parallel": 1}),
+            salt: b64(&SALT),
+            saved: None,
+            confirmed: 0,
+            created: vec![],
+            finish,
+        }));
+        let s = state.clone();
+        let handler: Handler = Arc::new(move |method, path, body| {
+            let mut s = s.lock().unwrap();
+            let sent: Value = serde_json::from_str(body).unwrap_or_default();
+            let error = |status: u16, code: &str| (status, json!({"error": {"code": code, "message": code}}).to_string());
+            match (method, path) {
+                ("POST", "/api/v1/prelogin") => (200, json!({"kdf_type": "argon2id", "kdf_memory": s.kdf["memory"],
+                    "kdf_iters": s.kdf["iters"], "kdf_parallel": s.kdf["parallel"], "kdf_salt": s.salt}).to_string()),
+                ("POST", "/api/v1/login") if s.saved.is_some() && s.finish == Finish::SavesAndGoesDark => (503, String::new()),
+                ("POST", "/api/v1/login") => {
+                    let good = s.saved.as_ref().map_or(json!(s.old_hash), |b| b["new_auth_hash"].clone());
+                    if sent["auth_hash"] != good {
+                        return error(401, "invalid_credentials");
+                    }
+                    (200, json!({"access_token": "a2", "token_type": "Bearer", "expires_in": 1, "refresh_token": "r2",
+                        "protected_private_key": s.profile["protected_private_key"], "kdf": s.kdf}).to_string())
+                }
+                ("GET", "/api/v1/sync") => (200, json!({"profile": s.profile, "orgs": [], "vaults": [], "templates": [],
+                    "folders": [], "items": [], "revoked_vaults": [], "revision": 1,
+                    "deleted": {"items": [], "folders": [], "templates": [], "vaults": [], "orgs": []}}).to_string()),
+                ("POST", "/api/v1/recovery/open") => {
+                    if sent["recovery_auth"] != b64(&derive_recovery_keys(&ENTROPY).auth) {
+                        return error(404, "recovery_unknown");
+                    }
+                    let mut out = s.row.clone();
+                    for k in ["user_id", "email", "public_key", "identity_public_key"] {
+                        out[k] = s.profile[k].clone();
+                    }
+                    out["nonce"] = json!(b64(&NONCE));
+                    (200, out.to_string())
+                }
+                ("POST", "/api/v1/recovery/finish") => {
+                    if s.finish == Finish::Refuses {
+                        return error(409, "recovery_nonce_invalid");
+                    }
+                    if s.finish == Finish::Dies {
+                        return (502, "bad gateway".into());
+                    }
+                    assert_eq!(sent["nonce"], b64(&NONCE));
+                    assert!(signed(&sent), "the signature is over the server's nonce and the sent fields");
+                    s.kdf = sent["kdf"].clone();
+                    s.salt = sent["new_kdf_salt"].as_str().unwrap().into();
+                    s.profile["protected_private_key"] = sent["new_protected_private_key"].clone();
+                    s.saved = Some(sent);
+                    match s.finish {
+                        Finish::SavesAndDies | Finish::SavesAndGoesDark => (200, String::new()),
+                        Finish::SavesBehindAProxy => (504, "gateway timeout".into()),
+                        _ => (200, json!({"access_token": "a", "token_type": "Bearer", "expires_in": 1, "refresh_token": "r"}).to_string()),
+                    }
+                }
+                ("GET", "/api/v1/account/recovery-key") => (200, json!([s.row]).to_string()),
+                ("POST", "/api/v1/account/recovery-key/confirm") => {
+                    assert_eq!(sent["id"], "row-1");
+                    s.confirmed += 1;
+                    (204, String::new())
+                }
+                ("POST", "/api/v1/account/recovery-key") => {
+                    if s.row["state"] == "pending" && sent["replace_pending"] != s.row["id"] {
+                        let mut e: Value = serde_json::from_str(&error(409, "recovery_pending_exists").1).unwrap();
+                        e["pending"] = json!({"id": "row-1", "created_at": "then"});
+                        return (409, e.to_string());
+                    }
+                    s.created.push(sent);
+                    (200, json!({"id": "n", "state": "pending", "created_at": "", "confirmed_at": null}).to_string())
+                }
+                _ => error(404, "not_found"),
+            }
+        });
+        let (url, seen) = serve(handler);
+        (url, seen, state)
+    }
+
+    fn signed(b: &Value) -> bool {
+        let text = |k: &str| b[k].as_str().unwrap().to_string();
+        let raw = |k: &str| base64::engine::general_purpose::STANDARD.decode(text(k)).unwrap();
+        let n = |k: &str| (b["kdf"][k].as_u64().unwrap() as u32).to_be_bytes().to_vec();
+        let mut h = sha2::Sha256::new();
+        for f in [raw("new_auth_hash"), text("new_kdf_salt").into_bytes(), b"argon2id".to_vec(), n("memory"), n("iters"),
+                  n("parallel"), text("new_protected_private_key").into_bytes(), text("device_id").into_bytes()] {
+            h.update((f.len() as u32).to_be_bytes());
+            h.update(&f);
+        }
+        let message = [b"keyward:recovery:finish:v1", UID.as_bytes(), &NONCE, &h.finalize()[..]].concat();
+        let sig = ed25519_dalek::Signature::from_slice(&raw("signature")).unwrap();
+        SigningKey::from_bytes(&[0x24; 32]).verifying_key().verify_strict(&message, &sig).is_ok()
+    }
+
+    /// The outcome, and whether the old password was declared dead.
+    async fn recover(url: &str, email: &str, known: Option<&super::super::KwSession>) -> (anyhow::Result<super::super::KwSession>, u32) {
+        let mut dead = 0;
+        let r = recovery::recover(&Api::new(url).unwrap(), email, known, &ENTROPY, NEW, &device(), || dead += 1).await;
+        (r.map(|(_, kw)| kw), dead)
+    }
+
+    fn code<T>(r: anyhow::Result<T>) -> String {
+        r.err().expect("refused").to_string().split(' ').next().unwrap().to_string()
+    }
+
+    #[tokio::test]
+    async fn the_new_password_opens_the_same_key_even_when_the_answer_was_lost() {
+        for finish in [Finish::Answers, Finish::SavesAndDies, Finish::SavesBehindAProxy] {
+            let (url, _, state) = server(finish);
+            let (kw, dead) = recover(&url, " ME@example.net", None).await;
+            let mut kw = kw.unwrap();
+            assert_eq!(dead, 1);
+            kw.user_id = UID.into();
+            assert_eq!(*unlock::unlock(NEW, &kw).unwrap(), [0x42; 32]);
+            assert_eq!(unlock::unlock(PASSWORD, &kw).err().unwrap().to_string(), "err.badPassword");
+            assert_eq!(state.lock().unwrap().kdf["parallel"], 4);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failure_before_saving_keeps_the_old_password_and_its_fingerprint() {
+        let (url, seen, _) = server(Finish::Dies);
+        let (r, dead) = recover(&url, EMAIL, None).await;
+        assert_eq!((code(r).as_str(), dead), ("err.recoveryFailed", 0));
+        assert!(seen.lock().unwrap().iter().any(|r| r.ends_with("/login")), "a lost answer is checked by signing in");
+
+        let (url, seen, _) = server(Finish::Refuses);
+        let (r, dead) = recover(&url, EMAIL, None).await;
+        assert_eq!((code(r).as_str(), dead), ("err.recoveryExpired", 0));
+        assert!(!seen.lock().unwrap().iter().any(|r| r.ends_with("/login")), "a refusal is not a lost answer");
+    }
+
+    #[tokio::test]
+    async fn a_password_that_may_be_saved_is_not_called_unsaved() {
+        let (url, _, state) = server(Finish::SavesAndGoesDark);
+        let (r, dead) = recover(&url, EMAIL, None).await;
+        assert!(state.lock().unwrap().saved.is_some());
+        assert_eq!((code(r).as_str(), dead), ("err.recoveryUnsure", 0));
+        state.lock().unwrap().finish = Finish::Answers;
+        assert!(recover(&url, EMAIL, None).await.0.is_ok(), "the same phrase again");
+    }
+
+    #[tokio::test]
+    async fn a_recovery_never_weakens_the_derivation_other_devices_remember() {
+        let (url, _, state) = server(Finish::Answers);
+        state.lock().unwrap().kdf["iters"] = json!(5);
+        recover(&url, EMAIL, None).await.0.unwrap();
+        assert_eq!(state.lock().unwrap().kdf, json!({"type": "argon2id", "memory": 65_536, "iters": 5, "parallel": 4}));
+    }
+
+    #[tokio::test]
+    async fn a_phrase_of_another_account_changes_nothing() {
+        let (url, _, state) = server(Finish::Answers);
+        let (r, dead) = recover(&url, "other@example.net", None).await;
+        assert_eq!((code(r).as_str(), dead), ("err.recoveryOtherAccount", 0));
+        assert!(state.lock().unwrap().saved.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_damaged_copy_stops_and_an_altered_recovery_key_does_not() {
+        let (url, _, state) = server(Finish::Answers);
+        let blob = state.lock().unwrap().row["blob"].clone();
+        state.lock().unwrap().row["blob"] = row(&[0x12; 32], "active")["blob"].clone();
+        assert_eq!(code(recover(&url, EMAIL, None).await.0), "err.recoveryBlob");
+        assert!(state.lock().unwrap().saved.is_none());
+
+        let other = row(&[0x12; 32], "active")["recovery_public_key"].clone();
+        {
+            let mut s = state.lock().unwrap();
+            s.row["blob"] = blob;
+            s.row["recovery_public_key"] = other;
+        }
+        recover(&url, EMAIL, None).await.0.unwrap();
+    }
+
+    #[tokio::test]
+    async fn only_the_pending_phrase_whose_copy_opens_is_confirmed() {
+        let (url, _, state) = server(Finish::Answers);
+        let api = Api::new(&url).unwrap();
+        let db = session_for(&url, PASSWORD).await.unwrap();
+        // Alone and active: confirmed before, and the answer was lost.
+        recovery::confirm(&api, &db, &ENTROPY).await.unwrap();
+        assert_eq!(state.lock().unwrap().confirmed, 0);
+        state.lock().unwrap().row = row(&ENTROPY, "pending");
+        assert_eq!(code(recovery::confirm(&api, &db, &[0x12; 32]).await), "err.recoveryMismatch");
+        let good = state.lock().unwrap().row.clone();
+        for field in ["blob", "recovery_public_key", "recovery_public_key_sig"] {
+            state.lock().unwrap().row[field] = row(&[0x12; 32], "pending")[field].clone();
+            assert_eq!(code(recovery::confirm(&api, &db, &ENTROPY).await), "err.recoveryBlob", "{field}");
+            state.lock().unwrap().row = good.clone();
+        }
+        assert_eq!(state.lock().unwrap().confirmed, 0);
+        recovery::confirm(&api, &db, &ENTROPY).await.unwrap();
+        assert_eq!(state.lock().unwrap().confirmed, 1);
+    }
+
+    #[tokio::test]
+    async fn a_pending_phrase_is_replaced_only_by_its_id_and_a_wrong_password_sends_nothing() {
+        let (url, _, state) = server(Finish::Answers);
+        let api = Api::new(&url).unwrap();
+        let db = session_for(&url, PASSWORD).await.unwrap();
+        state.lock().unwrap().row = row(&ENTROPY, "pending");
+        let new = [0x13; 32];
+        assert_eq!(code(recovery::create(&api, &db, &new, "wrong", None, Some("row-1")).await), "err.badPassword");
+        assert_eq!(code(recovery::create(&api, &db, &new, PASSWORD, None, None).await), "err.recoveryPendingExists");
+        assert!(state.lock().unwrap().created.is_empty());
+        recovery::create(&api, &db, &new, PASSWORD, Some("123456"), Some("row-1")).await.unwrap();
+        let s = state.lock().unwrap();
+        assert_eq!(s.created[0]["auth_hash"], s.old_hash.as_str());
+        assert_eq!(s.created[0]["second_factor_code"], "123456");
+    }
+
+    #[test]
+    fn typing_mistakes_are_told_apart() {
+        let words = words_from_entropy(&ENTROPY).join(" ");
+        assert_eq!(*recovery::parse(&format!("  {} ", words.to_uppercase())).unwrap(), ENTROPY);
+        assert_eq!(recovery::parse("a b").err().unwrap().to_string(), r#"err.recoveryWordCount {"n":"2"}"#);
+        let bad = words.replacen(words.split(' ').next().unwrap(), "zzzz", 1);
+        assert!(recovery::parse(&bad).err().unwrap().to_string().starts_with("err.recoveryUnknownWords"));
+    }
+
+    /// Against a real keyward-server started by hand, `KW_REAL_URL`: from
+    /// registration to a new password, with an item written before it.
+    #[tokio::test]
+    #[ignore]
+    async fn kw_real_server_recovery() {
+        let url = std::env::var("KW_REAL_URL").unwrap();
+        let api = Api::new(&url).unwrap();
+        let uuid = keyward_kw::client::random_uuid;
+        let (user, org, vault, email) = (uuid(), uuid(), uuid(), format!("{}@keyward.test", uuid()));
+        let secret = rand::random::<[u8; 32]>();
+        let seed = SigningKey::from_bytes(&rand::random());
+        let public = crypto_box::SecretKey::from(secret).public_key();
+        let sig = seed.sign(&[b"keyward:pubkey:v1", user.as_bytes(), public.as_bytes()].concat());
+        let master = MasterKey::derive(PASSWORD, &SALT, &recovery_kdf()).unwrap();
+        let wrapped = seal_blob(&[secret, seed.to_bytes()].concat(), &master.unlock_key().0, user.as_bytes()).unwrap();
+        let (org_key, vault_key) = ([5u8; 32], [6u8; 32]);
+        let made = reqwest::Client::new()
+            .post(format!("{url}/api/v1/register"))
+            .json(&json!({
+                "email": email, "name": null, "auth_hash": b64(&master.auth_hash()), "kdf_salt": b64(&SALT),
+                "kdf": {"type": "argon2id", "memory": 65_536, "iters": 3, "parallel": 4},
+                "public_key": b64(&[&[1u8][..], public.as_bytes(), &sig.to_bytes()].concat()),
+                "identity_public_key": b64(seed.verifying_key().as_bytes()), "protected_private_key": wrapped,
+                "user_id": user, "org_id": org, "vault_id": vault,
+                "org_name_enc": seal_blob(b"Personal", &org_key, &[]).unwrap(),
+                "org_key_sealed": seal_to_public_key(&org_key, &public).unwrap(),
+                "vault_name_enc": seal_blob(b"Default", &vault_key, &[]).unwrap(),
+                "default_vault_key_sealed": seal_to_public_key(&vault_key, &public).unwrap(),
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(made.status(), 201, "{}", made.text().await.unwrap());
+
+        let enter = |password: &'static str| {
+            let (api, email) = (&api, email.as_str());
+            async move { login::log_in(api, email, password, &device(), None).await }
+        };
+        let (tokens, kw) = enter(PASSWORD).await.unwrap();
+        let mut db = Session { access_token: Some(tokens.access_token), refresh_token: Some(tokens.refresh_token),
+                               keyward: Some(kw), ..Session::default() };
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        let state = |db: &Session| db.keyward.as_ref().unwrap().sync.as_ref().unwrap().profile.recovery_key.clone().unwrap();
+        assert_eq!(state(&db).state, "missing");
+
+        let id = uuid();
+        let data = seal_blob(br#"{"name":"Kept","password":"kept-pw"}"#, &vault_key, &item_aad(&vault, &id, "login")).unwrap();
+        api.create_item(db.access_token.as_deref().unwrap(), &json!({"item_id": id, "vault_id": vault, "item_type": "login",
+            "data_enc": data, "key_version": 1, "blind_idx": [], "meta": {}, "favorite": false})).await.unwrap();
+
+        let (first, second) = (rand::random::<[u8; 32]>(), rand::random::<[u8; 32]>());
+        recovery::create(&api, &db, &first, PASSWORD, None, None).await.unwrap();
+        recovery::create(&api, &db, &first, PASSWORD, None, None).await.unwrap();
+        assert_eq!(code(recovery::create(&api, &db, &second, PASSWORD, None, None).await), "err.recoveryPendingExists");
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        let pending = state(&db).pending_id.expect("the id of the pending phrase");
+        recovery::create(&api, &db, &second, PASSWORD, None, Some(&pending)).await.unwrap();
+        assert_eq!(code(recovery::confirm(&api, &db, &first).await), "err.recoveryMismatch");
+        recovery::confirm(&api, &db, &second).await.unwrap();
+        recovery::confirm(&api, &db, &second).await.unwrap();
+        recovery::create(&api, &db, &first, PASSWORD, None, None).await.unwrap();
+        assert_eq!(code(recovery::confirm(&api, &db, &second).await), "err.recoveryMismatch");
+        recovery::create(&api, &db, &second, PASSWORD, None, None).await.unwrap();
+        recovery::confirm(&api, &db, &first).await.unwrap();
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        let pending = state(&db).pending_id;
+        assert_eq!(pending, None);
+        recovery::create(&api, &db, &second, PASSWORD, None, None).await.unwrap();
+        recovery::confirm(&api, &db, &second).await.unwrap();
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        assert_eq!(state(&db).state, "active");
+
+        let go = |entropy: [u8; 32]| {
+            let (api, email, known) = (&api, email.as_str(), db.keyward.clone());
+            async move { recovery::recover(api, email, known.as_ref(), &entropy, NEW, &device(), || ()).await }
+        };
+        assert_eq!(code(go(first).await), "err.recoveryUnknown");
+        let (tokens, kw) = go(second).await.unwrap();
+        assert_eq!(code(enter(PASSWORD).await), "err.badPassword");
+        db.access_token = Some(tokens.access_token);
+        db.refresh_token = Some(tokens.refresh_token);
+        db.keyward = Some(kw);
+        sync::run(&url, &mut db, |_| Ok(())).await.unwrap();
+        let kw = db.keyward.as_ref().unwrap();
+        let key = unlock::unlock(NEW, kw).unwrap();
+        assert_eq!(read::secret(kw, &key, &id, &SecretField::Password).unwrap().as_str(), "kept-pw");
+        println!("live recovery: ok");
+    }
+
+    fn recovery_kdf() -> KdfParams {
+        KdfParams { memory: 65_536, iters: 3, parallel: 4 }
     }
 }

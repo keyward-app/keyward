@@ -71,10 +71,18 @@ pub(super) fn text(p: &Value, name: &str) -> Option<String> {
 pub(super) struct Place {
     pub(super) org_id: String,
     pub(super) key: Key,
+    /// While a key change is unfinished: what the items behind `key_version` are still sealed with.
+    previous: Option<Key>,
     pub(super) key_version: i32,
     pub(super) personal: bool,
     pub(super) read_only: bool,
     name: Option<String>,
+}
+
+impl Place {
+    fn key_of(&self, version: i32) -> &Key {
+        self.previous.as_ref().filter(|_| version < self.key_version).unwrap_or(&self.key)
+    }
 }
 
 pub(crate) struct Contents<'a> {
@@ -114,6 +122,10 @@ impl<'a> Contents<'a> {
                 tracing::warn!(vault = %vault.id, "the vault's key did not open");
                 continue;
             };
+            let previous = vault.previous_key_enc.as_deref().and_then(|blob| {
+                let bytes = Zeroizing::new(open(blob, &key, &[]).ok()?);
+                Some(Zeroizing::new(<[u8; 32]>::try_from(bytes.as_slice()).ok()?))
+            });
             places.insert(
                 vault.id.clone(),
                 Place {
@@ -122,6 +134,7 @@ impl<'a> Contents<'a> {
                     read_only: vault.role != "write",
                     name: name_of(&vault.name_enc, &key),
                     key,
+                    previous,
                     key_version: vault.key_version,
                 },
             );
@@ -132,7 +145,7 @@ impl<'a> Contents<'a> {
     pub(super) fn payload(&self, item: &ItemDto) -> Option<(Value, &Place)> {
         let place = self.places.get(&item.vault_id)?;
         let aad = item_aad(&item.vault_id, &item.id, &item.item_type);
-        let bytes = Zeroizing::new(open(&item.data_enc, &place.key, &aad).ok()?);
+        let bytes = Zeroizing::new(open(&item.data_enc, place.key_of(item.key_version), &aad).ok()?);
         let payload: Value = serde_json::from_slice(&bytes).ok()?;
         payload.is_object().then_some((payload, place))
     }
@@ -141,7 +154,13 @@ impl<'a> Contents<'a> {
         self.sync
             .folders
             .iter()
-            .filter_map(|f| Some((f.id.clone(), name_of(&f.name_enc, &self.places.get(&f.vault_id)?.key)?)))
+            .filter_map(|f| {
+                let place = self.places.get(&f.vault_id)?;
+                // Folders carry no version: during a key change either key may fit.
+                let name = name_of(&f.name_enc, &place.key)
+                    .or_else(|| name_of(&f.name_enc, place.previous.as_ref()?))?;
+                Some((f.id.clone(), name))
+            })
             .collect()
     }
 }

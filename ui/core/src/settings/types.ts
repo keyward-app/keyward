@@ -81,6 +81,18 @@ export type TwoFactorStatus = { authenticator: boolean; email: boolean; others: 
 export const AUTHENTICATOR_PROVIDER = 0;
 export const EMAIL_PROVIDER = 1;
 
+/// Where the recovery phrase stands: none, written down and not yet typed
+/// back, or checked.
+export enum RecoveryState {
+  Missing = "missing",
+  Pending = "pending",
+  Active = "active",
+}
+export const parseRecoveryState = enumParser(RecoveryState, "a recovery phrase's state");
+/// As of the last sync; the dates are ISO. While one is pending an older one
+/// may still be checked (`confirmedAt`), and then both work.
+export type RecoveryStatus = { state: RecoveryState; confirmedAt: string | null; pendingId: string | null; pendingSince: string | null };
+
 /// How the master password is stretched into the key.
 export enum KdfKind {
   Pbkdf2 = "pbkdf2",

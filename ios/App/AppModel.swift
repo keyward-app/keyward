@@ -25,14 +25,17 @@ final class AppModel {
         didSet {
             guard phase != .unlocked else { return }
             closeKeePass()
+            files.clear()
         }
     }
     /// A KeePass file opened for reading. In memory only: every way out of the unlocked app closes it.
     var keepass: KeePassSession?
+    var keepassFiles = KeePassFile.kept { didSet { KeePassFile.kept = keepassFiles } }
+    @ObservationIgnored private(set) lazy var files = ItemFiles(model: self)
     private(set) var account: Account?
     /// What the server holds, with the moves it has not confirmed yet already made.
     private(set) var snapshot: Snapshot?
-    enum Move { case folder(String?), name(String), trash }
+    enum Move { case folder(String?), vault(Snapshot.Named?), name(String), trash, restore, erase }
     private var moves: [(number: Int, item: String, move: Move)] = []
     private var moveCount = 0
     private var moving: Task<Void, Never>?
@@ -44,6 +47,13 @@ final class AppModel {
     /// Opening the app asks for a face at once; locking it by hand does not.
     private(set) var asksOnOpen = true
     var offersBiometric = false
+    /// The recovery phrase as of the last sync; nil where there is none to have.
+    private(set) var recovery: RecoveryKeyState?
+    /// Asked for once after an unlock.
+    var showsRecoveryGate = false
+    private var recoveryGateOffered = false
+    /// The words of a phrase are on a screen outside the vault.
+    var typesPhrase = false
     var problem: String?
 
     private(set) var vault: Vault?
@@ -67,12 +77,12 @@ final class AppModel {
 
     private var spaceID: String?
 
-    /// Whose items the home shows. An organization that is gone gives way to everything.
+    /// Whose items the home shows. An organization that is gone gives way to the personal ones.
     var space: Space {
         get {
-            guard let spaceID, let organizations = snapshot?.organizations, !organizations.isEmpty else { return .all }
-            if spaceID == Space.personalID { return .personal }
-            return organizations.first { $0.id == spaceID }.map(Space.organization) ?? .all
+            guard let organizations = snapshot?.organizations, !organizations.isEmpty else { return .all }
+            if spaceID == Space.allID { return .all }
+            return organizations.first { $0.id == spaceID }.map(Space.organization) ?? .personal
         }
         set {
             spaceID = newValue.id
@@ -80,7 +90,7 @@ final class AppModel {
         }
     }
 
-    /// Items of the chosen space, trash included.
+    /// Items of the chosen space, thrown away ones included.
     private var spaceItems: [Item] {
         let all = snapshot?.items ?? []
         switch space {
@@ -91,7 +101,8 @@ final class AppModel {
     }
 
     var shown: [Item] { spaceItems.filter { !$0.isTrashed } }
-    var trash: [Item] { spaceItems.filter(\.isTrashed) }
+    /// One for every space: it is opened from the settings.
+    var trash: [Item] { snapshot?.items.filter(\.isTrashed) ?? [] }
 
     /// Favourites, then what was opened last, then what was changed last.
     func byUse(_ items: [Item]) -> [Item] {
@@ -139,6 +150,7 @@ final class AppModel {
         #if DEBUG
         await autoSignInForUITesting()
         keepass = KeePassSession.forUITesting()
+        if let path = UserDefaults.standard.string(forKey: "kwKdbxAdd") { await openKeePass(.success(URL(fileURLWithPath: path))) }
         #endif
     }
 
@@ -281,6 +293,9 @@ final class AppModel {
         await closeDecoy()
         snapshot = nil
         offersBiometric = false
+        recovery = nil
+        showsRecoveryGate = false
+        recoveryGateOffered = false
         if account != nil { phase = .locked }
     }
 
@@ -407,6 +422,7 @@ final class AppModel {
         for vault in vaults.values { await vault.lock() }
         vaults = [:]
         profiles = []
+        keepassFiles = []
         adding = nil
         running?.cancel()
         running = nil
@@ -436,17 +452,54 @@ final class AppModel {
             await reload()
             noteOrganizations()
             await AutoFillIndex.update(items)
+            if vault === self.vault { await noteRecovery(vault) }
         }
         running = task
         await task.value
         if running == task { running = nil }
     }
 
+    private func noteRecovery(_ vault: Vault) async {
+        recovery = try? await vault.recoveryKeyState()
+        guard let recovery else { return }
+        if recovery.status == .active { showsRecoveryGate = false } else if !recoveryGateOffered { showsRecoveryGate = true }
+        recoveryGateOffered = true
+    }
+
     /// Runs a write and shows what the server now holds.
-    func write(_ work: (Vault) async throws -> Void) async throws {
-        guard let vault else { throw VaultError.locked }
+    /// `chosen` is for work begun before the account was switched.
+    func write(in chosen: Vault? = nil, _ work: (Vault) async throws -> Void) async throws {
+        guard let vault = chosen ?? vault else { throw VaultError.locked }
         try await work(vault)
         await settle(vault)
+    }
+
+    /// Part of them may have moved before a refusal, so what the server holds is shown either way.
+    func moveItems(_ ids: [String], to collection: Snapshot.Named?) async throws {
+        guard let vault else { throw VaultError.locked }
+        do { try await vault.move(ids, toCollection: collection?.id) } catch { await settle(vault); throw error }
+        await settle(vault)
+    }
+
+    /// Opens on the home at once.
+    func createOrganization(_ name: String) async throws {
+        var made: String?
+        try await write { made = try await $0.createOrganization(name, collection: String(spoken: "General")) }
+        guard let organization = snapshot?.organizations.first(where: { $0.id == made }) else { return }
+        expectOrganization(organization.id)
+        space = .organization(organization)
+    }
+
+    /// The warning about being added to one is not for those one made or joined.
+    func expectOrganization(_ id: String) {
+        let key = Shared.key("organizations")
+        Shared.defaults.set((Shared.defaults.stringArray(forKey: key) ?? []) + [id], forKey: key)
+    }
+
+    /// As far as this account sees it, the trash included.
+    func contents(of organization: Snapshot.Named) -> (items: Int, passkeys: Int, files: Int) {
+        let inside = snapshot?.items.filter { $0.organizationID == organization.id } ?? []
+        return (inside.count, inside.reduce(0) { $0 + $1.passkeys.count }, inside.reduce(0) { $0 + $1.attachments.count })
     }
 
     /// Shown at once, sent after: one by one, so that two quick moves of an item cannot change places.
@@ -462,8 +515,11 @@ final class AppModel {
             do {
                 switch move {
                 case .folder(let folder): try await vault.move(item.id, to: folder)
+                case .vault(let collection): try await vault.move([item.id], toCollection: collection?.id)
                 case .name(let name): try await vault.rename(item.id, to: name)
                 case .trash: try await vault.trash(item.id)
+                case .restore: try await vault.restore(item.id)
+                case .erase: try await vault.deleteForever(item.id)
                 }
             } catch { if vault === self.vault { problem = describe(error) } }
             moves.removeAll { $0.number == number }
@@ -473,11 +529,14 @@ final class AppModel {
 
     private func moved(_ snapshot: Snapshot) -> Snapshot {
         moves.isEmpty ? snapshot : snapshot.replacing { item in
-            moves.filter { $0.item == item.id }.reduce(item) { item, change in
+            moves.filter { $0.item == item.id }.reduce(Optional(item)) { item, change in
                 switch change.move {
-                case .folder(let folder): item.placed(in: folder)
-                case .name(let name): item.named(name)
-                case .trash: item.thrownAway()
+                case .folder(let folder): item?.placed(in: folder)
+                case .vault(let collection): item?.moved(to: collection)
+                case .name(let name): item?.named(name)
+                case .trash: item?.thrownAway()
+                case .restore: item?.takenBack()
+                case .erase: nil
                 }
             }
         }

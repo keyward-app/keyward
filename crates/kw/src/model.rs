@@ -58,6 +58,107 @@ impl std::fmt::Debug for RefreshResp {
 
 // ── §5.4 Sync ─────────────────────────────────────────────────────────────────
 
+// ── §recovery Recovery key ───────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveryKeyStateDto {
+    pub state: String, // "missing" | "pending" | "active"
+    pub id: Option<String>,
+    pub confirmed_at: Option<String>,
+    pub pending_id: Option<String>,
+    pub pending_since: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveryKeyDto {
+    pub id: String,
+    pub state: String,
+    pub created_at: String,
+    pub confirmed_at: Option<String>,
+    pub auth_hash: String,
+    pub blob: String,
+    pub recovery_public_key: String,
+    pub recovery_public_key_sig: String,
+}
+
+/// No `Debug`: the phrase's proof opens the account.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct CreateRecoveryKeyReq {
+    pub auth_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub second_factor_code: Option<String>,
+    pub recovery_auth: String,
+    pub blob: String,
+    pub recovery_public_key: String,
+    pub recovery_public_key_sig: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replace_pending: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateRecoveryKeyResp {
+    pub id: String,
+    pub state: String,
+    pub created_at: String,
+    pub confirmed_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveryOpenResp {
+    pub user_id: String,
+    pub email: String,
+    pub blob: String,
+    pub public_key: String,
+    pub identity_public_key: String,
+    pub recovery_public_key: String,
+    pub recovery_public_key_sig: String,
+    pub state: String,
+    pub nonce: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveryFinishKdf {
+    #[serde(rename = "type")]
+    pub kdf_type: String,
+    pub memory: u32,
+    pub iters: u32,
+    pub parallel: u32,
+}
+
+/// No `Debug`: the phrase's proof opens the account.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct RecoveryFinishReq {
+    pub recovery_auth: String,
+    pub nonce: String,
+    pub signature: String,
+    pub new_auth_hash: String,
+    pub new_kdf_salt: String,
+    pub kdf: RecoveryFinishKdf,
+    pub new_protected_private_key: String,
+    pub device_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+}
+
+/// Tokens issued by /recovery/finish.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct RecoveryFinishResp {
+    pub access_token: String,
+    pub token_type: String,
+    pub expires_in: i64,
+    pub refresh_token: String,
+}
+
+impl std::fmt::Debug for RecoveryFinishResp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RecoveryFinishResp").field("expires_in", &self.expires_in).finish_non_exhaustive()
+    }
+}
+
+// ── §5.4 Sync ─────────────────────────────────────────────────────────────────
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncProfileDto {
     pub user_id: String,
@@ -67,6 +168,9 @@ pub struct SyncProfileDto {
     pub identity_public_key: String,
     pub protected_private_key: String,
     pub security_stamp: String,
+    /// Present on new servers; absent on old clients or accounts without a phrase (state = missing).
+    #[serde(default)]
+    pub recovery_key: Option<RecoveryKeyStateDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,6 +194,9 @@ pub struct VaultSyncDto {
     pub wrapped_vault_key: String,
     pub key_version: i32,
     pub needs_rotation: bool,
+    /// The old key under the new one while a key change is unfinished. Absent from older servers.
+    #[serde(default)]
+    pub previous_key_enc: Option<String>,
     pub revision_date: String,
     pub revision: i64,
 }

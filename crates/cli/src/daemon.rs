@@ -96,6 +96,17 @@ pub struct State {
     /// sure way to clog the accept queue and get "Resource temporarily
     /// unavailable" for nothing.
     cache: Cache,
+    /// A recovery phrase the server has not answered for. The answer may have
+    /// been lost after the phrase was saved, so a retry sends the same one. Once
+    /// answered it is dropped: the words are with the person, and asking to
+    /// replace a phrase must never bring the same one.
+    new_phrase: Option<UnansweredPhrase>,
+}
+
+struct UnansweredPhrase {
+    account: String,
+    replaces: Option<String>,
+    phrase: Arc<keyward_vault::NewPhrase>,
 }
 
 /// What is kept between requests, each piece under the account it is of.
@@ -148,6 +159,7 @@ impl State {
             held: Vec::new(),
             mirror: Arc::new(Mirror::default()),
             cache: Cache::default(),
+            new_phrase: None,
         }
     }
 
@@ -252,9 +264,20 @@ impl State {
         Ok(())
     }
 
+    /// The phrase of the attempt whose answer never came, or a new one.
+    fn phrase_to_send(&mut self, account: &str, replaces: Option<&str>) -> Arc<keyward_vault::NewPhrase> {
+        if let Some(kept) = self.new_phrase.as_ref().filter(|k| k.account == account && k.replaces.as_deref() == replaces) {
+            return kept.phrase.clone();
+        }
+        let phrase = Arc::new(keyward_vault::NewPhrase::generate());
+        self.new_phrase = Some(UnansweredPhrase { account: account.into(), replaces: replaces.map(Into::into), phrase: phrase.clone() });
+        phrase
+    }
+
     /// The timer's lock: every vault closes, and only the ssh keys may stay.
     /// True when some did.
     fn lock_idle(&mut self) -> bool {
+        self.new_phrase = None;
         self.held = if self.settings.ssh_outlives_lock {
             self.entries.iter().filter(|e| e.private_key.is_some()).cloned().collect()
         } else {
@@ -278,6 +301,7 @@ impl State {
         }
         self.vaults.remove(id);
         self.registry.remove(id);
+        self.new_phrase = None;
     }
 
     /// Logging out of every account at once, on a timeout with
@@ -796,6 +820,12 @@ fn cli_may(req: &Request) -> Admit {
         // Writing an item: a script could overwrite what a person relies on,
         // so the finger; reading one back stays the window's.
         Request::CreateItem { .. } => Admit::Confirm("touch.cliWriteItem"),
+        // Recovery: status is read-only; create/confirm/reset carry secrets
+        // and are for the CLI only — a plugin must never call these.
+        Request::RecoveryStatus
+        | Request::RecoveryCreate { .. }
+        | Request::RecoveryConfirm { .. }
+        | Request::RecoveryReset { .. } => Admit::Yes,
         _ => Admit::No(REFUSED_CLI),
     }
 }
@@ -1171,6 +1201,7 @@ fn plugin_event(req: &Request) -> Option<HostEvent> {
         | Request::PinUnlock { .. }
         | Request::Login { .. }
         | Request::LoginTwoFactor { .. }
+        | Request::RecoveryReset { .. }
         | Request::SwitchAccount { .. } => Some(HostEvent::Unlocked),
         Request::Lock | Request::Logout { .. } => Some(HostEvent::Locked),
         Request::Sync
@@ -1427,6 +1458,7 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
                 return Response::error(e);
             }
             st.cache.clear();
+            st.new_phrase = None;
             // The sockets are left alone: the keys of other unlocked accounts
             // go on working, and switching is about the window, not about
             // ssh.
@@ -1524,6 +1556,7 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             // "locked" stops meaning anything.
             forget_window();
             st.held.clear();
+            st.new_phrase = None;
             refreshed(&mut st).await
         }
 
@@ -2286,6 +2319,96 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             Response::Fields { names }
         }
 
+        // -- Recovery phrase -------------------------------------------------
+        Request::RecoveryStatus => {
+            let st = shared.lock().await;
+            let Some(vault) = st.active() else {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            };
+            if vault.account().kind != keyward_core::accounts::ServerKind::Keyward {
+                return Response::RecoveryStatus {
+                    state: "unsupported".into(),
+                    confirmed_at: None,
+                    pending_id: None,
+                    pending_since: None,
+                };
+            }
+            match vault.recovery_state() {
+                None => Response::RecoveryStatus {
+                    state: "unsupported".into(),
+                    confirmed_at: None,
+                    pending_id: None,
+                    pending_since: None,
+                },
+                Some(s) => Response::RecoveryStatus {
+                    state: s.state,
+                    confirmed_at: s.confirmed_at,
+                    pending_id: s.pending_id,
+                    pending_since: s.pending_since,
+                },
+            }
+        }
+
+        Request::RecoveryCreate { password, code, replace_pending } => {
+            let (vault, phrase) = {
+                let mut st = shared.lock().await;
+                let Some(vault) = st.active().cloned() else {
+                    return Response::error(keyward_core::fault!("err.noAccount"));
+                };
+                let phrase = st.phrase_to_send(&vault.account().id, replace_pending.as_deref());
+                (vault, phrase)
+            };
+            let result = vault
+                .create_recovery_phrase(&phrase, &password, code.as_deref().map(|s| s.as_str()), replace_pending.as_deref())
+                .await;
+            let pending_exists = |e: &anyhow::Error| {
+                e.downcast_ref::<keyward_core::fault::Fault>().is_some_and(|f| f.code() == "err.recoveryPendingExists")
+            };
+            if result.as_ref().map_or_else(pending_exists, |()| true) {
+                shared.lock().await.new_phrase = None;
+            }
+            match result {
+                Ok(()) => Response::RecoveryPhrase {
+                    words: phrase.words().iter().map(|w| w.to_string()).collect(),
+                    mark: phrase.mark(),
+                    email: vault.account().email.clone(),
+                },
+                Err(e) => Response::error(e),
+            }
+        }
+
+        Request::RecoveryConfirm { typed } => {
+            let Some(vault) = shared.lock().await.active().cloned() else {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            };
+            match vault.confirm_recovery_phrase(&typed).await {
+                Ok(()) => Response::Done,
+                Err(e) => Response::error(e),
+            }
+        }
+
+        Request::RecoveryReset { typed, new_password } => {
+            // Works while locked or signed out: run the way login runs so the
+            // daemon is not blocked across the network.
+            let Some(mut vault) = shared.lock().await.active_mut().map(Vault::take_for_login) else {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            };
+            let outcome = vault.recover(&typed, &new_password).await;
+            let mut st = shared.lock().await;
+            st.new_phrase = None;
+            if !put_back(&mut st, vault) {
+                return Response::error(keyward_core::fault!("err.noAccount"));
+            }
+            match outcome {
+                Ok(()) => {
+                    forget_window();
+                    st.cache.clear();
+                    refreshed(&mut st).await
+                }
+                Err(e) => Response::error(e),
+            }
+        }
+
         // ── Touch ID ────────────────────────────────────────────────────
         Request::BiometricUnlock => {
             // The lock is let go before the sensor: waiting for a finger took
@@ -2675,6 +2798,7 @@ mod tests {
             settings: Settings { ssh_outlives_lock, ..Default::default() },
             last_activity: Instant::now(),
             cache: Cache::default(),
+            new_phrase: None,
         };
         (st, id)
     }
@@ -2998,5 +3122,87 @@ mod tests {
         let e = guard_with(&Peer::External, "touch.passwordToApp", false, 300, ASK_NEVER, FOREIGN, Instant::now(), &mut window, touched)
             .unwrap_err();
         assert_eq!(e.to_string(), REFUSED_PLUGIN);
+    }
+
+    // -- Recovery phrase permissions ------------------------------------------
+
+    #[test]
+    fn recovery_requests_are_admitted_to_the_cli() {
+        for req in [
+            Request::RecoveryStatus,
+            Request::RecoveryCreate { password: "pw".to_string().into(), code: None, replace_pending: None },
+            Request::RecoveryConfirm { typed: "words".to_string().into() },
+            Request::RecoveryReset { typed: "words".to_string().into(), new_password: "newpw".to_string().into() },
+        ] {
+            assert_eq!(admit(&cli(), &req), Admit::Yes, "{req:?} must be admitted to the CLI");
+        }
+    }
+
+    #[test]
+    fn recovery_requests_are_not_reachable_by_the_bridge_or_alien() {
+        for req in [
+            Request::RecoveryStatus,
+            Request::RecoveryCreate { password: "pw".to_string().into(), code: None, replace_pending: None },
+            Request::RecoveryConfirm { typed: "words".to_string().into() },
+            Request::RecoveryReset { typed: "words".to_string().into(), new_password: "newpw".to_string().into() },
+        ] {
+            // The passkey bridge may only send Ping and PasskeyBridge.
+            assert!(!bridge_may(&req), "bridge must not reach {req:?}");
+            // An alien (unsigned peer) is refused.
+            assert_eq!(admit(&alien(), &req), Admit::No(REFUSED_ALIEN), "alien must be refused for {req:?}");
+        }
+    }
+
+    #[test]
+    fn recovery_reset_is_admitted_to_the_cli_while_locked() {
+        // RecoveryReset must be in cli_may so it reaches the handler even
+        // when the vault is locked or signed out.
+        let req = Request::RecoveryReset { typed: "words".to_string().into(), new_password: "newpw".to_string().into() };
+        assert_eq!(cli_may(&req), Admit::Yes);
+    }
+
+    #[test]
+    fn a_retry_sends_the_same_phrase_and_a_replacement_never_does() {
+        let (mut st, _) = state_with_keys(false);
+        let first = st.phrase_to_send("a", None).mark();
+        assert_eq!(st.phrase_to_send("a", None).mark(), first);
+        let replacing = st.phrase_to_send("a", Some("first")).mark();
+        assert_ne!(replacing, first);
+        assert_eq!(st.phrase_to_send("a", Some("first")).mark(), replacing);
+        assert_ne!(st.phrase_to_send("b", Some("first")).mark(), replacing);
+    }
+
+    #[test]
+    fn lock_clears_the_pending_phrase() {
+        let (mut st, id) = state_with_keys(false);
+        st.registry.active = Some(id);
+        st.phrase_to_send("any", None);
+        st.lock_idle();
+        assert!(st.new_phrase.is_none(), "lock must drop the pending phrase");
+    }
+
+    #[test]
+    fn logout_clears_the_pending_phrase() {
+        let (mut st, id) = state_with_keys(false);
+        st.phrase_to_send("any", None);
+        st.logout(&id);
+        assert!(st.new_phrase.is_none(), "logout must drop the pending phrase");
+    }
+
+    #[tokio::test]
+    async fn switch_account_clears_the_pending_phrase() {
+        let (mut st, id) = state_with_keys(false);
+        st.registry.active = Some(id.clone());
+        st.phrase_to_send("any", None);
+        // Add a second account to switch to.
+        let other = keyward_core::accounts::Account::new("https://other.test", "b@example.com", None);
+        let other_id = other.id.clone();
+        st.vaults.insert(other_id.clone(), Vault::for_account(other.clone()));
+        st.registry.accounts.push(other);
+        let shared: Shared = Arc::new(tokio::sync::Mutex::new(st));
+        let app = Peer::Socket { pid: 1, path: None, trust: Trust::App };
+        handle(Request::SwitchAccount { id: other_id }, &shared, &app).await;
+        let st = shared.lock().await;
+        assert!(st.new_phrase.is_none(), "switching account must drop the pending phrase");
     }
 }

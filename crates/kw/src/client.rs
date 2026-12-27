@@ -7,7 +7,10 @@ use std::time::Duration;
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::model::{FolderDto, ItemDto, LoginResp, PreloginResp, RefreshResp, SyncResp};
+use crate::model::{
+    CreateRecoveryKeyReq, CreateRecoveryKeyResp, FolderDto, ItemDto, LoginResp, PreloginResp,
+    RecoveryFinishReq, RecoveryFinishResp, RecoveryKeyDto, RecoveryOpenResp, RefreshResp, SyncResp,
+};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -40,6 +43,28 @@ pub enum Error {
     /// Any other non-success response.
     #[error("server error {status}: {message}")]
     Other { status: u16, message: String },
+    /// No recovery key with this recovery_auth (server: `recovery_unknown`).
+    #[error("recovery phrase not recognised")]
+    RecoveryUnknown,
+    /// The recovery row was deleted while the user was working (server: `recovery_key_gone`).
+    #[error("recovery key no longer exists")]
+    RecoveryKeyGone,
+    /// The one-time nonce was spent or expired (server: `recovery_nonce_invalid`).
+    #[error("recovery nonce invalid or expired")]
+    RecoveryNonceInvalid,
+    /// The typed phrase is not the one being confirmed (server: `recovery_mismatch`).
+    #[error("not the phrase being confirmed")]
+    RecoveryMismatch,
+    #[error("second factor required")]
+    SecondFactorRequired,
+    #[error("second factor invalid")]
+    SecondFactorInvalid,
+    /// The finish signature did not verify (server: `recovery_signature_invalid`).
+    #[error("recovery signature rejected by server")]
+    RecoverySigInvalid,
+    /// A pending key already exists; the caller must offer to cancel or finish it.
+    #[error("a pending recovery key already exists: {id}")]
+    RecoveryPendingExists { id: String, created_at: String },
 }
 
 // ── Device ────────────────────────────────────────────────────────────────────
@@ -259,6 +284,75 @@ impl Api {
         self.authed_empty(reqwest::Method::DELETE, &format!("/folders/{id}"), access_token).await
     }
 
+    // ── Recovery ───────────────────────────────────────────────────────────────────
+
+    /// POST /account/recovery-key (session required).
+    pub async fn create_recovery_key(
+        &self,
+        access_token: &str,
+        req: &CreateRecoveryKeyReq,
+    ) -> Result<CreateRecoveryKeyResp, Error> {
+        let body = serde_json::to_value(req).map_err(|e| Error::Other { status: 0, message: e.to_string() })?;
+        parse(self.authed(reqwest::Method::POST, "/account/recovery-key", access_token, Some(&body)).await?).await
+    }
+
+    /// GET /account/recovery-key (session required).
+    pub async fn list_recovery_keys(&self, access_token: &str) -> Result<Vec<RecoveryKeyDto>, Error> {
+        parse(self.authed(reqwest::Method::GET, "/account/recovery-key", access_token, None).await?).await
+    }
+
+    /// POST /account/recovery-key/confirm (session required).
+    pub async fn confirm_recovery_key(
+        &self,
+        access_token: &str,
+        id: &str,
+        recovery_auth: &str,
+    ) -> Result<(), Error> {
+        let body = serde_json::json!({ "id": id, "recovery_auth": recovery_auth });
+        self.authed_empty_body(reqwest::Method::POST, "/account/recovery-key/confirm", access_token, &body).await
+    }
+
+    /// POST /recovery/open — no session required, finds the account by recovery_auth.
+    pub async fn recovery_open(&self, recovery_auth_b64: &str) -> Result<RecoveryOpenResp, Error> {
+        let body = serde_json::json!({ "recovery_auth": recovery_auth_b64 });
+        let res = self
+            .http
+            .post(self.url("/recovery/open"))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    /// POST /recovery/finish — no session required.
+    pub async fn recovery_finish(&self, req: &RecoveryFinishReq) -> Result<RecoveryFinishResp, Error> {
+        let body = serde_json::to_value(req).map_err(|e| Error::Other { status: 0, message: e.to_string() })?;
+        let res = self
+            .http
+            .post(self.url("/recovery/finish"))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| Error::Unreachable(e.to_string()))?;
+        parse(res).await
+    }
+
+    async fn authed_empty_body(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        access_token: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), Error> {
+        let res = self.authed(method, path, access_token, Some(body)).await?;
+        let status = res.status().as_u16();
+        if (200..300).contains(&status) {
+            return Ok(());
+        }
+        Err(classify(status, &res.text().await.unwrap_or_default()))
+    }
+
     /// The platform string for the current build target.
     pub fn platform() -> &'static str {
         #[cfg(target_os = "macos")]
@@ -295,12 +389,25 @@ async fn parse<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Result
 
 fn classify(status: u16, body: &str) -> Error {
     let code = error_code(body);
-    match status {
-        401 if code.as_deref() == Some("invalid_credentials") => Error::BadCredentials,
-        401 => Error::Unauthorized,
-        429 => Error::RateLimited,
-        422 if code.as_deref() == Some("kdf_too_weak") => Error::WeakKdf,
-        409 => Error::Conflict(error_message(body).unwrap_or_else(|| "conflict".into())),
+    match (status, code.as_deref()) {
+        (401, Some("invalid_credentials")) => Error::BadCredentials,
+        (401, Some("recovery_signature_invalid")) => Error::RecoverySigInvalid,
+        (401, Some("second_factor_required")) => Error::SecondFactorRequired,
+        (401, Some("second_factor_invalid")) => Error::SecondFactorInvalid,
+        (401, _) => Error::Unauthorized,
+        (_, Some("recovery_mismatch")) => Error::RecoveryMismatch,
+        (404, Some("recovery_unknown")) => Error::RecoveryUnknown,
+        (404, Some("recovery_key_gone")) => Error::RecoveryKeyGone,
+        (409, Some("recovery_nonce_invalid")) => Error::RecoveryNonceInvalid,
+        (409, Some("recovery_pending_exists")) => {
+            let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+            let id = v.pointer("/pending/id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+            let created_at = v.pointer("/pending/created_at").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+            Error::RecoveryPendingExists { id, created_at }
+        }
+        (429, _) => Error::RateLimited,
+        (422, Some("kdf_too_weak")) => Error::WeakKdf,
+        (409, _) => Error::Conflict(error_message(body).unwrap_or_else(|| "conflict".into())),
         _ => Error::Other { status, message: error_message(body).unwrap_or_else(|| body.to_owned()) },
     }
 }

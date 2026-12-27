@@ -51,9 +51,9 @@ public struct Item: Identifiable, Sendable {
     public private(set) var name: String
     public let subtitle: String
     public let sites: [SavedSite]
-    public let organizationID: String?
+    public private(set) var organizationID: String?
     public private(set) var folderID: String?
-    public let collectionIDs: [String]
+    public private(set) var collectionIDs: [String]
     public let isFavorite: Bool
     public private(set) var isTrashed: Bool
     public let needsReprompt: Bool
@@ -72,6 +72,14 @@ public struct Item: Identifiable, Sendable {
         return moved
     }
 
+    /// Among the personal ones when `collection` is nil.
+    public func moved(to collection: Snapshot.Named?) -> Item {
+        var moved = placed(in: nil)
+        moved.organizationID = collection?.organizationID
+        moved.collectionIDs = [collection?.id].compactMap { $0 }
+        return moved
+    }
+
     public func named(_ name: String) -> Item {
         var renamed = self
         renamed.name = name
@@ -82,6 +90,12 @@ public struct Item: Identifiable, Sendable {
         var thrown = self
         thrown.isTrashed = true
         return thrown
+    }
+
+    public func takenBack() -> Item {
+        var kept = self
+        kept.isTrashed = false
+        return kept
     }
 
     public func value(_ field: String) -> String? { record.value(field) }
@@ -124,6 +138,9 @@ public struct ItemDraft: Sendable {
     public let organizationID: String?
     public var collectionIDs: [String]
     public let original: Item?
+    /// Credential IDs of the original's passkeys that go away with this edit.
+    public var removedPasskeys: Set<String> = []
+    public var forgetsHistory = false
     /// Of a new item only, as an import brings them.
     public var passkeys: [Passkey] = []
     public var passwordHistory: [(password: String, date: String)] = []
@@ -191,6 +208,8 @@ extension ItemDraft {
         try merge(\.reprompt)
         try merge(\.folderID)
         try merge(\.collectionIDs)
+        out.removedPasskeys = removedPasskeys
+        out.forgetsHistory = forgetsHistory
         return out
     }
 }

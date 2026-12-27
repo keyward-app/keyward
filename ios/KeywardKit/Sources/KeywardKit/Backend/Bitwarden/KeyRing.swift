@@ -3,14 +3,14 @@ import Foundation
 /// The user's key and the keys of their organisations.
 public struct KeyRing: Sendable {
     public let user: SymmetricKeyPair
+    let privateKey: RSAPrivateKey?
     private let organizations: [String: SymmetricKeyPair]
 
     public init(user: SymmetricKeyPair, profile: JSON, privateKey fallback: String? = nil) {
         self.user = user
         var opened: [String: SymmetricKeyPair] = [:]
-        if let sealed = profile["privateKey"].text ?? fallback,
-           let der = try? EncString(sealed).decrypt(with: user),
-           let rsa = try? RSAPrivateKey(pkcs8: der) {
+        privateKey = (profile["privateKey"].text ?? fallback).flatMap { try? RSAPrivateKey(pkcs8: EncString($0).decrypt(with: user)) }
+        if let rsa = privateKey {
             for organization in profile["organizations"].array {
                 guard let id = organization["id"].text, let key = organization["key"].text,
                       let raw = try? EncString(key).decrypt(with: rsa) else { continue }

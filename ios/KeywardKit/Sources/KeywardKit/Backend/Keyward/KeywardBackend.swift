@@ -22,17 +22,15 @@ struct KeywardAPI: Sendable {
     }
 
     func login(email: String, authHash: String) async throws -> (tokens: Tokens, protectedKey: String) {
-        do {
-            let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID),
-                                                   "device_name": "keyward iOS", "platform": "ios"])
-            guard let key = v["protected_private_key"].text else { throw APIError.unreadable }
-            return (try Self.tokens(v), key)
-        } catch APIError.unauthorized { throw APIError.badPassword }
+        let v = try await post("login", ["email": .string(email), "auth_hash": .string(authHash), "device_id": .string(deviceID),
+                                         "device_name": "keyward iOS", "platform": "ios"])
+        guard let key = v["protected_private_key"].text else { throw APIError.unreadable }
+        return (try Self.tokens(v), key)
     }
 
     func refresh(_ tokens: Tokens) async throws -> Tokens {
         do { return try Self.tokens(try await post("refresh", ["refresh_token": .string(tokens.refresh), "device_id": .string(deviceID)])) }
-        catch APIError.unauthorized { throw APIError.sessionEnded }
+        catch APIError.badPassword, APIError.unauthorized { throw APIError.sessionEnded }
     }
 
     func call(_ method: String, _ path: [String], _ body: JSON? = nil, token: String? = nil) async throws -> JSON {
@@ -101,8 +99,15 @@ struct KeywardAPI: Sendable {
     static func check(_ status: Int, _ body: Data) throws {
         if (200..<300).contains(status) { return }
         let error = ((try? JSON.exact(body)) ?? .null)["error"]
+        if let phrase = RecoveryFlowError(code: error["code"].text) { throw phrase }
         switch status {
-        case 401: throw APIError.unauthorized
+        case 500...: throw APIError.status(status)
+        case 401:
+            switch error["code"].text {
+            case "invalid_credentials": throw APIError.badPassword
+            case "second_factor_required", "second_factor_invalid": throw APIError.badTwoFactor
+            default: throw APIError.unauthorized
+            }
         case 409: throw APIError.conflict
         case 429: throw APIError.rateLimited
         default: throw error["message"].text.map { APIError.refused(String($0.prefix(200))) } ?? .status(status)
@@ -126,10 +131,10 @@ struct KeywardBackend: Backend {
         KeywardCrypto.hkdf(master.bytes, "keyward:auth").withBytes { Data($0).base64EncodedString() }
     }
 
-    static func privateKey(_ protected: String, key: SymmetricKeyPair, userID: String) throws -> Curve25519.KeyAgreement.PrivateKey {
+    static func privateKeys(_ protected: String, key: SymmetricKeyPair, userID: String) throws -> KeywardKeys {
         let pair = try KeywardCrypto.open(protected, key: key.enc.withBytes { SymmetricKey(data: $0) }, aad: Data(userID.utf8))
         guard pair.count == 64 else { throw CryptoError.badKeyLength(pair.count) }
-        return try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: pair.prefix(32))
+        return try KeywardKeys(agreement: .init(rawRepresentation: pair.prefix(32)), signing: .init(rawRepresentation: pair.suffix(32)))
     }
 
     func signIn(email: String, password: String, second: SecondFactor?, newDeviceCode: String?, known: Account?) async throws -> SignInStep {
@@ -139,7 +144,7 @@ struct KeywardBackend: Backend {
         let (tokens, protectedKey) = try await api.login(email: email, authHash: Self.authHash(master))
         let sync = try await sync(token: tokens.access)
         guard let id = sync["profile"]["user_id"].text else { throw APIError.unreadable }
-        _ = try Self.privateKey(protectedKey, key: key, userID: id)
+        _ = try Self.privateKeys(protectedKey, key: key, userID: id)
         let account = Account(id: id, email: email, server: api.server, kdf: kdf, protectedKey: protectedKey, privateKey: nil)
         return .done(Entry(account: account, tokens: tokens, remember: nil, key: key, sync: sync))
     }
@@ -190,7 +195,7 @@ struct KeywardBackend: Backend {
 
     func key(password: String, account: Account) throws -> SymmetricKeyPair {
         let key = Self.unlockKey(try MasterKey.derive(password: password, email: account.email, kdf: account.kdf))
-        do { _ = try Self.privateKey(account.protectedKey, key: key, userID: account.id) }
+        do { _ = try Self.privateKeys(account.protectedKey, key: key, userID: account.id) }
         catch CryptoError.macMismatch { throw APIError.badPassword }
         return key
     }
@@ -200,6 +205,6 @@ struct KeywardBackend: Backend {
     }
 
     func open(_ sync: JSON, key: SymmetricKeyPair, account: Account) throws -> any VaultContents {
-        KeywardContents(raw: sync, privateKey: try Self.privateKey(account.protectedKey, key: key, userID: account.id))
+        KeywardContents(raw: sync, keys: try Self.privateKeys(account.protectedKey, key: key, userID: account.id), userID: account.id)
     }
 }

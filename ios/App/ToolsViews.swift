@@ -57,6 +57,10 @@ struct GeneratorView: View {
 struct ScannerView: View {
     /// Set where a Google Authenticator export is welcome.
     var imported: (([GoogleExport.Entry]) -> Void)?
+    /// Set where a link into an organization is welcome too.
+    var invited: ((String) -> Void)?
+    /// Links into an organization are read, and nothing else.
+    var invitations = false
     let found: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -114,7 +118,16 @@ struct ScannerView: View {
 
     private func read(_ text: String) {
         guard !done else { return }
-        if let export = GoogleExport(text) {
+        if invitations {
+            guard text.contains("#invite=") else { note = "This is not an invitation."; return }
+            done = true
+            found(text)
+            dismiss()
+        } else if let invited, text.contains("#invite=") {
+            done = true
+            invited(text)
+            dismiss()
+        } else if let export = GoogleExport(text) {
             guard imported != nil else { note = "This is a Google Authenticator export. Scan it on the Codes screen."; return }
             if parts.values.first?.batch != export.batch { parts = [:] }
             parts[export.part] = export
@@ -126,9 +139,54 @@ struct ScannerView: View {
             found(text)
             dismiss()
         } else {
-            note = "This is not a one-time code or a passkey."
+            note = invited == nil ? "This is not a one-time code or a passkey." : "This is not a one-time code, a passkey or an invitation."
         }
     }
+}
+
+/// Reads any code keyward knows, and opens what it is for once the camera is gone.
+private struct CodeScanning: ViewModifier {
+    private enum Found: Identifiable {
+        case code(ItemDraft), export([GoogleExport.Entry]), invitation(String)
+
+        var id: String {
+            switch self {
+            case .code: "code"
+            case .export: "export"
+            case .invitation: "invitation"
+            }
+        }
+    }
+
+    @Binding var isPresented: Bool
+    @Environment(AppModel.self) private var model
+    @State private var scanned: Found?
+    @State private var opened: Found?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $isPresented, onDismiss: { (opened, scanned) = (scanned, nil) }) {
+                let joins = model.vault?.invitations == .link && !model.decoyIsOpen
+                ScannerView(imported: { scanned = .export($0) }, invited: joins ? { scanned = .invitation($0) } : nil) { text in
+                    guard let totp = TOTP(text) else { return }
+                    var new = ItemDraft(new: .login)
+                    new.name = totp.issuer ?? totp.account ?? ""
+                    new.values = ["username": totp.account ?? "", "totp": text]
+                    scanned = .code(new)
+                }
+            }
+            .sheet(item: $opened) { found in
+                switch found {
+                case .code(let draft): EditorView(draft: draft)
+                case .export(let entries): ImportView(entries: entries)
+                case .invitation(let link): JoinView(scanned: link)
+                }
+            }
+    }
+}
+
+extension View {
+    func scansCodes(isPresented: Binding<Bool>) -> some View { modifier(CodeScanning(isPresented: isPresented)) }
 }
 
 private struct Scanner: UIViewControllerRepresentable {

@@ -8,7 +8,8 @@ export type VaultState =
   /// `vault_reset_session` forgets it so the person can log in again.
   | { state: "damaged"; email: string; server: string; reason: string };
 
-export type Account = { id: string; base_url: string; email: string; identity_url: string | null };
+export type Account = { id: string; base_url: string; email: string; identity_url: string | null; kind: string };
+export type RecoveryStatus = { state: string; confirmed_at: string | null; pending_id: string | null; pending_since: string | null };
 export type AccountView = {
   account: Account;
   state: VaultState;

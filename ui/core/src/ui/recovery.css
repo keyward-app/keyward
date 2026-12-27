@@ -1,0 +1,19 @@
+/* The recovery phrase: 24 numbered words down the columns, as they stand on
+   the paper. A word being typed is told by its background. */
+.rec-words { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); grid-auto-columns: minmax(0, 1fr); gap: var(--half) var(--u); }
+.rec-word { display: flex; align-items: center; gap: var(--u); min-width: 0; height: var(--ctl); padding: 0 var(--u); border-radius: var(--r-ctl); background: var(--hover); -webkit-user-select: none; user-select: none; }
+.rec-n { flex: none; width: 2ch; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+.rec-w, .rec-word input { font: var(--w-text) var(--fs-s)/var(--lh-s) var(--mono); color: var(--text); }
+.rec-word input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; outline: none; box-shadow: none; }
+.rec-word input:focus-visible { outline: none; box-shadow: none; }
+.rec-field { cursor: text; }
+.rec-field:focus-within { background: color-mix(in srgb, var(--sky) 18%, transparent); }
+.rec-count { margin: var(--u) 0 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+.rec-wide { margin-bottom: var(--u2); }
+.rec-mark { font-family: var(--mono); color: var(--text); -webkit-user-select: text; user-select: text; }
+.rec-form .gate-row:has(.rec-words) .gate-lbl { align-self: start; line-height: var(--ctl); }
+.rec-form .gin { box-shadow: none; background: var(--hover); }
+.rec-form .gin:focus-within { box-shadow: none; background: color-mix(in srgb, var(--sky) 18%, transparent); }
+/* No labels on the screen: the actions keep the title's edge. */
+.rec-plain .gate-row { grid-template-columns: minmax(0, 1fr); }
+.rec-plain .gate-row > span:empty { display: none; }

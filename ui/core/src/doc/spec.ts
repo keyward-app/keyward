@@ -19,6 +19,8 @@ export enum LiveBlock {
   TwoFactor = "twoFactor",
   /// The account's email, and the two steps of changing it.
   Email = "email",
+  /// The recovery phrase: where it stands, and its screen.
+  Recovery = "recovery",
   /// The browsers as a row among the vault's connections: paired, or the
   /// extension still to be installed.
   Browsers = "browsers",

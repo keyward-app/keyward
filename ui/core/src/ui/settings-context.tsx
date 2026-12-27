@@ -9,7 +9,8 @@ import "./edit.css";
 import "./settings.css";
 import { t, text } from "../i18n";
 import { type MethodVerb, ROWS, RowKind, type SettingKey, type SettingRow } from "../settings/rows";
-import type { AppSettings, SettingsPatch, UnlockState } from "../settings/types";
+import type { AppSettings, RecoveryStatus, SettingsPatch, UnlockState } from "../settings/types";
+import type { RecoveryStart } from "./Recovery";
 import { useCore, BtnIcon } from "./marks";
 import { Phase } from "./feedback";
 
@@ -26,6 +27,8 @@ export type SettingsHold = {
   /// Moves on after every change of the account, for what reads it again
   /// (the profile).
   accountTick: number;
+  /// Puts the recovery phrase's screen over the window.
+  openRecovery: (start: RecoveryStart, status: RecoveryStatus) => void;
 };
 
 export const SettingsContext = createContext<SettingsHold | null>(null);

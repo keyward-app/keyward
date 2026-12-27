@@ -249,10 +249,9 @@ pub fn render(message: &str) -> String {
         .into_iter()
         .map(|(name, value)| {
             let text = value.as_str().map(str::to_string).unwrap_or_else(|| value.to_string());
-            // A value that is itself a key becomes its sentence: that is how the
-            // name of a permission travels.
-            let text = if known(lang(), &text) { t(&text, &[]) } else { text };
-            (name, text)
+            // A value that is itself a message becomes its sentence: that is how
+            // the name of a permission travels, and the reason of a refusal.
+            (name, render(&text))
         })
         .collect();
     let args: Vec<(&str, &str)> = values.iter().map(|(n, v)| (n.as_str(), v.as_str())).collect();
@@ -339,6 +338,8 @@ mod tests {
         assert_eq!(render("err.vaultLocked"), t("err.vaultLocked", &[]));
         let out = render(r#"err.totpSeedTruncated {"total":"13"}"#);
         assert!(out.contains("13") && !out.contains("{total}"), "{out}");
+        let out = render(r#"err.syncFailed {"reason":"err.totpSeedTruncated {\"total\":\"13\"}"}"#);
+        assert!(out.contains("13") && !out.contains("err."), "a reason that is a message itself: {out}");
         // Anything that is not a key passes through as it is.
         assert_eq!(render("the server answered 500"), "the server answered 500");
         assert_eq!(render("err.no.such.key {\"a\":\"b\"}"), "err.no.such.key {\"a\":\"b\"}");

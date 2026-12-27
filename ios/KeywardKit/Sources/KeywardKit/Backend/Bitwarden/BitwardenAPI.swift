@@ -123,6 +123,18 @@ struct BitwardenAPI: Sendable {
         return body.isEmpty ? .null : try JSON.parse(body)
     }
 
+    /// The file itself, after the server gave the attachment its id.
+    func putAttachment(itemID: String, aid: String, name: String, blob: Data, token: String) async throws {
+        let boundary = "keyward-\(UUID().uuidString)"
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"data\"; filename=\"\(name)\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8)
+        body += blob
+        body += Data("\r\n--\(boundary)--\r\n".utf8)
+        let (status, answer) = try await send("POST", HTTP.path(server.api, ["ciphers", itemID, "attachment", aid]), file: body,
+                                              headers: ["Authorization": "Bearer \(token)", "Content-Type": "multipart/form-data; boundary=\(boundary)"])
+        if status == 401 { throw APIError.unauthorized }
+        try Self.check(status, answer)
+    }
+
     /// Anything but an object is refused: it would otherwise read as an empty vault
     /// and overwrite a good snapshot.
     func sync(token: String) async throws -> JSON {
@@ -133,12 +145,12 @@ struct BitwardenAPI: Sendable {
 
     // MARK: Transport
 
-    private func send(_ method: String, _ url: URL, json: JSON? = nil, form: [(String, String)]? = nil,
+    private func send(_ method: String, _ url: URL, json: JSON? = nil, form: [(String, String)]? = nil, file: Data? = nil,
                       headers: [String: String] = [:]) async throws -> (Int, Data) {
         // Without the client name bitwarden.com answers a sign-in with an empty 400.
         var all = ["Accept": "application/json", "Device-Type": "1", "Bitwarden-Client-Name": "mobile", "Bitwarden-Client-Version": "2025.1.0",
                    "User-Agent": "Bitwarden_Mobile/2025.1.0 (iOS)"].merging(headers) { $1 }
-        var body: Data?
+        var body = file
         if let json {
             body = try json.data()
             all["Content-Type"] = "application/json"

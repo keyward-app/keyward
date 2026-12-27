@@ -16,8 +16,8 @@ let package = Package(
         // from the repository root (it also generates Sources/KeywardKdbx/Generated).
         .binaryTarget(name: "kdbxffiFFI", path: "Frameworks/Kdbxffi.xcframework"),
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
-        .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"]),
-        .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], resources: [.copy("Fixtures")]),
+        .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"], resources: [.copy("Resources/eff_large_wordlist.txt")]),
+        .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], exclude: ["recovery_live.mjs"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
     ]
 )

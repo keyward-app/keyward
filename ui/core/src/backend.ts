@@ -7,7 +7,7 @@ import type { Catalog, ItemDetail, SecretRef, Totp } from "./model/types";
 import type { Contribution } from "./path/directory";
 import type { PluginCall } from "./verbs/spec";
 import { enumParser } from "./model/enum";
-import type { AccountProfile, AppSettings, BrowserExtensions, SettingsPatch, TwoFactorStatus, UnlockState } from "./settings/types";
+import type { AccountProfile, AppSettings, BrowserExtensions, SettingsPatch, RecoveryStatus, TwoFactorStatus, UnlockState } from "./settings/types";
 import type { AccountWrite } from "./verbs/spec";
 import type { FillContext, FillMode } from "./verbs/fill";
 import type { ActionFill, PluginLane } from "./plugin/screen";
@@ -39,7 +39,8 @@ export type Session =
 
 /// An account the app is signed in to, where there can be several
 /// (`caps.accounts`). `active`: the one the window shows.
-export type Account = { id: string; email: string; server: string; active: boolean; state: SessionState };
+/// `kind`: left out for a Bitwarden server.
+export type Account = { id: string; email: string; server: string; kind?: ServerKind; active: boolean; state: SessionState };
 
 /// What an app can do; the window shows only what is there. The web app has
 /// one fixed server, one account, no daemon and no plugins.
@@ -252,6 +253,20 @@ export interface Backend {
   twoFactorDisable?(password: string, provider: number): Promise<TwoFactorStatus>;
   /// The recovery code, shown once.
   recoveryCode?(password: string): Promise<Revealed>;
+
+  /// The recovery phrase: 24 words on paper that alone give the vault a new
+  /// master password. `null`: this server knows none.
+  recoveryStatus?(): Promise<RecoveryStatus | null>;
+  /// Makes one: the words, a space between them, and what else goes on the
+  /// paper. Rejects with `err.recoveryNeedsCode` when the second factor's
+  /// code is needed. Repeated after a failure it gives the same words.
+  /// `replacePending`: the unchecked phrase the person agreed to replace.
+  recoveryCreate?(input: { password: string; code: string | null; replacePending: string | null }): Promise<{ words: Revealed; mark: string; email: string }>;
+  /// The words typed back from the paper: from then on the phrase counts.
+  recoveryConfirm?(typed: string): Promise<void>;
+  /// A new master password for the phrase, and the vault opens. `account`:
+  /// whose, where the gate has none to stand for yet.
+  recoveryReset?(input: { account: { server: string; email: string } | null; typed: string; password: string }): Promise<void>;
 
   /// A new key for an ssh key item, made or read where the keys are: the
   /// window gets the public half and a draft's number, never the private

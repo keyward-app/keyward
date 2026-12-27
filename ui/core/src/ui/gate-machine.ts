@@ -10,6 +10,7 @@
 //                                    └─ newDevice ─ code ── done
 //   locked ─ unlock (password | PIN | biometric) ─ done
 //   damaged ─ reset (the session is forgotten) ─ loggedOut
+//   signIn, locked ─ recover (the phrase and a new password) ─ done
 //
 // Beside every step, where the app holds several accounts: switch to
 // another, add one, sign out of this one — each a new session for the app.
@@ -17,7 +18,7 @@
 // Escape goes back one step: a second factor or a device code back to the
 // sign-in, an opened server and email back to the remembered pair, a PIN's
 // form back to the password's.
-import { LoginStepKind, type ServerKind, SessionState, TwoFactorProvider, type Account, type Backend, type LoginStep, type Session } from "../backend";
+import { LoginStepKind, ServerKind, SessionState, TwoFactorProvider, type Account, type Backend, type LoginStep, type Session } from "../backend";
 import { isKey, type Args, type Key, type Text } from "../i18n";
 
 /// The providers whose code a person can type; WebAuthn and Duo run a
@@ -31,6 +32,7 @@ export enum GateStep {
   NewDevice = "newDevice",
   Unlock = "unlock",
   Damaged = "damaged",
+  Recover = "recover",
 }
 /// How a locked vault is being opened: by the master password or a PIN.
 export enum UnlockMethod {
@@ -42,7 +44,9 @@ export type GateView =
   | { step: GateStep.TwoFactor; email: string; server: string; providers: TwoFactorProvider[]; provider: TwoFactorProvider | null; sent: boolean }
   | { step: GateStep.NewDevice; email: string; server: string; sent: boolean }
   | { step: GateStep.Unlock; email: string; server: string; method: UnlockMethod; biometric: boolean; pin: boolean; pinReset: boolean }
-  | { step: GateStep.Damaged; email: string | null; server: string | null; reason: Text; canReset: boolean };
+  | { step: GateStep.Damaged; email: string | null; server: string | null; reason: Text; canReset: boolean }
+  /// `ask`: the server and the email are typed here; `from`: where back goes.
+  | { step: GateStep.Recover; email: string; server: string; ask: boolean; from: Extract<GateView, { step: GateStep.SignIn | GateStep.Unlock }> };
 
 /// `opening`: the vault answered and the app is reading it — said apart from
 /// the action that got there, so a finished touch never reads as still waiting.
@@ -54,6 +58,7 @@ export enum GateAction {
   Biometric = "biometric",
   Reset = "reset",
   Account = "account",
+  Recover = "recover",
   Opening = "opening",
 }
 
@@ -94,7 +99,9 @@ const FRAME: Record<GateAction, Key> = {
   [GateAction.Unlock]: "gate.unlockFailed",
   [GateAction.Biometric]: "gate.biometricFailed",
   [GateAction.Reset]: "gate.resetFailed",
-  [GateAction.Account]: "gate.accountFailed", [GateAction.Opening]: "gate.openFailed",
+  [GateAction.Account]: "gate.accountFailed",
+  [GateAction.Recover]: "rec.resetFailed",
+  [GateAction.Opening]: "gate.openFailed",
 };
 
 /// A daemon's fault as words: `err.code` alone, or `err.code {"name":"value"}`
@@ -115,7 +122,8 @@ export function faultText(msg: string): Text | null {
   const args: Args = {};
   for (const [k, v] of Object.entries(raw)) {
     if (typeof v !== "string" && typeof v !== "number") return null;
-    args[k] = v;
+    // A reason may be a fault itself (the sign-in after a recovery).
+    args[k] = (typeof v === "string" && faultText(v)) || v;
   }
   return { key, args };
 }
@@ -216,7 +224,7 @@ export class GateMachine {
     if (this.state.busy) return false;
     if (this.state.picking) return true;
     const v = this.state.view;
-    if (v.step === GateStep.TwoFactor || v.step === GateStep.NewDevice) return true;
+    if (v.step === GateStep.TwoFactor || v.step === GateStep.NewDevice || v.step === GateStep.Recover) return true;
     if (v.step === GateStep.SignIn) return v.editing && !!v.email;
     if (v.step === GateStep.Unlock) return v.method === UnlockMethod.Pin;
     return false;
@@ -272,6 +280,13 @@ export class GateMachine {
       if (v.step === GateStep.Unlock && "key" in error && error.key === "err.pinReset") {
         this.epoch++;
         this.set({ view: { ...v, method: UnlockMethod.Password, pin: false, pinReset: true }, busy: null, error: null });
+        return;
+      }
+      // The password is new already: the way on is a sign-in with it, not the
+      // old session's unlock.
+      if (v.step === GateStep.Recover && "key" in error && error.key === "err.recoveredSignIn") {
+        this.epoch++;
+        this.set({ view: { step: GateStep.SignIn, email: v.email, server: v.server, editing: false }, busy: null, error });
         return;
       }
       this.set({ busy: null, error });
@@ -423,6 +438,46 @@ export class GateMachine {
     if (v.step === GateStep.Unlock && v.pinReset) this.set({ view: { ...v, pinReset: false } });
   }
 
+  // --- the recovery phrase ----------------------------------------------------
+
+  /// Whether the step offers a new password for the phrase: not for an
+  /// account known to be on a Bitwarden server.
+  get offersRecovery(): boolean {
+    const v = this.state.view;
+    if (!this.backend.recoveryReset || (v.step !== GateStep.SignIn && v.step !== GateStep.Unlock)) return false;
+    if (v.step === GateStep.SignIn && v.editing) return true;
+    const own = this.state.accounts?.find((a) => a.active);
+    return !own || own.kind === ServerKind.Keyward;
+  }
+  openRecovery(typed?: { server: string; email: string }): void {
+    const v = this.state.view;
+    if (this.state.busy || !this.offersRecovery || (v.step !== GateStep.SignIn && v.step !== GateStep.Unlock)) return;
+    this.move({ step: GateStep.Recover, email: typed?.email ?? v.email, server: typed?.server ?? v.server, ask: v.step === GateStep.SignIn && v.editing, from: v });
+  }
+  /// What the form itself finds wrong, before anything is sent.
+  refuse(error: Text): void {
+    if (!this.state.busy) this.set({ error });
+  }
+  recover(input: { server: string; email: string; typed: string; password: string }): Promise<void> {
+    const v = this.state.view;
+    const reset = this.backend.recoveryReset?.bind(this.backend);
+    if (v.step !== GateStep.Recover || !reset) return Promise.resolve();
+    let account: { server: string; email: string } | null = null;
+    if (v.ask) {
+      const server = this.chooseServer ? normalServer(input.server) : v.server;
+      if (!server) {
+        this.refuse({ key: "gate.badServer" });
+        return Promise.resolve();
+      }
+      account = { server, email: input.email.trim() };
+      this.set({ view: { ...v, ...account } });
+    }
+    return this.act(GateAction.Recover, async () => {
+      await reset({ account, typed: input.typed, password: input.password });
+      return () => LoginStepKind.Done;
+    });
+  }
+
   // --- a damaged session ------------------------------------------------------
 
   /// Forgets the session that does not read; the app then shows the sign-in.
@@ -516,6 +571,9 @@ export class GateMachine {
       case GateStep.TwoFactor:
       case GateStep.NewDevice:
         this.move({ step: GateStep.SignIn, email: v.email, server: v.server, editing: false });
+        return true;
+      case GateStep.Recover:
+        this.move(v.from);
         return true;
       case GateStep.SignIn:
         if (v.editing && v.email) {

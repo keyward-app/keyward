@@ -52,6 +52,9 @@ public enum Card {
 public struct Bank: Equatable, Sendable {
     public let id: String
     public let name: String
+
+    /// The payment system that issues the card itself. The server also lists "American Express AU" and "American Expreess".
+    public var network: CardNetwork? { name.hasPrefix("American Exp") ? .amex : CardNetwork(brand: name) }
 }
 
 /// Banks whose cards start with the same three digits, as the server lists them.

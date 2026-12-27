@@ -2,7 +2,7 @@ import Foundation
 
 /// Bitwarden's cloud, its self-hosted server and Vaultwarden.
 struct BitwardenBackend: Backend {
-    private let api: BitwardenAPI
+    let api: BitwardenAPI
 
     init(server: Server, deviceID: String) { api = BitwardenAPI(server: server, deviceID: deviceID) }
 
@@ -40,8 +40,12 @@ struct BitwardenBackend: Backend {
         }
     }
 
+    /// What a GET is given goes into the query.
     func call(_ method: String, _ path: [String], _ body: JSON?, token: String) async throws -> JSON {
-        try await api.call(method, path, json: body, token: token)
+        if method == "GET", case .object(let fields) = body {
+            return try await api.call(method, path, query: fields.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value.text) }, token: token)
+        }
+        return try await api.call(method, path, json: body, token: token)
     }
 
     /// Public and without a token, so it may follow the redirect a server is set up to answer with.
@@ -89,7 +93,10 @@ struct BitwardenContents: VaultContents {
                 guard let key = try? ring.base(organizationID: v["organizationId"].text) else { return nil }
                 return v["name"].text.flatMap(key.open)
             },
-            organizations: named(raw["profile"]["organizations"]) { $0["name"].text },
+            organizations: raw["profile"]["organizations"].array.compactMap { v in
+                guard let id = v["id"].text, let name = v["name"].text else { return nil }
+                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: v["type"].int == 0, isManaged: [0, 1].contains(v["type"].int))
+            },
             unreadable: ciphers.count - items.count, foldersAreShared: false)
     }
 
@@ -191,4 +198,21 @@ struct BitwardenContents: VaultContents {
     }
 
     func deleteFolder(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["folders", id], nil) }
+
+    func createOrganization(_ name: String, collection: String, email: String, _ call: Call) async throws -> String {
+        guard let owner = ring.privateKey else { throw VaultError.damaged }
+        let key = try SymmetricKeyPair.generate(), pair = try RSAPrivateKey.generate()
+        let answer = try await call("POST", ["organizations"], [
+            "name": .string(name), "billingEmail": .string(email), "collectionName": .string(key.seal(collection)), "planType": 0,
+            "key": .string(EncString.encrypt(key.rawData(), to: owner).description),
+            "keys": ["publicKey": .string(pair.publicKey().base64EncodedString()),
+                     "encryptedPrivateKey": .string(EncString.encrypt(pair.pkcs8(), with: key).description)],
+        ])
+        guard let id = answer["id"].text else { throw APIError.unreadable }
+        return id
+    }
+
+    func deleteOrganization(_ id: String, passwordHash: String, code: String?, _ call: Call) async throws {
+        _ = try await call("DELETE", ["organizations", id], ["masterPasswordHash": .string(passwordHash)])
+    }
 }

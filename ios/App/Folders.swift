@@ -4,12 +4,13 @@ import SwiftUI
 enum Space: Hashable {
     case all, personal, organization(Snapshot.Named)
 
-    static let personalID = "personal"
+    static let allID = "all"
 
+    /// What the choice is kept as; personal is what is shown until one is made.
     var id: String? {
         switch self {
-        case .all: nil
-        case .personal: Self.personalID
+        case .all: Self.allID
+        case .personal: nil
         case .organization(let organization): organization.id
         }
     }
@@ -252,6 +253,28 @@ extension AppModel {
     }
 }
 
+/// A vault an item can be moved to: the personal one when `collection` is nil.
+struct Destination: Identifiable, Hashable {
+    let collection: Snapshot.Named?
+    let name: String
+    var id: String { collection?.id ?? "" }
+    var icon: String { collection == nil ? "person" : "building.2" }
+}
+
+extension AppModel {
+    var destinations: [Destination] {
+        guard vault?.movesBetweenVaults == true, let snapshot else { return [] }
+        return [Destination(collection: nil, name: String(spoken: "Personal"))] + snapshot.organizations.flatMap { organization in
+            let own = snapshot.writableCollections(of: organization.id)
+            return own.map { Destination(collection: $0, name: own.count == 1 ? organization.name : "\(organization.name): \($0.name)") }
+        }
+    }
+
+    func destinations(for item: Item) -> [Destination] {
+        item.canEdit ? destinations.filter { $0.collection?.id != item.collectionIDs.first } : []
+    }
+}
+
 /// The same move without dragging; the only way into a folder that is still empty.
 struct MoveMenu: View {
     let item: Item
@@ -270,6 +293,14 @@ struct MoveMenu: View {
                 if item.folderID != nil { Button("No folder", systemImage: "tray") { model.move(item, .folder(nil)) } }
             }
         }
+        let vaults = model.destinations(for: item)
+        if !vaults.isEmpty {
+            Menu("Move to another vault", systemImage: "arrow.right.arrow.left") {
+                ForEach(vaults) { vault in
+                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(systemName: vault.icon) } }
+                }
+            }
+        }
     }
 }
 
@@ -279,6 +310,8 @@ struct FolderTile: Identifiable {
     let name: String
     /// Whose it is, where the name alone would not tell.
     let tag: String?
+    /// The organization, then the collection a folder is in.
+    var path: [String] = []
     let items: [Item]
 
     var id: Place { place }
@@ -296,10 +329,17 @@ extension Space {
 }
 
 extension AppModel {
+    /// The one vault of the chosen organization: opened as it is, not drawn as a folder of itself.
+    private var soleVault: String? {
+        guard case .organization(let organization) = space else { return nil }
+        let own = snapshot?.collections.filter { $0.organizationID == organization.id } ?? []
+        return own.count == 1 ? own[0].id : nil
+    }
+
     /// Items that are in no folder and no collection. A folder that is gone holds nothing.
     var loose: [Item] {
-        let known = Set(snapshot?.folders.map(\.id) ?? [])
-        return shown.filter { $0.collectionIDs.isEmpty && !($0.folderID.map(known.contains) ?? false) }
+        let known = Set(snapshot?.folders.map(\.id) ?? []), sole = soleVault
+        return shown.filter { $0.collectionIDs.allSatisfy { $0 == sole } && !($0.folderID.map(known.contains) ?? false) }
     }
 
     /// Folders of the chosen space, the ones used most first inside each.
@@ -307,8 +347,8 @@ extension AppModel {
         guard let snapshot else { return [] }
         var inside: [String: [Item]] = [:]
         for item in byUse(shown) { for id in item.collectionIDs + [item.folderID].compactMap({ $0 }) { inside[id, default: []].append(item) } }
-        func tile(_ place: Place, _ named: Snapshot.Named, _ tag: String?) -> FolderTile {
-            FolderTile(place: place, name: named.name, tag: tag, items: inside[named.id] ?? [])
+        func tile(_ place: Place, _ named: Snapshot.Named, _ tag: String?, _ path: [String] = []) -> FolderTile {
+            FolderTile(place: place, name: named.name, tag: tag, path: path, items: inside[named.id] ?? [])
         }
         let personal = snapshot.folders.filter { $0.organizationID == nil }.map { tile(.folder($0), $0, nil) }
         let organizations: [Snapshot.Named] = switch space {
@@ -316,10 +356,14 @@ extension AppModel {
         case .personal: []
         case .organization(let organization): [organization]
         }
+        let sole = soleVault
         let shared = organizations.flatMap { organization in
-            snapshot.collections.filter { $0.organizationID == organization.id }.flatMap { collection in
-                [tile(.collection(collection), collection, space == .all ? organization.name : nil)]
-                    + snapshot.folders.filter { $0.collectionID == collection.id }.map { tile(.folder($0), $0, collection.name) }
+            let vaults = snapshot.collections.filter { $0.organizationID == organization.id }
+            return vaults.flatMap { collection in
+                (collection.id == sole ? [] : [vaults.count == 1
+                    ? FolderTile(place: .collection(collection), name: organization.name, tag: nil, path: [organization.name], items: inside[collection.id] ?? [])
+                    : tile(.collection(collection), collection, space == .all ? organization.name : nil, [organization.name])])
+                    + snapshot.folders.filter { $0.collectionID == collection.id }.map { tile(.folder($0), $0, space == .all ? organization.name : vaults.count == 1 ? nil : collection.name, vaults.count == 1 ? [organization.name] : [organization.name, collection.name]) }
             }
         }
         return (space.ownsFolders ? personal : []) + shared
@@ -330,23 +374,45 @@ struct FolderCell: View {
     let tile: FolderTile
     var targeted = false
     var swaying = false
+    @Environment(AppModel.self) private var model
 
     private static let size = IconShape.size, small: CGFloat = 21, gap: CGFloat = 6
 
     var body: some View {
         TileCell(title: tile.name, tag: tile.tag) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.small), spacing: Self.gap), count: 2), spacing: Self.gap) {
-                ForEach(tile.items.prefix(4)) { ItemIcon(item: $0, size: Self.small, flat: true) }
+            Group {
+                if tile.items.count == 1 { ItemIcon(item: tile.items[0], size: Self.small * 2 + Self.gap, flat: true) }
+                else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.small), spacing: Self.gap), count: 2), spacing: Self.gap) {
+                        ForEach(tile.items.prefix(4)) { ItemIcon(item: $0, size: Self.small, flat: true) }
+                    }
+                }
             }
             .padding(Self.gap).frame(width: Self.size, height: Self.size, alignment: .topLeading)
             .overlay { if tile.items.isEmpty { Image(systemName: "folder").font(.title2).foregroundStyle(.tertiary) } }
             .background(targeted ? Theme.accent.opacity(0.45) : .clear, in: .rect(cornerRadius: Self.size * 0.24))
-            .glassPlate(in: .rect(cornerRadius: Self.size * 0.24))
+            .background { Lens(corner: Self.size * 0.24) }
+            .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22, flat: true).offset(x: 6, y: 6) } }
             .scaleEffect(targeted ? 1.12 : 1).animation(.easeOut(duration: 0.16), value: targeted)
-            .sways(swaying, seed: tile.name.hashValue & 0xff)
         }
+        .sways(swaying, seed: tile.name.hashValue & 0xff)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Folder \(tile.name)")).accessibilityValue(Text(tile.items.count, format: .number))
+        .accessibilityLabel(Text("Folder \(tile.name)")).accessibilityValue(Text(verbatim: ([tile.items.count.formatted()] + tile.path).joined(separator: ", ")))
+    }
+}
+
+/// A clear lens: the page is seen through the middle, the light gathers along the edge.
+/// Not the system's glass: on a light page it is all but white, and turned, it swells to the box around it, so a swaying folder pulses.
+private struct Lens: View {
+    let corner: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner), dark = scheme == .dark
+        shape.fill(.white.opacity(dark ? 0.06 : 0.16))
+            .overlay { shape.stroke(.white.opacity(dark ? 0.28 : 0.9), lineWidth: 7).blur(radius: 4).clipShape(shape) }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.7 : 1), .white.opacity(dark ? 0.12 : 0.5), .white.opacity(dark ? 0.45 : 1)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8) }
+            .background { if !dark { shape.stroke(Color(red: 0.1, green: 0.15, blue: 0.35).opacity(0.22), lineWidth: 1).blur(radius: 1) } }
     }
 }
 
@@ -385,26 +451,27 @@ struct FolderPanel: View {
     @Environment(AppModel.self) private var model
     @State private var leaving = false
 
-    private static let columns = 4, row: CGFloat = 100, inset: CGFloat = 16
+    private static let columns = 4, row: CGFloat = 112, inset: CGFloat = 22
 
     var body: some View {
         GeometryReader { space in
             let rows = CGFloat((tile.items.count + Self.columns - 1) / Self.columns)
-            VStack(spacing: 14) {
-                VStack(spacing: 2) {
+            VStack(spacing: 20) {
+                VStack(spacing: 4) {
                     if arranging, let folder = tile.folder, !folder.readOnly { NameField(name: folder.name) { rename(folder.id, $0) } }
                     else { Text(verbatim: tile.name).font(.title.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) }
-                    if let tag = tile.tag { Text(verbatim: tag).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    if !tile.path.isEmpty, tile.path != [tile.name] { Label { Text(verbatim: tile.path.joined(separator: " · ")) } icon: { Image(systemName: "building.2") }.font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Group {
                     if tile.items.isEmpty {
                         ContentUnavailableView("Nothing here", systemImage: "folder").frame(height: 220)
                     } else {
                         ScrollView {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: Self.columns), spacing: 0) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns), spacing: 0) {
                                 ForEach(tile.items) { item in ItemTile(item: item, arranging: $arranging, open: choose) }
                             }
-                            .padding(.horizontal, 8).padding(.top, Self.inset)
+                            .environment(\.tileHeight, Self.row)
+                            .padding(.horizontal, 14).padding(.top, Self.inset)
                         }
                         .scrollBounceBehavior(.basedOnSize)
                         .frame(height: min(rows * Self.row + Self.inset, space.size.height * 0.74))
@@ -437,7 +504,7 @@ struct PlaceRow: View {
     var chevron = true
 
     var body: some View {
-        NavigationLink(value: place) {
+        NavigationLink { PlaceView(place: place) } label: {
             HStack(spacing: 8) {
                 place.title
                 Spacer()

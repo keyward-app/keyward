@@ -17,6 +17,8 @@ public struct AccountProfile: Sendable {
     public let twoFactorEnabled: Bool
     public let kdf: Kdf
     public let fingerprint: String?
+    /// nil on non-keyward servers and on older servers that do not send the field.
+    public let recoveryKey: RecoveryKeyState?
 }
 
 public struct TwoFactorMethod: Identifiable, Sendable {
@@ -55,11 +57,12 @@ extension Vault {
             let email = v["email"].text ?? account.email
             let kdf = account.kdf
             return AccountProfile(email: email, name: v["name"].text, creationDate: v["creationDate"].text,
-                                  twoFactorEnabled: v["twoFactorEnabled"].flag, kdf: kdf, fingerprint: nil)
+                                  twoFactorEnabled: v["twoFactorEnabled"].flag, kdf: kdf, fingerprint: nil, recoveryKey: nil)
         case .keyward:
             let v = try await online { try await $0.call("GET", ["account"], nil, token: $1) }
             return AccountProfile(email: v["email"].text ?? account.email, name: v["name"].text,
-                                  creationDate: nil, twoFactorEnabled: false, kdf: account.kdf, fingerprint: nil)
+                                  creationDate: nil, twoFactorEnabled: false, kdf: account.kdf, fingerprint: nil,
+                                  recoveryKey: RecoveryKeyState.from(v["recovery_key"]))
         }
     }
 
@@ -241,6 +244,14 @@ extension Vault {
     }
 
     // MARK: - Bitwarden helpers
+
+    /// What the server takes as the master password. A wrong one is found here, before anything is sent.
+    func passwordHash(_ password: String) throws -> String {
+        switch account.server.kind {
+        case .bitwarden: try bwPasswordHash(password)
+        case .keyward: try kwAuthHash(password)
+        }
+    }
 
     /// Password hash as the Bitwarden server expects it: PBKDF2(masterKey, password, 1).
     private func bwPasswordHash(_ password: String) throws -> String {

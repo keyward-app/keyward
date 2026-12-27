@@ -138,6 +138,12 @@ extension ItemDraft {
                 body["passwordHistory"] = .array(try passwordHistory.map { ["password": try seal($0.password), "lastUsedDate": .string($0.date)] })
             }
         }
+        if !removedPasskeys.isEmpty {
+            part["fido2Credentials"] = .array(part["fido2Credentials"].array.filter { record in
+                Passkey(record: record, decrypt: key.open).map { !removedPasskeys.contains($0.credentialID) } ?? true
+            })
+        }
+        if forgetsHistory { body["passwordHistory"] = [] }
         body[kind.part] = part
 
         let before = original?.fields ?? []
@@ -155,6 +161,15 @@ extension ItemDraft {
 }
 
 extension Item {
+    /// A file under a key of its own, and what the server is told about it first.
+    func sealedAttachment(name: String, _ plain: Data) throws -> (body: JSON, name: String, blob: Data) {
+        let key = try cipher().key, own = try SymmetricKeyPair.generate()
+        guard case .symmetric(let iv, let ct, let mac) = try EncString.encrypt(plain, with: own) else { throw AttachmentError.badFormat }
+        let blob = Data([2]) + iv + mac + ct, sealedName = try key.seal(name)
+        return (["key": .string(try EncString.encrypt(own.rawData(), with: key).description), "fileName": .string(sealedName),
+                 "fileSize": .int(Int64(blob.count)), "adminRequest": false], sealedName, blob)
+    }
+
     /// The item with a passkey put in: one for the same site and user is replaced.
     func body(adding passkey: Passkey) throws -> JSON {
         guard kind == .login else { throw VaultError.passkeyNeedsLogin }

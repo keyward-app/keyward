@@ -37,7 +37,7 @@ struct KeywardApp: App {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.adding = nil } } }
                 }
             }
-            .sheet(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
+            .fullScreenCover(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
             .environment(model)
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
@@ -56,7 +56,7 @@ struct KeywardApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in Task { await model.phoneLocked() } }
             .onChange(of: scene) { _, now in
                 if now == .active { TouchWatch.install { model.used() } }
-                Cover.show(now != .active && model.phase == .unlocked)
+                Cover.show(now != .active && (model.phase == .unlocked || model.typesPhrase))
                 Task { await model.scene(now) }
             }
             .alert("Something went wrong", isPresented: Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }) {
@@ -112,10 +112,15 @@ struct MainView: View {
         TabView {
             Tab("Vault", systemImage: "square.grid.2x2") { NavigationStack { HomeView() } }
             Tab("Codes", systemImage: "clock") { NavigationStack { CodesView() } }
+            Tab("Passkeys", systemImage: "person.badge.key") { NavigationStack { PasskeysView() } }
+            Tab("Files", systemImage: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } } }
             Tab(role: .search) { NavigationStack { SearchView() } }
         }
         .sheet(isPresented: $model.offersBiometric) {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry) }
+        }
+        .fullScreenCover(isPresented: Binding { model.showsRecoveryGate && !model.offersBiometric } set: { model.showsRecoveryGate = $0 }) {
+            RecoveryGateView()
         }
     }
 }

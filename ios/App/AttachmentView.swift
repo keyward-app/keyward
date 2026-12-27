@@ -4,99 +4,226 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Attachments card shown on the item screen
+// MARK: - Files of an item
 
-struct AttachmentsCard: View {
-    let item: Item
+/// The files of one item, or of the whole vault when `item` is nil.
+struct AttachmentsScreen: View {
+    let item: Item?
     /// Asks for the master password first when the item wants it.
     let allow: (@escaping () -> Void) -> Void
     @Environment(AppModel.self) private var model
     @State private var downloading: String?
-    @State private var uploading = false
-    @State private var confirmDelete: Attachment?
     @State private var failure: Failure?
     @State private var viewer: AttachmentViewer?
-    @State private var showFilePicker = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var choosesFile = false
+    @State private var choosesPhoto = false
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var capture: Capture?
+    @State private var shown: Attachment?
+    @State private var chosen: AttachmentKind?
+    /// Nil while nothing is being selected.
+    @State private var selected: Set<String>?
+    @State private var asking: [Attachment] = []
+    @State private var holders: [Item] = []
+    @State private var query = ""
+    @State private var visited: Visited?
+    @State private var sharing: Shared?
+    @State private var preparing = false
+    @Namespace private var space
 
-    private var isKeyward: Bool { model.account?.server.kind == .keyward }
-    private var canWrite: Bool { item.canEdit && isKeyward }
-    private var busy: Bool { uploading || confirmDelete != nil }
+    private var files: ItemFiles { model.files }
+    private var canWrite: Bool { item.map { $0.canEdit && !$0.isTrashed } ?? true }
+    private struct Visited: Identifiable, Hashable { let id: String }
+    private struct Shared: Identifiable { let id = UUID(); let files: [URL] }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Card {
-                ForEach(item.attachments) { attachment in
-                    AttachmentRow(
-                        attachment: attachment,
-                        downloading: downloading == attachment.id,
-                        canRemove: canWrite && !busy
-                    ) {
-                        allow { open(attachment) }
-                    } onRemove: {
-                        confirmDelete = attachment
+        if item == nil {
+            content.searchable(text: $query, prompt: "File or item name").refreshable { await model.sync() }
+                // Reading them opens every item: not on each redraw.
+                .task(id: model.items.map { $0.id + $0.changed }) { holders = model.items.filter { !$0.attachments.isEmpty } }
+        } else { content }
+    }
+
+    private var content: some View {
+        let items = item.map { [$0] } ?? holders
+        let pairs = items.flatMap { item in files.listed(item).map { (file: $0, item: item) } }
+            .filter { query.isEmpty || $0.file.fileName.localizedCaseInsensitiveContains(query) || $0.item.name.localizedCaseInsensitiveContains(query) }
+        let owners = Dictionary(pairs.map { ($0.file.id, $0.item) }) { first, _ in first }
+        let locked = { (file: Attachment) in item == nil && owners[file.id]?.needsReprompt == true }
+        let free = { (file: Attachment) in !locked(file) && owners[file.id]?.canEdit == true && canWrite }
+        let touch = { (file: Attachment) in self.touch(file, owners[file.id], locked: locked(file)) }
+        let all = pairs.map(\.file), uploads = item.map(files.waiting) ?? files.uploads.reversed()
+        let kinds = AttachmentKind.allCases.map { kind in (kind: kind, count: all.count { $0.kind == kind } + uploads.count { $0.kind == kind }) }.filter { $0.count > 0 }
+        let tab = kinds.first { $0.kind == chosen }?.kind ?? kinds.first?.kind ?? .file
+        let listed = all.filter { $0.kind == tab }, sending = uploads.filter { $0.kind == tab }
+        return List {
+            if let failure = failure ?? (item.map { files.failures[$0.id] } ?? files.failures.values.first) { plain(FailureCard(failure: failure)) }
+            if kinds.count > 1 { plain(AttachmentTabs(kinds: kinds, chosen: tab) { chosen = $0 }) }
+            if tab == .media {
+                plain(PhotoGrid(uploads: sending, photos: listed, owner: { owners[$0.id] }, locked: locked, space: space, selected: selected, remove: canWrite ? { asking = [$0] } : nil, open: touch))
+            } else if !kinds.isEmpty {
+                Section {
+                    ForEach(sending) { UploadRow(upload: $0) }
+                    ForEach(listed) { file in
+                        AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if free(file), selected == nil, let owner = owners[file.id] { Button("Delete", systemImage: "trash", role: .destructive) { files.remove([file], from: owner) } }
+                            }
+                            .contextMenu {
+                                if selected == nil {
+                                    Button("Open", systemImage: "eye") { touch(file) }
+                                    if item == nil, let owner = owners[file.id] { Button("Show the item", systemImage: "arrow.right.circle") { visited = Visited(id: owner.id) } }
+                                    if free(file) { Button("Delete", systemImage: "trash", role: .destructive) { asking = [file] } }
+                                }
+                            }
+                            // Files wait for a touch; a PDF of a sane size is fetched for its first page.
+                            .task(id: file.id) { if file.kind == .pdf, file.size < 10 << 20, !locked(file), let owner = owners[file.id] { await files.pictures.loadSmall(file, of: owner, from: model.vault) } }
                     }
-                }
-                if uploading {
-                    HStack(spacing: 10) {
-                        ProgressView().tint(Theme.accent)
-                        Text("Uploading\u{2026}").font(.body).foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                    .padding(.vertical, 2)
-                }
-                if canWrite {
-                    HStack(spacing: 20) {
-                        Button { showFilePicker = true } label: {
-                            Label("Add File", systemImage: "folder")
-                        }
-                        .disabled(busy)
-                        PhotosPicker(selection: $photoItem, matching: .any(of: [.images, .videos])) {
-                            Label("Add Photo", systemImage: "photo")
-                        }
-                        .disabled(busy)
-                        Spacer()
-                    }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                    .padding(.top, item.attachments.isEmpty && !uploading ? 0 : 4)
                 }
             }
-            FailureCard(failure: failure)
         }
-        .confirmationDialog(
-            Text("Delete \u{201c}\(confirmDelete?.fileName ?? "")\u{201d}?"),
-            isPresented: Binding { confirmDelete != nil } set: { if !$0 { confirmDelete = nil } },
-            titleVisibility: .visible
-        ) {
-            if let a = confirmDelete {
-                Button("Delete", role: .destructive) { remove(a) }
-                Button("Cancel", role: .cancel) { confirmDelete = nil }
+        .listSectionSpacing(12)
+        .overlay {
+            if kinds.isEmpty {
+                ContentUnavailableView("No files yet", systemImage: "paperclip", description: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
             }
         }
-        .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.data]) { result in
-            if case .success(let url) = result { addFile(from: url) }
+        .page().navigationTitle(item == nil ? "Files" : "Attachments").navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(selected != nil)
+        .toolbar {
+            if selected != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    let ids = Set(listed.filter { !locked($0) }.map(\.id)), whole = ids.isSubset(of: selected ?? [])
+                    Button(whole ? "Deselect all" : "Select all") { selected = whole ? selected?.subtracting(ids) : selected?.union(ids) }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { withAnimation { selected = nil } } }
+            } else if !all.isEmpty {
+                ToolbarItem(placement: .primaryAction) { Button("Select") { withAnimation { selected = [] } } }
+            }
         }
-        .onChange(of: photoItem) { _, item in
-            if let item { addPhoto(item); photoItem = nil }
+        .toolbar(selected == nil ? .automatic : .hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom) { if selected != nil || (item != nil && canWrite) { bar(all, owners, free).padding(.horizontal, 16).padding(.bottom, 8) } }
+        .navigationDestination(item: $visited) { ItemView(id: $0.id) }
+        .sheet(item: $sharing) { shared in ShareSheet(files: shared.files).presentationDetents([.medium, .large]).onDisappear { shared.files.forEach(AttachmentTempStore.shared.delete) } }
+        .sensoryFeedback(.selection, trigger: selected)
+        .alert(asking.count == 1 ? Text("Delete \u{201c}\(asking[0].fileName)\u{201d}?") : Text("Delete the selected files (\(asking.count))?"),
+               isPresented: Binding { !asking.isEmpty } set: { if !$0 { asking = [] } }, presenting: asking) { gone in
+            Button("Delete", role: .destructive) { withAnimation {
+                for (id, some) in Dictionary(grouping: gone, by: { owners[$0.id]?.id }) { if let owner = items.first(where: { $0.id == id }) { files.remove(some, from: owner) } }
+                selected = nil
+            } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("This cannot be undone.") }
+        .photosPicker(isPresented: $choosesPhoto, selection: $picked, maxSelectionCount: 20, selectionBehavior: .ordered, matching: .any(of: [.images, .videos]))
+        .fullScreenCover(item: $capture) { capture in
+            CaptureView(capture: capture) { data, type in
+                add([.init(name: Self.name(capture == .photo ? "photo" : "scan", type)) { data }])
+            }
+            .ignoresSafeArea()
+        }
+        .fileImporter(isPresented: $choosesFile, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls): add(urls.map(Self.source))
+            case .failure(let error): failure = describeAttachmentError(error)
+            }
+        }
+        .onChange(of: picked) { _, photos in
+            guard !photos.isEmpty else { return }
+            add(photos.enumerated().map { Self.source($1, number: photos.count > 1 ? $0 + 1 : nil) })
+            picked = []
+        }
+        .fullScreenCover(item: $shown) { photo in
+            PhotoViewer(photos: all.filter { $0.isPhoto && !locked($0) }, first: photo.id, owner: { owners[$0.id] }, store: files.pictures, space: space, remove: canWrite ? { gone in
+                guard let owner = owners[gone.id] else { return }
+                try await model.write { try await $0.removeAttachment(from: owner, attachmentID: gone.id) }
+            } : nil)
         }
         .sheet(item: $viewer) { v in
             AttachmentViewerSheet(viewer: v)
                 .onDisappear { AttachmentTempStore.shared.delete(v.url) }
         }
         .onChange(of: model.phase) { _, phase in
-            if phase != .unlocked { viewer = nil }
+            if phase != .unlocked { viewer = nil; capture = nil; shown = nil; sharing = nil }
         }
     }
 
-    private func open(_ attachment: Attachment) {
+    private func plain(_ content: some View) -> some View {
+        Section { content.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+    }
+
+    /// Every way to add is one touch away, wherever the list is scrolled.
+    @ViewBuilder private func bar(_ all: [Attachment], _ owners: [String: Item], _ free: (Attachment) -> Bool) -> some View {
+        if let selected {
+            let picked = all.filter { selected.contains($0.id) }, gone = picked.filter(free)
+            HStack {
+                Button { allow { share(picked, owners) } } label: {
+                    Group { if preparing { ProgressView() } else { Label("Share (\(picked.count))", systemImage: "square.and.arrow.up").font(.body.weight(.semibold)) } }
+                        .frame(minHeight: 44).padding(.horizontal, 6)
+                }
+                .glassButton(round: true).disabled(picked.isEmpty || preparing)
+                Spacer(minLength: 40)
+                if canWrite {
+                    Button { asking = gone } label: { Label("Delete (\(gone.count))", systemImage: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
+                        .glassButton(prominent: true, round: true).tint(.red).disabled(gone.isEmpty)
+                }
+            }
+        } else {
+            HStack(spacing: 10) {
+                way("Photo", "photo.on.rectangle") { choosesPhoto = true }
+                if Capture.hasCamera { way("Camera", "camera") { start(.photo) } }
+                if Capture.hasScanner { way("Scan", "doc.viewfinder") { start(.document) } }
+                way("File", "folder") { choosesFile = true }
+            }
+        }
+    }
+
+    private func way(_ title: LocalizedStringKey, _ icon: String, _ work: @escaping () -> Void) -> some View {
+        Button(action: work) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.title3).foregroundStyle(Theme.accent).frame(height: 24)
+                Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .glassButton().foregroundStyle(.primary)
+    }
+
+    private func share(_ picked: [Attachment], _ owners: [String: Item]) {
+        preparing = true
+        failure = nil
+        Task {
+            var ready: [URL] = []
+            do {
+                for file in picked {
+                    guard let owner = owners[file.id] else { continue }
+                    ready.append(try AttachmentTempStore.shared.write(try await files.pictures.data(file, of: owner, from: model.vault), suggestedName: file.fileName))
+                }
+                if model.phase == .unlocked { sharing = Shared(files: ready) }
+            } catch {
+                ready.forEach(AttachmentTempStore.shared.delete)
+                if !(error is CancellationError) { failure = describeAttachmentError(error) }
+            }
+            preparing = false
+        }
+    }
+
+    private func touch(_ file: Attachment, _ owner: Item?, locked: Bool) {
+        guard let owner else { return }
+        if selected != nil {
+            if locked { return }
+            if selected?.remove(file.id) == nil { selected?.insert(file.id) }
+        } else if locked { visited = Visited(id: owner.id) }
+        else { allow { if file.isPhoto { shown = file } else { open(file, of: owner) } } }
+    }
+
+    private func open(_ attachment: Attachment, of item: Item) {
         guard downloading == nil else { return }
         downloading = attachment.id
         failure = nil
         Task {
             defer { downloading = nil }
             do {
-                guard let vault = model.vault else { return }
-                let data = try await vault.downloadAttachment(attachment, cipherID: item.id)
+                let data = try await files.pictures.data(attachment, of: item, from: model.vault)
                 let url = try AttachmentTempStore.shared.write(data, suggestedName: attachment.fileName)
                 viewer = AttachmentViewer(url: url, fileName: attachment.fileName, size: attachment.size, data: data)
             } catch is CancellationError {
@@ -106,107 +233,96 @@ struct AttachmentsCard: View {
         }
     }
 
-    private func addFile(from url: URL) {
-        guard url.startAccessingSecurityScopedResource() else {
-            failure = Failure(title: String(spoken: "Could not read the file"), text: String(spoken: "Access was denied."))
-            return
-        }
-        Task {
-            defer { url.stopAccessingSecurityScopedResource() }
-            let name = url.lastPathComponent
-            // Check size before reading into memory.
-            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > keywardAttachmentSizeLimit {
-                failure = describeAttachmentError(AttachmentError.tooLargeToUpload)
-                return
-            }
-            guard let data = try? Data(contentsOf: url) else {
-                failure = Failure(title: String(spoken: "Could not read the file"), text: String(spoken: "The file could not be read."))
-                return
-            }
-            await upload(data: data, name: name)
-        }
-    }
-
-    private func addPhoto(_ picked: PhotosPickerItem) {
-        Task {
-            guard let data = try? await picked.loadTransferable(type: Data.self) else {
-                failure = Failure(title: String(spoken: "Could not read the photo"), text: String(spoken: "The photo could not be loaded."))
-                return
-            }
-            let ext = picked.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-            await upload(data: data, name: "photo.\(ext)")
-        }
-    }
-
-    @MainActor private func upload(data: Data, name: String) async {
-        guard !uploading else { return }
-        if data.count > keywardAttachmentSizeLimit {
-            failure = describeAttachmentError(AttachmentError.tooLargeToUpload)
-            return
-        }
-        uploading = true
+    private func start(_ wanted: Capture) {
         failure = nil
-        defer { uploading = false }
-        do {
-            try await model.write { try await $0.uploadAttachment(to: item, name: name, plainData: data) }
-        } catch is CancellationError {
-        } catch {
-            failure = describeAttachmentError(error, title: String(spoken: "The file was not added"))
+        if Capture.isDenied {
+            failure = Failure(title: String(spoken: "The camera is not available"), text: String(spoken: "Allow the camera in Settings."))
+        } else { capture = wanted }
+    }
+
+    private func add(_ sources: [ItemFiles.Source]) {
+        guard let item else { return }
+        failure = nil
+        withAnimation {
+            files.add(sources, to: item)
+            if let last = sources.last { chosen = AttachmentKind(last.name) }
         }
     }
 
-    private func remove(_ attachment: Attachment) {
-        confirmDelete = nil
-        Task {
-            do {
-                try await model.write { try await $0.removeAttachment(from: item, attachmentID: attachment.id) }
-            } catch is CancellationError {
-            } catch {
-                failure = describeAttachmentError(error, title: String(spoken: "The file was not deleted"))
-            }
+    /// Two photos of one item are told apart by their time.
+    private static func name(_ word: String, _ type: String) -> String {
+        "\(word)-\(Date.now.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)", timeZone: .current, calendar: .init(identifier: .gregorian)))).\(type)"
+    }
+
+    private static func source(_ url: URL) -> ItemFiles.Source {
+        let opened = url.startAccessingSecurityScopedResource()
+        return .init(name: url.lastPathComponent, read: {
+            // Checked before reading it into memory.
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > keywardAttachmentSizeLimit { throw AttachmentError.tooLargeToUpload }
+            return try await Task.detached { try Data(contentsOf: url) }.value
+        }, done: { if opened { url.stopAccessingSecurityScopedResource() } })
+    }
+
+    private static func source(_ photo: PhotosPickerItem, number: Int?) -> ItemFiles.Source {
+        let type = photo.supportedContentTypes.first
+        let word = type?.conforms(to: .movie) == true ? "video" : "photo"
+        return .init(name: name(number.map { "\(word)-\($0)" } ?? word, type?.preferredFilenameExtension ?? "jpg")) {
+            guard let data = try await photo.loadTransferable(type: Data.self) else { throw AttachmentError.badFormat }
+            return data
         }
     }
 }
 
 struct AttachmentRow: View {
     let attachment: Attachment
+    /// The item it belongs to, where files of many are listed.
+    var place: String?
+    var locked = false
+    let page: UIImage?
     let downloading: Bool
-    var canRemove: Bool = false
+    let selected: Bool?
     let action: () -> Void
-    var onRemove: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    Image(systemName: fileIcon(attachment.fileName))
-                        .font(.title3).foregroundStyle(Theme.accent)
-                        .frame(width: 30)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: attachment.fileName)
-                            .font(.body).lineLimit(2).multilineTextAlignment(.leading)
-                        Text(attachment.size, format: .byteCount(style: .file))
-                            .font(.footnote).foregroundStyle(.secondary)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if let selected { SelectionMark(on: selected) }
+                FileBadge(attachment: attachment, page: page)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: attachment.fileName)
+                        .font(.body).lineLimit(2).multilineTextAlignment(.leading)
+                    HStack(spacing: 4) {
+                        Text(attachment.size, format: .byteCount(style: .file)).layoutPriority(1)
+                        if let place { Text(verbatim: "· " + place).lineLimit(1) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if downloading {
-                        ProgressView().tint(Theme.accent)
-                    } else {
-                        Image(systemName: "arrow.down.circle")
-                            .foregroundStyle(.secondary)
-                    }
+                    .font(.footnote).foregroundStyle(.secondary)
                 }
-                .contentShape(.rect)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if locked { Image(systemName: "lock").foregroundStyle(.secondary) }
+                if downloading { ProgressView().tint(Theme.accent) }
             }
-            .buttonStyle(Press()).foregroundStyle(.primary)
-            .disabled(downloading)
-            .accessibilityLabel(Text("Download \(attachment.fileName)"))
-            if canRemove, let onRemove {
-                Button(role: .destructive, action: onRemove) {
-                    Image(systemName: "trash").foregroundStyle(.secondary).frame(width: 44, height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(Press()).foregroundStyle(.primary)
+        .disabled(downloading)
+        .accessibilityLabel(Text("Open \(attachment.fileName)"))
+        .accessibilityAddTraits(selected == true ? .isSelected : [])
+    }
+}
+
+private struct UploadRow: View {
+    let upload: ItemFiles.Upload
+
+    var body: some View {
+        HStack(spacing: 12) {
+            UploadBadge(upload: upload)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: upload.name).lineLimit(2)
+                switch upload.state {
+                case .waiting: Text("Waiting").font(.footnote).foregroundStyle(.secondary)
+                case .sending: Text("Uploading\u{2026}").font(.footnote).foregroundStyle(.secondary)
+                case .failed(let failure): Text(verbatim: failure.title).font(.footnote).foregroundStyle(.red)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Delete \(attachment.fileName)"))
             }
         }
     }

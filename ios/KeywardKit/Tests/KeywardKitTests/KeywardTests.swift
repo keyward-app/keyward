@@ -110,12 +110,47 @@ import Testing
 
     @Test func refusalsHaveTheirOwnWords() {
         #expect(throws: APIError.conflict) { try KeywardAPI.check(409, Data(#"{"error":{"code":"conflict","message":"stale item"}}"#.utf8)) }
+        // Only a refused token is worth a refresh and a repeat: a wrong password sent twice counts twice toward the lock.
+        for (code, error) in [("unauthorized", APIError.unauthorized), ("invalid_credentials", .badPassword),
+                              ("second_factor_required", .badTwoFactor), ("second_factor_invalid", .badTwoFactor)] {
+            #expect(throws: error) { try KeywardAPI.check(401, Data(#"{"error":{"code":"\#(code)","message":"no"}}"#.utf8)) }
+        }
+        #expect(throws: APIError.unauthorized) { try KeywardAPI.check(401, Data()) }
         #expect(throws: APIError.refused("no")) { try KeywardAPI.check(400, Data(#"{"error":{"code":"validation_error","message":"no"}}"#.utf8)) }
+    }
+
+    @Test func anOrganizationsKeysOpenForItsOwner() async throws {
+        let mine = Curve25519.KeyAgreement.PrivateKey(), key = SymmetricKey(size: .bits256)
+        #expect(try KeywardCrypto.openSealed(KeywardCrypto.seal(key, to: mine.publicKey), privateKey: mine) == key)
+        #expect(throws: CryptoError.macMismatch) { try KeywardCrypto.openSealed(KeywardCrypto.seal(key, to: mine.publicKey), privateKey: .init()) }
+
+        let pair = try RSAPrivateKey.generate(), again = try RSAPrivateKey(pkcs8: pair.pkcs8())
+        #expect(try EncString.encrypt(Data("key".utf8), to: pair).decrypt(with: again) == Data("key".utf8))
     }
 
     @Test func anAccountSavedEarlierIsBitwarden() throws {
         let old = try JSONDecoder().decode(Server.self, from: Data(#"{"base":"https://vault.example.com"}"#.utf8))
         #expect(old.kind == .bitwarden)
+    }
+
+    @Test func secretsAndPasskeysGoAway() throws {
+        var new = ItemDraft(new: .login)
+        new.name = "Full"
+        new.values = ["password": "p", "totp": "GEZDGNBV"]
+        new.passkeys = try ["one", "two"].map { id in
+            try #require(Passkey(record: ["credentialId": .string(id), "rpId": "github.com", "keyValue": "AQID", "counter": "0", "discoverable": "true"]) { $0 })
+        }
+        let vault = KeywardContents.Place(id: "v", organizationID: "o", key: SymmetricKey(size: .bits256), keyVersion: 1, isPersonal: true, readOnly: false, sealedName: nil)
+        let sealed = try KeywardCrypto.seal(new.payload().data(), key: vault.key, aad: KeywardCrypto.itemContext(vault: "v", item: "i", type: "login"))
+        let item = try #require(Item(keyward: ["id": "i", "item_type": "login", "data_enc": .string(sealed)], in: vault))
+        var draft = ItemDraft(editing: item)
+        draft.values["password"] = ""
+        draft.values["totp"] = ""
+        draft.removedPasskeys = ["one"]
+        draft.forgetsHistory = true
+        let payload = try draft.payload()
+        #expect(payload["password"].isNull && payload["totp"].isNull && payload["password_history"].array.isEmpty)
+        #expect(payload["passkeys"].array.map { $0["credentialId"].text } == ["two"])
     }
 
     /// `KW_SERVER=http://127.0.0.1:3100 KW_EMAIL=… KW_PASSWORD=… swift test`

@@ -8,6 +8,8 @@ struct SiteLogo: Sendable {
     let solid: Bool
     /// The logo's own colour, for the surfaces around it; nil when it is black and white.
     let tint: Color?
+    /// Set when the logo is the payment system's own, so that it is not repeated in the corner.
+    var network: CardNetwork?
 }
 
 /// Site logos from the vault server. Kept in memory only: a cache on disk would
@@ -44,7 +46,7 @@ actor SiteIcons {
         if let task = loading[name] { return await task.value }
         let task = Task { () -> SiteLogo? in
             guard let bank = try? await vault.bank(of: card), let data = try? await vault.icon(of: bank), let image = UIImage(data: data) else { return nil }
-            return SiteLogo(image: image, solid: true, tint: Self.tint(image))
+            return SiteLogo(image: image, solid: true, tint: Self.tint(image), network: bank.network)
         }
         loading[name] = task
         let logo = await task.value
@@ -128,7 +130,7 @@ struct ItemIcon: View {
             if let logo = logo ?? key.flatMap({ SiteIcons.ready[$0] }) {
                 Image(uiImage: logo.image).resizable().scaledToFit().frame(width: side(logo), height: side(logo))
                     .frame(width: size, height: size).background(.white).clipShape(.rect(cornerRadius: size * 0.24)).iconGlass(corner: size * 0.24)
-                    .overlay(alignment: .bottomTrailing) { if let network, size >= 40 { NetworkMark(network: network, size: size) } }
+                    .overlay(alignment: .bottomTrailing) { if let network, network != logo.network, size >= 40 { NetworkMark(network: network, size: size) } }
                     .tileShadow(!flat).accessibilityHidden(true)
             } else if let network { NetworkTile(network: network, size: size).tileShadow(!flat) } else if item.kind == .login { Monogram(name: item.label.title, size: size, flat: flat) }
             else { Monogram(name: item.name, icon: item.kind.icon, size: size, fill: item.kind.color, flat: flat) }
