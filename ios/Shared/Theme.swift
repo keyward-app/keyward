@@ -9,7 +9,6 @@ enum Theme {
     static let sky = Color.accentColor
 
     static let cell = tone(light: 0xFFFFFF, dark: 0x1D2028)
-    static let folder = tone(light: 0xF6F8FC, dark: 0x24272E)
     static let back = tone(light: 0xE8ECF4, dark: 0x0B0D12)
 
     /// The page's own colour with a little blue, violet and teal let in at the corners, row by row.

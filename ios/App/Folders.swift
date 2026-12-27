@@ -391,14 +391,28 @@ struct FolderCell: View {
             .padding(Self.gap).frame(width: Self.size, height: Self.size, alignment: .topLeading)
             .overlay { if tile.items.isEmpty { Image(systemName: "folder").font(.title2).foregroundStyle(.tertiary) } }
             .background(targeted ? Theme.accent.opacity(0.45) : .clear, in: .rect(cornerRadius: Self.size * 0.24))
-            // Not the system's glass: turned, it swells to the box around it, and a swaying folder pulses.
-            .background { RoundedRectangle(cornerRadius: Self.size * 0.24).fill(Theme.folder).iconGlass(corner: Self.size * 0.24) }
+            .background { Lens(corner: Self.size * 0.24) }
             .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22, flat: true).offset(x: 6, y: 6) } }
             .scaleEffect(targeted ? 1.12 : 1).animation(.easeOut(duration: 0.16), value: targeted)
         }
         .sways(swaying, seed: tile.name.hashValue & 0xff)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Folder \(tile.name)")).accessibilityValue(Text(verbatim: ([tile.items.count.formatted()] + tile.path).joined(separator: ", ")))
+    }
+}
+
+/// A clear lens: the page is seen through the middle, the light gathers along the edge.
+/// Not the system's glass: on a light page it is all but white, and turned, it swells to the box around it, so a swaying folder pulses.
+private struct Lens: View {
+    let corner: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: corner), dark = scheme == .dark
+        shape.fill(.white.opacity(dark ? 0.06 : 0.16))
+            .overlay { shape.stroke(.white.opacity(dark ? 0.28 : 0.9), lineWidth: 7).blur(radius: 4).clipShape(shape) }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.7 : 1), .white.opacity(dark ? 0.12 : 0.5), .white.opacity(dark ? 0.45 : 1)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8) }
+            .background { if !dark { shape.stroke(Color(red: 0.1, green: 0.15, blue: 0.35).opacity(0.22), lineWidth: 1).blur(radius: 1) } }
     }
 }
 
