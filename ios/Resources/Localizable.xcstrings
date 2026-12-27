@@ -5101,6 +5101,96 @@
         }
       }
     },
+    "This is not a one-time code, a passkey or an invitation.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не одноразовый код, не пасскей и не приглашение."
+          }
+        }
+      }
+    },
+    "Move to another vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенести в другой сейф"
+          }
+        }
+      }
+    },
+    "Move items to another vault": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенести записи в другой сейф"
+          }
+        }
+      }
+    },
+    "Move items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенос записей"
+          }
+        }
+      }
+    },
+    "Where to": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Куда"
+          }
+        }
+      }
+    },
+    "Move: %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перенести: %lld"
+          }
+        }
+      }
+    },
+    "The other members will no longer see these items.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные участники больше не увидят эти записи."
+          }
+        }
+      }
+    },
+    "Everyone with access to that vault will see these items.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти записи увидят все, у кого есть доступ к тому сейфу."
+          }
+        }
+      }
+    },
+    "In the trash": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В корзине"
+          }
+        }
+      }
+    },
     "Move to folder": {
       "localizations": {
         "ru": {

@@ -554,6 +554,26 @@ public actor Vault {
         }
     }
 
+    /// Whether an item can go from one vault to another: only keyward's own server does it without a copy.
+    public nonisolated var movesBetweenVaults: Bool { backend is KeywardBackend }
+
+    /// Among the personal ones when `collection` is nil. What has moved stays moved when a later one is refused.
+    public func move(_ itemIDs: [String], toCollection collection: String?) async throws {
+        do {
+            try await write { contents, call in
+                let items = Dictionary(contents.snapshot.items.map { ($0.id, $0) }) { a, _ in a }
+                for id in itemIDs {
+                    guard let item = items[id] else { throw VaultError.notFound }
+                    // Begun anew after a conflict: the first ones are there already.
+                    if item.collectionIDs != [collection].compactMap({ $0 }) { try await contents.move(item, toCollection: collection, call) }
+                }
+            }
+        } catch {
+            do { try await sync() } catch { isBehind = true }
+            throw error
+        }
+    }
+
     public func rename(_ itemID: String, to name: String) async throws {
         try await write { contents, call in
             guard let item = contents.snapshot.items.first(where: { $0.id == itemID }) else { throw VaultError.notFound }

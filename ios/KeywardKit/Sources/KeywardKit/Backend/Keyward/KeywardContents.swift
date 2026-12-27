@@ -146,6 +146,15 @@ struct KeywardContents: VaultContents {
         try await replace(item, item.payload(removing: credentialID), favorite: item.isFavorite, folderID: item.folderID, call)
     }
 
+    func move(_ item: Item, toCollection id: String?, _ call: Call) async throws {
+        let record = try item.keyward(), target = try vault(id)
+        guard let payload = record.payload() else { throw VaultError.damaged }
+        var body = try body(payload, id: item.id, type: record.type, in: target)
+        body["item_type"] = nil
+        body["revision_date"] = record.raw["revision_date"]
+        _ = try await call("POST", ["items", item.id, "move"], body)
+    }
+
     func trash(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["items", id], nil) }
     func restore(_ id: String, _ call: Call) async throws { _ = try await call("POST", ["items", id, "restore"], nil) }
     func deleteForever(_ id: String, _ call: Call) async throws { _ = try await call("DELETE", ["items", id, "hard"], nil) }

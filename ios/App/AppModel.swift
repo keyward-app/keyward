@@ -35,7 +35,7 @@ final class AppModel {
     private(set) var account: Account?
     /// What the server holds, with the moves it has not confirmed yet already made.
     private(set) var snapshot: Snapshot?
-    enum Move { case folder(String?), name(String), trash, restore, erase }
+    enum Move { case folder(String?), vault(Snapshot.Named?), name(String), trash, restore, erase }
     private var moves: [(number: Int, item: String, move: Move)] = []
     private var moveCount = 0
     private var moving: Task<Void, Never>?
@@ -456,6 +456,13 @@ final class AppModel {
         await settle(vault)
     }
 
+    /// Part of them may have moved before a refusal, so what the server holds is shown either way.
+    func moveItems(_ ids: [String], to collection: Snapshot.Named?) async throws {
+        guard let vault else { throw VaultError.locked }
+        do { try await vault.move(ids, toCollection: collection?.id) } catch { await settle(vault); throw error }
+        await settle(vault)
+    }
+
     /// Opens on the home at once.
     func createOrganization(_ name: String) async throws {
         var made: String?
@@ -490,6 +497,7 @@ final class AppModel {
             do {
                 switch move {
                 case .folder(let folder): try await vault.move(item.id, to: folder)
+                case .vault(let collection): try await vault.move([item.id], toCollection: collection?.id)
                 case .name(let name): try await vault.rename(item.id, to: name)
                 case .trash: try await vault.trash(item.id)
                 case .restore: try await vault.restore(item.id)
@@ -506,6 +514,7 @@ final class AppModel {
             moves.filter { $0.item == item.id }.reduce(Optional(item)) { item, change in
                 switch change.move {
                 case .folder(let folder): item?.placed(in: folder)
+                case .vault(let collection): item?.moved(to: collection)
                 case .name(let name): item?.named(name)
                 case .trash: item?.thrownAway()
                 case .restore: item?.takenBack()
