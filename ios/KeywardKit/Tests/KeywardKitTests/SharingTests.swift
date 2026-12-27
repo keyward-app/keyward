@@ -256,6 +256,39 @@ private func enter(_ email: String, _ server: Server) async throws -> Vault {
         #expect(try await songs(guest) == ["p1", "p2", "p3"])
         try await guest.deleteOrganization(id, password: env["KW_SHARE_PASSWORD"]!)
     }
+
+    /// Before an organization is deleted what is dear is taken out of it, files and the trash included.
+    @Test func itemsMoveOutBeforeTheOrganizationIsDeleted() async throws {
+        let env = ProcessInfo.processInfo.environment, server = try await Server(selfHosted: env["KW_SHARE_SERVER"]!).identified()
+        let owner = try await enter(env["KW_SHARE_OWNER"]!, server)
+        let id = try await owner.createOrganization("Old band", collection: "General")
+        let place = try #require(try await owner.snapshot().collections.first { $0.organizationID == id })
+        func save(_ name: String) async throws -> String {
+            var draft = ItemDraft(new: .login, organizationID: id, collectionIDs: [place.id])
+            draft.name = name; draft.values = ["password": name, "username": "me"]; draft.favorite = true
+            return try await owner.save(draft)
+        }
+        let song = try await save("Song"), thrown = try await save("Thrown"), left = try await save("Left")
+        try await owner.uploadAttachment(to: owner.item(song), name: "notes.txt", plainData: Data("la la".utf8))
+        try await owner.trash(thrown)
+
+        #expect(owner.movesBetweenVaults)
+        try await owner.move([song, thrown], toCollection: nil)
+        let moved = try await owner.item(song)
+        #expect(moved.organizationID == nil && moved.collectionIDs.isEmpty && moved.isFavorite && moved.value("password") == "Song")
+        #expect(try await owner.downloadAttachment(#require(moved.attachments.first), cipherID: song) == Data("la la".utf8))
+        #expect(try await owner.snapshot().items.first { $0.id == thrown }.map { $0.isTrashed && $0.organizationID == nil } == true)
+
+        try await owner.move([song], toCollection: place.id)
+        #expect(try await owner.item(song).collectionIDs == [place.id])
+        await #expect(throws: VaultError.notFound) { try await owner.move([song, "gone"], toCollection: nil) }
+        #expect(try await owner.item(song).organizationID == nil, "what had moved is shown where it is now")
+
+        try await owner.deleteOrganization(id, password: env["KW_SHARE_PASSWORD"]!)
+        #expect(try await owner.item(song).value("password") == "Song")
+        #expect(try await owner.downloadAttachment(#require(owner.item(song).attachments.first), cipherID: song) == Data("la la".utf8))
+        #expect(try await !owner.snapshot().items.contains { $0.id == left })
+    }
 }
 
 /// The same against a Vaultwarden without mail, which accepts for people who have an account: `KW_SHARE_VAULTWARDEN=…` with the names above.

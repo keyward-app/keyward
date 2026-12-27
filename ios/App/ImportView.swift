@@ -3,11 +3,6 @@ import KeywardKit
 import SwiftUI
 import Vision
 
-struct CodeImport: Identifiable {
-    let id = UUID()
-    let entries: [GoogleExport.Entry]
-}
-
 enum QRPicture {
     static func make(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()

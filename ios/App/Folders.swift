@@ -253,6 +253,28 @@ extension AppModel {
     }
 }
 
+/// A vault an item can be moved to: the personal one when `collection` is nil.
+struct Destination: Identifiable, Hashable {
+    let collection: Snapshot.Named?
+    let name: String
+    var id: String { collection?.id ?? "" }
+    var icon: String { collection == nil ? "person" : "building.2" }
+}
+
+extension AppModel {
+    var destinations: [Destination] {
+        guard vault?.movesBetweenVaults == true, let snapshot else { return [] }
+        return [Destination(collection: nil, name: String(spoken: "Personal"))] + snapshot.organizations.flatMap { organization in
+            let own = snapshot.writableCollections(of: organization.id)
+            return own.map { Destination(collection: $0, name: own.count == 1 ? organization.name : "\(organization.name): \($0.name)") }
+        }
+    }
+
+    func destinations(for item: Item) -> [Destination] {
+        item.canEdit ? destinations.filter { $0.collection?.id != item.collectionIDs.first } : []
+    }
+}
+
 /// The same move without dragging; the only way into a folder that is still empty.
 struct MoveMenu: View {
     let item: Item
@@ -269,6 +291,14 @@ struct MoveMenu: View {
                     .disabled(folder.id == item.folderID)
                 }
                 if item.folderID != nil { Button("No folder", systemImage: "tray") { model.move(item, .folder(nil)) } }
+            }
+        }
+        let vaults = model.destinations(for: item)
+        if !vaults.isEmpty {
+            Menu("Move to another vault", systemImage: "arrow.right.arrow.left") {
+                ForEach(vaults) { vault in
+                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(systemName: vault.icon) } }
+                }
             }
         }
     }

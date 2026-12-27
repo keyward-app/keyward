@@ -83,7 +83,10 @@ struct OrganizationView: View {
                 if let failure {
                     Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
-                Section { ContentCount(organization: organization) }
+                Section {
+                    ContentCount(organization: organization)
+                    MoveItemsLink(organization: organization)
+                }
                 if !model.decoyIsOpen { people(organization) }
                 Section {
                     if organization.isOwned {
@@ -429,6 +432,8 @@ private struct InviteView: View {
 }
 
 struct JoinView: View {
+    /// A link that was already read by the scanner.
+    var scanned: String?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var link = ""
@@ -459,6 +464,7 @@ struct JoinView: View {
             .page().spokenTitle("Join an organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
             .sheet(isPresented: $scanning) { ScannerView(invitations: true) { link = $0; open($0) } }
+            .onAppear { if let scanned, link.isEmpty { link = scanned; open(scanned) } }
         }
         .interactiveDismissDisabled(busy)
     }

@@ -80,6 +80,7 @@ struct HomeView: View {
     @State private var new: EditorSeed?
     @State private var page = 0
     @State private var generating = false
+    @State private var scanning = false
     @State private var filter: ItemKind?
     @State private var opened: Opened?
     /// The item grown to be renamed.
@@ -128,6 +129,11 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button { Task { await model.lockByHand() } } label: { Image(systemName: "lock") }.accessibilityLabel(Text("Lock"))
             }
+            if !arranging {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code"))
+                }
+            }
             if !organizations.isEmpty {
                 ToolbarTitleMenu {
                     Picker("Vault", selection: $model.space) {
@@ -158,6 +164,7 @@ struct HomeView: View {
         .navigationDestination(isPresented: $managing) { FoldersView() }
         .navigationDestination(isPresented: $listing) { OrganizationsView() }
         .sheet(item: $new) { EditorView(draft: $0.draft) }
+        .scansCodes(isPresented: $scanning)
         .sheet(isPresented: $generating) {
             NavigationStack {
                 GeneratorView().navigationBarTitleDisplayMode(.inline)
@@ -418,10 +425,6 @@ struct PlaceView: View {
 struct CodesView: View {
     @Environment(AppModel.self) private var model
     @State private var scanning = false
-    @State private var draft: EditorSeed?
-    @State private var codes: CodeImport?
-    @State private var scannedDraft: EditorSeed?
-    @State private var scannedCodes: CodeImport?
 
     var body: some View {
         let items = model.items.filter(\.hasTOTP)
@@ -452,20 +455,7 @@ struct CodesView: View {
         .page().spokenTitle("Codes").refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
         .toolbar { Button { scanning = true } label: { Image(systemName: "qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
-        .sheet(isPresented: $scanning, onDismiss: {
-            (draft, codes) = (scannedDraft, scannedCodes)
-            (scannedDraft, scannedCodes) = (nil, nil)
-        }) {
-            ScannerView(imported: { scannedCodes = CodeImport(entries: $0) }) { text in
-                guard let totp = TOTP(text) else { return }
-                var new = ItemDraft(new: .login)
-                new.name = totp.issuer ?? totp.account ?? ""
-                new.values = ["username": totp.account ?? "", "totp": text]
-                scannedDraft = EditorSeed(draft: new)
-            }
-        }
-        .sheet(item: $draft) { EditorView(draft: $0.draft) }
-        .sheet(item: $codes) { ImportView(entries: $0.entries) }
+        .scansCodes(isPresented: $scanning)
     }
 }
 

@@ -44,9 +44,132 @@ struct ContentCount: View {
 
     var body: some View {
         let inside = model.contents(of: organization)
-        LabeledContent { Text(inside.items, format: .number) } label: { Label("Items", systemImage: "key") }
-        LabeledContent { Text(inside.passkeys, format: .number) } label: { Label("Passkeys", systemImage: "person.badge.key") }
-        LabeledContent { Text(inside.files, format: .number) } label: { Label("Files", systemImage: "paperclip") }
+        row("Items", "key", inside.items)
+        row("Passkeys", "person.badge.key", inside.passkeys) { $0.passkeys.count }
+        row("Files", "paperclip", inside.files) { $0.attachments.count }
+    }
+
+    @ViewBuilder private func row(_ title: LocalizedStringKey, _ icon: String, _ count: Int, held: ((Item) -> Int)? = nil) -> some View {
+        let line = LabeledContent { Text(count, format: .number) } label: { Label(title, systemImage: icon) }
+        if count == 0 { line } else {
+            NavigationLink { OrganizationItems(organization: organization, title: title, held: held) } label: { line }
+        }
+    }
+}
+
+/// What the count is made of, so the trash too.
+private struct OrganizationItems: View {
+    let organization: Snapshot.Named
+    let title: LocalizedStringKey
+    /// How many passkeys or files an item has. Nil: every item is listed, without a number.
+    let held: ((Item) -> Int)?
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+
+    var body: some View {
+        let items = model.snapshot?.items.filter { $0.organizationID == organization.id && held?($0) != 0 && (query.isEmpty || $0.matches(query)) } ?? []
+        let trashed = items.filter(\.isTrashed)
+        List {
+            Section { ForEach(items.filter { !$0.isTrashed }) { row($0) } }
+            if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
+        }
+        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", systemImage: "tray") } }
+        .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Name, login or site")
+        .refreshable { await model.sync() }
+    }
+
+    private func row(_ item: Item) -> some View { ItemRowLink(item: item).badge(held?(item) ?? 0) }
+}
+
+/// Only where there is something to move and somewhere to move it.
+struct MoveItemsLink: View {
+    let organization: Snapshot.Named
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.destinations.contains(where: { $0.collection?.organizationID != organization.id }), model.movable(from: organization).isEmpty == false {
+            NavigationLink { MoveItemsView(organization: organization) } label: {
+                Label("Move items to another vault", systemImage: "arrow.right.arrow.left").foregroundStyle(Theme.accent)
+            }
+        }
+    }
+}
+
+private extension AppModel {
+    /// The trash too: it is lost with the organization as well.
+    func movable(from organization: Snapshot.Named) -> [Item] {
+        let own = snapshot?.items.filter { $0.organizationID == organization.id && $0.canEdit } ?? []
+        return own.filter { !$0.isTrashed } + own.filter(\.isTrashed)
+    }
+}
+
+private struct MoveItemsView: View {
+    let organization: Snapshot.Named
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Set<String> = []
+    @State private var target = ""
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusal = 0
+
+    var body: some View {
+        let items = model.movable(from: organization), places = model.destinations.filter { $0.collection?.organizationID != organization.id }
+        List {
+            Section {
+                Picker("Where to", selection: $target) {
+                    ForEach(places) { Text(verbatim: $0.name).tag($0.id) }
+                }
+                .disabled(busy)
+            } footer: {
+                if target.isEmpty { Text("The other members will no longer see these items.") } else { Text("Everyone with access to that vault will see these items.") }
+            }
+            if let failure {
+                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            }
+            Section {
+                ForEach(items) { item in
+                    Button { if chosen.remove(item.id) == nil { chosen.insert(item.id) } } label: { row(item) }
+                        .buttonStyle(Press()).accessibilityAddTraits(chosen.contains(item.id) ? .isSelected : []).disabled(busy)
+                }
+            } header: {
+                Button(chosen.count == items.count ? "Select none" : "Select all") { chosen = chosen.count == items.count ? [] : Set(items.map(\.id)) }.disabled(busy)
+            }
+        }
+        .listSectionSpacing(.compact)
+        .page().spokenTitle("Move items").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(busy).refused(refusal)
+        .interactiveDismissDisabled(busy)
+        .safeAreaInset(edge: .bottom) {
+            PrimaryButton(title: "Move: \(chosen.count)", icon: "arrow.right", busy: busy) { move(items.map(\.id).filter(chosen.contains), places.first { $0.id == target }) }
+                .disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        .onAppear { chosen = Set(items.map(\.id)) }
+    }
+
+    private func row(_ item: Item) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
+                if item.isTrashed { Text("In the trash").font(.footnote).foregroundStyle(.secondary) }
+                else if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
+    }
+
+    private func move(_ ids: [String], _ place: Destination?) {
+        guard let place, !busy else { return }
+        busy = true; failure = nil
+        Task {
+            do { try await model.moveItems(ids, to: place.collection); dismiss() } catch {
+                failure = Failure(error); refusal += 1
+                chosen.formIntersection(model.movable(from: organization).map(\.id))
+            }
+            busy = false
+        }
     }
 }
 
@@ -119,7 +242,10 @@ private struct DeleteOrganization: View {
                     }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
-                Section("Will be lost") { ContentCount(organization: organization) }
+                Section {
+                    ContentCount(organization: organization)
+                    MoveItemsLink(organization: organization)
+                } header: { Text("Will be lost") }
                 Section {
                     SecureField("Master password", text: $password).textContentType(.password).disabled(busy)
                     if asksCode { TextField("Two-step code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad).disabled(busy) }

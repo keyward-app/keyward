@@ -51,9 +51,9 @@ public struct Item: Identifiable, Sendable {
     public private(set) var name: String
     public let subtitle: String
     public let sites: [SavedSite]
-    public let organizationID: String?
+    public private(set) var organizationID: String?
     public private(set) var folderID: String?
-    public let collectionIDs: [String]
+    public private(set) var collectionIDs: [String]
     public let isFavorite: Bool
     public private(set) var isTrashed: Bool
     public let needsReprompt: Bool
@@ -69,6 +69,14 @@ public struct Item: Identifiable, Sendable {
     public func placed(in folder: String?) -> Item {
         var moved = self
         moved.folderID = folder
+        return moved
+    }
+
+    /// Among the personal ones when `collection` is nil.
+    public func moved(to collection: Snapshot.Named?) -> Item {
+        var moved = placed(in: nil)
+        moved.organizationID = collection?.organizationID
+        moved.collectionIDs = [collection?.id].compactMap { $0 }
         return moved
     }
 
