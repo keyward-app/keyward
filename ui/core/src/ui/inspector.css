@@ -118,7 +118,8 @@
 .lhead { display: flex; align-items: center; gap: var(--u2); min-height: var(--lh-l); margin-bottom: var(--u2); }
 .lhead > .btn, .lhead > .saved { margin-block: calc((var(--lh-l) - var(--ctl)) / 2); }
 .lhead .lt { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--u); }
-.lhead .lt > .icon, .lhead .lt > .g { width: var(--ic-h); height: var(--ic-h); }
+.lhead .lt > .icon { font-size: var(--ic-h); }
+.lhead .lt > .g { width: var(--ic-h); height: var(--ic-h); }
 .lhead .lt .n { color: var(--faint); font-variant-numeric: tabular-nums; }
 .lhead .saved { display: inline-flex; align-items: center; gap: var(--u); color: var(--dim); height: var(--ctl); }
 .lhead .saved .icon { color: var(--sky); }
@@ -227,4 +228,4 @@
 /* a long value is one line until it is opened */
 .f .lng { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f .lng.open { white-space: pre-wrap; word-break: break-all; line-height: var(--lh-s); }
-.f .fa .up svg { transform: rotate(180deg); }
+.f .fa .up .icon { transform: rotate(180deg); }

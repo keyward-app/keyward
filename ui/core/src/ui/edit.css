@@ -107,7 +107,7 @@ span.sel { position: relative; display: block; min-width: 0; }
 }
 .dsel-pop button:hover, .psel-pop button:hover { background: var(--hover); color: var(--text); }
 .dsel-pop button.on, .psel-pop button.on { color: var(--text); }
-.dsel-pop button .icon, .psel-pop button .icon { flex: none; width: var(--ic); }
+.dsel-pop button .icon, .psel-pop button .icon { flex: none; width: 1em; }
 
 /* a switch: a pill and a knob, the accent when on */
 .switch {

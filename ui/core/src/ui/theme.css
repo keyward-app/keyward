@@ -371,7 +371,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast: 1ms; --dur: 1ms; --dur-slow: 1ms; --stagger: 0ms; --travel: 0px; --nudge: 0px; }
   *, *::before, *::after { transition-property: opacity, color, background-color, border-color !important; animation-duration: 1ms !important; }
-  .spin, .turning, .sync.syncing svg, .activity.on::before { animation: breathe var(--dur-loop) ease-in-out infinite !important; transform: none; translate: none; }
+  .spin, .turning, .sync.syncing .icon, .activity.on::before { animation: breathe var(--dur-loop) ease-in-out infinite !important; transform: none; translate: none; }
   .activity.on::before { width: 100% !important; }
 }
 @keyframes breathe { 50% { opacity: 0.35; } }

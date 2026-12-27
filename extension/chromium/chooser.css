@@ -6,6 +6,8 @@
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("fonts/ibm-plex-sans-cyrillic-400-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("fonts/ibm-plex-sans-cyrillic-600-normal.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+/* The same file as ui/core/src/ui/icons/icons.woff2 */
+@font-face { font-family: "Keyward Icons"; src: url("fonts/keyward-icons.woff2") format("woff2"); font-display: block; }
 
 :root {
   color-scheme: dark;
@@ -112,7 +114,8 @@ body::before {
   color: var(--faint);
 }
 
-.close svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ico { flex: none; display: block; width: 1em; height: 1em; font: normal 16px/1 "Keyward Icons"; text-align: center; white-space: nowrap; user-select: none; }
+.ico::before { content: attr(data-glyph); }
 
 @media (hover: hover) { .close:not(:disabled):hover { background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); } }
 .close:focus-visible { background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); }
@@ -250,13 +253,8 @@ h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spa
 
 .check {
   flex: none;
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--sky);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: 16px;
+  color: var(--sky);
   opacity: 0;
   transform: scale(0.6);
   transition: opacity 140ms ease-out, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -283,13 +281,11 @@ h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spa
   transition: background-color 140ms ease-out, color 140ms ease-out, opacity 160ms ease-out;
 }
 
-.elsewhere svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-.elsewhere .device { margin-right: 7px; }
+.elsewhere .device { margin-right: 7px; font-size: 18px; }
 
 .elsewhere .lines b { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--text); }
 
-.elsewhere .chev { margin-left: auto; opacity: 0.5; transition: transform 160ms ease-out, opacity 160ms ease-out; }
+.elsewhere .chev { margin-left: auto; font-size: 12px; opacity: 0.5; transition: transform 160ms ease-out, opacity 160ms ease-out; }
 
 @media (hover: hover) {
   .elsewhere:not(:disabled):hover { opacity: 1; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-edge); }
@@ -387,7 +383,7 @@ button:disabled { cursor: default; opacity: 0.55; }
   pointer-events: none;
 }
 
-.primary .touch { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.primary .touch { font-size: 18px; }
 
 .primary.retry .touch { display: none; }
 
