@@ -43,7 +43,7 @@ struct FillView: View {
         let pin = model.hasPIN && !usePassword
         return VStack(spacing: 16) {
             BrandMark(size: 64).padding(.top, 8)
-            Text("Unlock keyward").font(.kwTitle)
+            Text("Unlock keyward").font(.kwTitle).multilineTextAlignment(.center)
             Field(title: pin ? "PIN" : "Master password", text: $secret, secret: true, keyboard: pin ? .numberPad : .default).id(pin)
             ErrorLine(text: model.error)
             PrimaryButton(title: "Unlock", busy: model.busy) {
