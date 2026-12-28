@@ -84,6 +84,12 @@ private extension UIColor {
     static let danger = Color(light: 0xCC1236, dark: 0xC42C49)
     static let wrong = Color(light: 0xFBDDDD, dark: 0x3A1A1E)
 
+    /// The scheme whose ink is seen on the main colour: a black logo is lost on indigo.
+    static func onMain(_ scheme: ColorScheme) -> ColorScheme {
+        let ink = Look.shared.palette.tones.mainOn, tone = scheme == .dark ? ink.dark : ink.light
+        return tone.green > 0.5 ? .dark : .light
+    }
+
     static let control: CGFloat = 20
     static let card: CGFloat = 26
     static let hero: CGFloat = 30
@@ -131,14 +137,14 @@ struct PrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button { if !busy { action() } } label: {
             HStack(spacing: 8) {
                 if busy { ProgressView().tint(destructive ? .white : Theme.mainOn) } else if let icon { Image(decorative: icon) }
                 Text(title)
             }
             .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
         }
-        .glassButton(prominent: true, destructive: destructive).disabled(busy)
+        .glassButton(prominent: true, destructive: destructive)
     }
 }
 
@@ -320,13 +326,15 @@ struct Monogram: View {
     let name: String
     var icon: String?
     var size: CGFloat = 40
+    /// The one the screen is about.
+    var main = false
 
     var body: some View {
         Group {
             if let icon { Image(decorative: icon).font(.system(size: size * 0.42, weight: .medium)) }
             else { Text((name.first { $0.isLetter || $0.isNumber }.map(String.init) ?? "•").uppercased()).font(.system(size: size * 0.4, weight: .semibold)) }
         }
-        .foregroundStyle(Theme.dim).frame(width: size, height: size).background(Theme.fill, in: .circle).accessibilityHidden(true)
+        .foregroundStyle(main ? Theme.secret : Theme.dim).frame(width: size, height: size).background(main ? Theme.main : Theme.fill, in: .circle).accessibilityHidden(true)
     }
 }
 
@@ -429,19 +437,21 @@ private struct GlassButton: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
-            if #available(iOS 26, *) {
+            // Glass that cannot be pressed is only a smudge with a shadow.
+            if prominent, !enabled { content.buttonStyle(.borderedProminent).foregroundStyle(Theme.faint) }
+            else if #available(iOS 26, *) {
                 if prominent { words(content.buttonStyle(.glassProminent)) } else { content.buttonStyle(.glass) }
             } else {
                 if prominent { words(content.buttonStyle(.borderedProminent)) } else { content.buttonStyle(.bordered) }
             }
         }
         .buttonBorderShape(circle ? .circle : .capsule)
-        .tint(prominent ? (destructive ? Theme.danger : Theme.main) : nil)
+        .tint(prominent ? (!enabled ? Theme.fill : destructive ? Theme.danger : Theme.main) : nil)
     }
 
     /// The system writes in white, which is lost on the main colour of a palette that is light in the dark.
     private func words(_ button: some View) -> some View {
-        button.foregroundStyle(!enabled ? Theme.faint : destructive ? .white : Theme.mainOn)
+        button.foregroundStyle(destructive ? .white : Theme.mainOn)
     }
 }
 

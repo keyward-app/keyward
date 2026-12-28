@@ -85,7 +85,7 @@ struct AttachmentsScreen: View {
         .listSectionSpacing(12)
         .overlay {
             if kinds.isEmpty {
-                ContentUnavailableView("No files yet", image: "paperclip", description: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
+                Empty("No files yet", detail: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
             }
         }
         .page().navigationTitle(item == nil ? "Files" : "Attachments").navigationBarTitleDisplayMode(.inline)

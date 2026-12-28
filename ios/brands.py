@@ -41,6 +41,8 @@ glyphs = {name: signs(code)[0] for part in ("BRANDS", "SITES") for name, code in
 layers = {name: signs(codes) for name, codes in re.findall(r"\[\w+\.(\w+)\]: (\".*?\")", block("LAYERS"))}
 shares = {name: float(share) for name, share in re.findall(r"\[\w+\.(\w+)\]: ([\d.]+)", block("ON_TILE"))}
 cards = signs(re.search(r"export const CARDS = (.*)", tables)[1])
+names = {name: text for name, text in re.findall(r"\[\w+\.(\w+), \"([^\"]+)\"\]", rules.split("const NAMES")[1])}
+rules = rules.split("const NAMES")[0]
 domains = {name: text for name, text in re.findall(r"\[\w+\.(\w+), \"([^\"]+)\"\]", rules)}
 
 
@@ -115,6 +117,8 @@ for name, code in glyphs.items():
         shade = ".paper" if painted == ["TEXT"] else f".rgb(0x{(chosen[1] * (6 // len(chosen[1])) if chosen else ink(painted[0][2:-1])).upper()})"
         seen = f", ink: {shade}, share: {share:g}"
     places = f', domains: "{domains[name]}"' if name in domains else ""
+    if name in names:
+        places += f', names: "{names[name]}"'
     lines.append(f'        Brand("{ident}", .{look}, [{", ".join(parts)}]{seen}{places}),')
 (out / "Contents.json").write_text(json.dumps({"info": info}, indent=2) + "\n")
 TABLE.write_text("// Made by ios/brands.py from the web client: change it there.\nextension Brand {\n    static let all: [Brand] = [\n" + "\n".join(lines) + "\n    ]\n}\n")

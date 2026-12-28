@@ -12,7 +12,7 @@ struct SettingsView: View {
         Panels {
             Section {
                 VStack(spacing: 4) {
-                    Monogram(name: model.account?.email ?? "", size: 84).padding(.bottom, 6)
+                    Monogram(name: model.account?.email ?? "", size: 96, main: true).padding(.bottom, 6)
                     Text(verbatim: model.account?.email ?? "").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     Text(verbatim: model.account?.server.base.host() ?? "").font(.subheadline).foregroundStyle(.secondary)
                 }

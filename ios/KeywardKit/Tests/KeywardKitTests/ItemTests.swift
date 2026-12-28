@@ -33,6 +33,13 @@ import Testing
         #expect(try #require(Item(raw: raw, ring: ring)).hasTOTP)
     }
 
+    /// A co-badged or reissued card is known by what its owner has written, whatever its number says.
+    @Test(arguments: [("Мир", "5106210000000000", CardNetwork.mir), ("Other", "5106210000000000", .mastercard), ("", "2204310000000000", .mir)])
+    func theBrandWrittenDownComesFirst(_ brand: String, _ number: String, _ network: CardNetwork) throws {
+        let raw: JSON = ["id": "c1", "type": 3, "name": .string(try key.seal("Card")), "card": ["brand": .string(try key.seal(brand)), "number": .string(try key.seal(number))]]
+        #expect(try #require(Item(raw: raw, ring: ring)).cardNetwork == network)
+    }
+
     @Test func anEditKeepsWhatItDoesNotTouch() throws {
         let raw = try login()
         let item = try #require(Item(raw: raw, ring: ring))

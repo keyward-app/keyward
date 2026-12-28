@@ -35,8 +35,8 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BrandMark(size: 56).padding(.top, 48)
+            VStack(spacing: 16) {
+                BrandMark(size: 88).padding(.top, 40).padding(.bottom, 8)
                 switch step {
                 case .password: credentials
                 case .twoFactor(let providers): twoFactor(providers)
@@ -68,10 +68,11 @@ struct SignInView: View {
     }
 
     private func heading(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 6) {
             Text(title).font(.kwTitle)
             Text(detail).foregroundStyle(.secondary)
         }
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.bottom, 8)
     }
 
     @ViewBuilder private var credentials: some View {
@@ -273,9 +274,9 @@ struct LockView: View {
     private var pin: Bool { model.hasPIN && !usePassword }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Spacer()
-            BrandMark(size: 56)
+        VStack(spacing: 16) {
+            Spacer(minLength: 16)
+            BrandScene(name: .locked, width: 224).padding(.bottom, 12)
             Text("Vault is locked").font(.kwTitle).fixedSize(horizontal: false, vertical: true)
             if model.profiles.count > 1 {
                 Menu {
@@ -296,8 +297,8 @@ struct LockView: View {
             } else {
                 Text(verbatim: model.account?.email ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            if let biometry, model.biometricOn, !typing { face(biometry) } else { typed }
-            Spacer()
+            Group { if let biometry, model.biometricOn, !typing { face(biometry) } else { typed } }.padding(.top, 8)
+            Spacer(minLength: 16)
             if trap, link { Button("Forgot the password?") { Task { await model.wipe() } }.frame(maxWidth: .infinity, minHeight: 44) }
             if model.account?.server.kind == .keyward {
                 Button("I have a recovery phrase") { forgotPassword = true }
@@ -306,9 +307,7 @@ struct LockView: View {
             if trap, wipes { WipeButton() }
             Button("Sign out") { leaving = true }.foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .padding(.horizontal, 20).frame(maxWidth: 480)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .page()
+        .padding(.horizontal, 20).frame(maxWidth: 480).fitted().page()
         .onChange(of: scene, initial: true) { _, now in
             if now == .active, model.takeAskOnOpen() { biometric() }
         }
@@ -380,7 +379,7 @@ struct BiometricOffer: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(decorative: biometry.icon).font(.system(size: 64)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            Image(decorative: biometry.icon).font(.system(size: 48)).foregroundStyle(Theme.secret).frame(width: 104, height: 104).background(Theme.main, in: .circle).padding(.bottom, 4).accessibilityHidden(true)
             Text("Unlock with \(biometry.name)?").font(.title2.weight(.bold))
             Text("No need to type the master password every time.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -390,6 +389,6 @@ struct BiometricOffer: View {
             Button("Not now") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
         }
         .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 36).padding(.bottom, 12)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.height(400)])
     }
 }

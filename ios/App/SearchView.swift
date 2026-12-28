@@ -101,7 +101,7 @@ struct SearchView: View {
                     .scrollIndicators(.hidden).padding(.vertical, 4)
             }
             if found.isEmpty {
-                ContentUnavailableView.search(text: typed).frame(maxHeight: .infinity)
+                Empty("Nothing found for “\(typed)”", scene: .nothing).frame(maxHeight: .infinity)
             } else {
                 Panels { ForEach(found) { ItemRowLink(item: $0) } }.contentMargins(.top, 8, for: .scrollContent)
             }

@@ -54,7 +54,7 @@ struct PasskeysView: View {
         }
         .overlay {
             if entries.isEmpty, broken.isEmpty {
-                ContentUnavailableView("No passkeys", image: "person.badge.key", description: Text("Create one on a site and choose keyward to keep it."))
+                Empty("No passkeys", detail: Text("Create one on a site and choose keyward to keep it."))
             }
         }
         .page().navigationTitle("Passkeys").navigationBarTitleDisplayMode(.inline)

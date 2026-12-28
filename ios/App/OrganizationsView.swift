@@ -73,7 +73,7 @@ private struct OrganizationItems: View {
             Section { ForEach(items.filter { !$0.isTrashed }) { row($0) } }
             if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "tray") } }
+        .overlay { if items.isEmpty { Empty("Nothing here") } }
         .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }

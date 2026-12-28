@@ -74,7 +74,7 @@ struct OrganizationView: View {
             if let organization {
                 Section {
                     VStack(spacing: 8) {
-                        Monogram(name: organization.name, size: 72)
+                        Monogram(name: organization.name, size: 96, main: true)
                         Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                         if organization.isOwned { Text("You are the owner").font(.subheadline).foregroundStyle(.secondary) }
                     }
@@ -209,7 +209,7 @@ private struct MemberView: View {
         Panels {
             Section {
                 VStack(spacing: 8) {
-                    Monogram(name: member.email, size: 72)
+                    Monogram(name: member.email, size: 96, main: true)
                     Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                     Text(member.role.title).font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -290,7 +290,7 @@ private struct AdmitView: View {
             Panels {
                 Section {
                     VStack(spacing: 8) {
-                        Monogram(name: member.email, size: 72)
+                        Monogram(name: member.email, size: 96, main: true)
                         Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())

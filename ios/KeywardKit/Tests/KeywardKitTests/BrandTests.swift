@@ -13,6 +13,13 @@ func aSiteIsKnownByItsOwnDomain(_ host: String, _ brand: String) { #expect(Brand
                   "someone.medium.com", "tenant.auth0.com", "xn--gitlb-3ve.com"])
 func aLikenessIsNoBrand(_ host: String) { #expect(Brand.site(host) == nil) }
 
+@Test(arguments: [
+    ("Gmail", "accounts.google.com", "gmail"), ("Work", "accounts.google.com", "google"), ("Work", "mail.google.com", "gmail"), ("GMAIL old", nil, "gmail"), ("Zoom", nil, "zoom"),
+    ("Телеграм код", nil, "telegram"), ("Одноклассники", nil, "odnoklassniki"), ("Wise", nil, "wise"), ("linkedin.cn", "www.linkedin.cn", "linkedin"),
+    ("Zoom", "zoom.evil.net", nil), ("Gmail", "gmail.evil.net", nil), ("Zoomer", nil, nil), ("Wise words", nil, nil), ("", nil, nil),
+] as [(String, String?, String?)])
+func aNameIsAskedOnlyWithoutASite(_ name: String, _ host: String?, _ brand: String?) { #expect(Brand.login(name, at: host)?.name == brand) }
+
 @Test(arguments: [("Edge, Windows", "edge"), ("Yandex Browser, macOS", "yandex"), ("Safari, iPhone", "safari"), ("keyward iOS", "apple"), ("Ubuntu", "ubuntu")])
 func aDeviceIsKnownByItsBrowserThenSystem(_ name: String, _ brand: String) { #expect(Brand.device(name)?.name == brand) }
 

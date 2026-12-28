@@ -179,7 +179,7 @@ private struct KeePassUnlock: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(spacing: 10) {
-                Monogram(name: session.name, icon: "lock.doc", size: 72)
+                Monogram(name: session.name, icon: "lock.doc", size: 96, main: true)
                 Text(verbatim: session.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).truncationMode(.middle)
                 Text("Read only").font(.footnote).foregroundStyle(.secondary)
             }
@@ -272,9 +272,9 @@ private struct KeePassList: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         .overlay {
             if file.entries.isEmpty {
-                ContentUnavailableView("This file has no entries", image: "tray")
+                Empty("This file has no entries")
             } else if listing.sections.isEmpty, listing.trash.isEmpty {
-                ContentUnavailableView.search(text: query)
+                Empty("Nothing found for “\(query)”", scene: .nothing)
             }
         }
         .toolbar {
@@ -331,7 +331,7 @@ private struct KeePassEntryView: View {
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 10) {
-                Monogram(name: entry.title ?? "", size: 84)
+                Monogram(name: entry.title ?? "", size: 96, main: true)
                 Text(verbatim: entry.title ?? String(spoken: "Untitled")).font(.title.weight(.bold)).multilineTextAlignment(.center)
                 if !entry.group.isEmpty { Text(verbatim: entry.group).font(.subheadline).foregroundStyle(.secondary) }
             }

@@ -28,7 +28,7 @@ public enum CardNetwork: String, CaseIterable, Sendable {
         self = found.0
     }
 
-    /// By the name in the card's own field, when the number says nothing.
+    /// By the name in the card's own field.
     init?(brand: String) {
         let name = brand.lowercased().filter(\.isLetter)
         switch name {
@@ -79,8 +79,9 @@ struct BankList: Sendable {
 }
 
 extension Item {
+    /// By what is written down, as in the web client, else by the number.
     public var cardNetwork: CardNetwork? {
         guard kind == .card else { return nil }
-        return value("number").flatMap(CardNetwork.init(number:)) ?? value("brand").flatMap(CardNetwork.init(brand:))
+        return value("brand").flatMap(CardNetwork.init(brand:)) ?? value("number").flatMap(CardNetwork.init(number:))
     }
 }

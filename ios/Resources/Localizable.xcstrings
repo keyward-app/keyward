@@ -2311,6 +2311,16 @@
         }
       }
     },
+    "Nothing found for “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По запросу «%@» ничего нет"
+          }
+        }
+      }
+    },
     "Nothing here": {
       "localizations": {
         "ru": {

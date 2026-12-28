@@ -15,7 +15,7 @@ struct FillView: View {
             Group {
                 if case .setup = model.ask { setup }
                 else if !ready { Color.clear }
-                else if model.signedOut { ContentUnavailableView("Sign in first", image: "lock", description: Text("Open keyward and sign in to your vault.")) }
+                else if model.signedOut { Empty("Sign in first", scene: .locked, detail: Text("Open keyward and sign in to your vault.")) }
                 else if model.snapshot == nil { unlock }
                 else if model.guarded != nil { confirm }
                 else { list }
@@ -34,20 +34,15 @@ struct FillView: View {
     }
 
     private var setup: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            BrandMark(size: 72)
-            Text("AutoFill is on").font(.kwTitle)
-            Text("Passwords, passkeys and codes from keyward now show above the keyboard.").foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Spacer()
-            PrimaryButton(title: "Done") { model.finishSetup() }
-        }
-        .padding(20)
+        Gate(scene: .done, title: "AutoFill is on") {
+            Text("Passwords, passkeys and codes from keyward now show above the keyboard.").foregroundStyle(.secondary)
+        } actions: { PrimaryButton(title: "Done") { model.finishSetup() } }
     }
 
     private var unlock: some View {
         let pin = model.hasPIN && !usePassword
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(spacing: 16) {
+            BrandMark(size: 64).padding(.top, 8)
             Text("Unlock keyward").font(.kwTitle)
             Field(title: pin ? "PIN" : "Master password", text: $secret, secret: true, keyboard: pin ? .numberPad : .default).id(pin)
             ErrorLine(text: model.error)
@@ -125,7 +120,7 @@ struct FillView: View {
                     Text("Now open: \(sites.joined(separator: ", ")). Saved for: \(item.uris.isEmpty ? "-" : item.uris.joined(separator: ", ")). A fake site looks just like the real one.")
                 }
         } } }
-        if found.isEmpty { ContentUnavailableView("Nothing here", image: "tray") }
+        if found.isEmpty { Empty("Nothing here") }
     }
 
     @ViewBuilder private func passkeys(_ ask: PasskeyAsk) -> some View {

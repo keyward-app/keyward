@@ -457,7 +457,7 @@ struct FolderPanel: View {
                 }
                 Group {
                     if tile.items.isEmpty {
-                        ContentUnavailableView("Nothing here", image: "folder").frame(height: 220)
+                        Empty("Nothing here").frame(height: 220)
                     } else {
                         ScrollView {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns), spacing: 0) {

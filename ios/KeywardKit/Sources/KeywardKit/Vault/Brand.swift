@@ -33,9 +33,10 @@ public struct Brand: Equatable, Sendable {
     /// How large the drawing is on the icon: a disc goes over the edges, so that its sign is as large as the others.
     public let share: Double
     let domains: String
+    let names: String
 
-    init(_ name: String, _ look: Look, _ layers: [Layer], ink: Paint = .paper, share: Double = 1, domains: String = "") {
-        (self.name, self.look, self.layers, self.ink, self.share, self.domains) = (name, look, layers, ink, share, domains)
+    init(_ name: String, _ look: Look, _ layers: [Layer], ink: Paint = .paper, share: Double = 1, domains: String = "", names: String = "") {
+        (self.name, self.look, self.layers, self.ink, self.share, self.domains, self.names) = (name, look, layers, ink, share, domains, names)
     }
 
     private static let byName = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
@@ -53,6 +54,27 @@ public struct Brand: Equatable, Sendable {
         if let exact = byDomain["=" + host] { return exact }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
         return parts.indices.lazy.compactMap { byDomain[parts[$0...].joined(separator: ".")] }.first
+    }
+
+    /// How an item is called when no site is written in it: the first words of its name; `=` is the whole name, for what is a word too.
+    private static let called = all.flatMap { brand in brand.names.split(separator: "|").map { (String($0), brand) } }
+
+    static func called(_ name: String) -> Brand? {
+        let said = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return called.first { one, _ in
+            if one.hasPrefix("=") { return said == one.dropFirst() }
+            guard said.hasPrefix(one) else { return false }
+            return !(said.dropFirst(one.count).first.map { $0.isLetter || $0.isNumber } ?? false)
+        }?.1
+    }
+
+    /// The brand of a login. A site alone says whose it is: a name beside a foreign site would vouch for it, so the name is asked
+    /// only where there is no site, and to tell the mail from the rest of Google.
+    static func login(_ name: String, at host: String?) -> Brand? {
+        guard let host else { return called(name) }
+        let site = site(host)
+        guard site?.name == "google", let mail = called(name), mail.name == "gmail" else { return site }
+        return mail
     }
 
     private static let devices: [(sign: String, name: String)] = [
@@ -79,5 +101,11 @@ extension Item {
         return host
     }
 
-    public var brand: Brand? { kind == .card ? cardNetwork?.brand : siteHost.flatMap(Brand.site) }
+    public var brand: Brand? { 
+        switch kind {
+        case .card: cardNetwork?.brand
+        case .login: Brand.login(name, at: siteHost)
+        default: nil
+        }
+    }
 }

@@ -34,7 +34,7 @@ struct TrashView: View {
                 }
             }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "trash") } }
+        .overlay { if items.isEmpty { Empty("Nothing here") } }
         .page().navigationTitle("Trash").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(selected != nil)
         .searchable(text: $query, prompt: "Name, login or site")

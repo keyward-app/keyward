@@ -5,6 +5,7 @@ struct ItemView: View {
     let id: String
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @State private var editing = false
     @State private var deleting = false
     @State private var confirmed = false
@@ -18,7 +19,7 @@ struct ItemView: View {
     var body: some View {
         Group {
             if let item { content(item) } else {
-                ContentUnavailableView("This item is gone", image: "questionmark.square").task {
+                Empty("This item is gone", scene: .nothing).task {
                     // Going back is lost while the "Delete forever" question is still closing.
                     try? await Task.sleep(for: .milliseconds(600))
                     dismiss()
@@ -123,8 +124,13 @@ struct ItemView: View {
         let user = item.kind == .login && !item.subtitle.isEmpty ? item.subtitle : nil, password = item.canViewPassword && item.kind == .login ? item.value("password") : nil
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(owner(item)).font(.subheadline).foregroundStyle(Theme.mainDim)
-                Text(verbatim: item.name).font(.title2.weight(.bold)).foregroundStyle(Theme.mainOn)
+                HStack(spacing: 14) {
+                    ItemIcon(item: item, size: 52).environment(\.colorScheme, Theme.onMain(scheme))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(owner(item)).font(.subheadline).foregroundStyle(Theme.mainDim)
+                        Text(verbatim: item.name).font(.title2.weight(.bold)).foregroundStyle(Theme.mainOn)
+                    }
+                }
                 if let totp = item.totp {
                     if item.needsReprompt, !confirmed {
                         Button { guarded(item) {} } label: { Text(verbatim: "••• •••").font(.kwHeroCode).foregroundStyle(Theme.mainOn).frame(minHeight: 44).contentShape(.rect) }
@@ -275,7 +281,7 @@ private struct ItemGroupView: View {
                 }
             }
         }
-        .overlay { if group == .passkeys, item.passkeys.isEmpty { ContentUnavailableView("Nothing here", image: group.icon) } }
+        .overlay { if group == .passkeys, item.passkeys.isEmpty { Empty("Nothing here") } }
         .page().navigationTitle(group.title).navigationBarTitleDisplayMode(.inline)
     }
 }

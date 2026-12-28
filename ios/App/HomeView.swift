@@ -166,8 +166,8 @@ struct HomeView: View {
                     Group {
                         if !cells.isEmpty { GeometryReader { pages(cells, folders, $0.size.height) } }
                         else if model.items.isEmpty {
-                            ContentUnavailableView("The vault is empty", image: "lock.square", description: Text("Add the first item with the plus button."))
-                        } else { ContentUnavailableView("Nothing here", image: "tray") }
+                            Empty("The vault is empty", scene: .locked, detail: Text("Add the first item with the plus button."))
+                        } else { Empty("Nothing here") }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // As tall as the trash that comes up here.
@@ -366,7 +366,7 @@ struct ItemRows: View {
 
     var body: some View {
         if items.isEmpty {
-            ContentUnavailableView("Nothing here", image: "tray").frame(maxWidth: .infinity, maxHeight: .infinity)
+            Empty("Nothing here").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             Panels { ForEach(items) { ItemRowLink(item: $0) } }
         }
@@ -419,7 +419,7 @@ struct CodesView: View {
         let items = model.items.filter(\.hasTOTP)
         Group {
             if items.isEmpty {
-                ContentUnavailableView("No one-time codes", image: "clock", description: Text("Scan a site's QR code, or the export from Google Authenticator."))
+                Empty("No one-time codes", detail: Text("Scan a site's QR code, or the export from Google Authenticator."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Panels {
@@ -437,7 +437,7 @@ struct CodesView: View {
                 }
             }
         }
-        .page().spokenTitle("Codes").refreshable { await model.sync() }
+        .page().spokenTitle("Codes").navigationBarTitleDisplayMode(.inline).refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
         .toolbar { Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
         .scansCodes(isPresented: $scanning)
