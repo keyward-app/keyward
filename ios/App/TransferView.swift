@@ -6,12 +6,12 @@ struct TransferView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink { ExportView() } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                NavigationLink { ExportView() } label: { Label("Export", image: "square.and.arrow.up") }
             } footer: {
                 Text("A copy of your own items in a file, in the format of Bitwarden. Items of organizations and attachments stay out.")
             }
             Section {
-                NavigationLink { ImportFileView() } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                NavigationLink { ImportFileView() } label: { Label("Import", image: "square.and.arrow.down") }
             } footer: {
                 Text("From Bitwarden and keyward (JSON), Chrome, Passwords by Apple and other managers (CSV).")
             }
@@ -48,7 +48,7 @@ private struct ExportView: View {
     var body: some View {
         List {
             Section {
-                Toggle(isOn: $locked) { Label("Lock with a password", systemImage: "lock.doc") }
+                Toggle(isOn: $locked) { Label("Lock with a password", image: "lock.doc") }
             } footer: {
                 if !locked { Text("Whoever gets this file reads every password in it. Delete it as soon as it is used.").foregroundStyle(.red) }
             }
@@ -121,7 +121,7 @@ private struct ImportFileView: View {
     var body: some View {
         List {
             Section {
-                Button { choosing = true } label: { Label("Choose a file", systemImage: "folder") }
+                Button { choosing = true } label: { Label("Choose a file", image: "folder") }
                 if file != nil { Text(verbatim: name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
             }
             if needsPassword {

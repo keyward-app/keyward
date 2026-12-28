@@ -29,7 +29,7 @@ struct WordInputView: View {
             HStack {
                 ForEach(typed.isEmpty ? [] : RecoveryPhrase.wordList.filter { $0.hasPrefix(typed) }.prefix(8), id: \.self) { word in
                     Button { if let i = focused { words[i] = word; focused = next(i) } } label: { Text(verbatim: word) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
             }
         }

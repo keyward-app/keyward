@@ -91,8 +91,8 @@ struct FileBadge: View {
         RoundedRectangle(cornerRadius: 10).fill(color.gradient)
             .overlay {
                 if let page { Unseen(fills: true) { Color.white.overlay(alignment: .top) { Image(uiImage: page).resizable().scaledToFill() }.clipped() } }
-                else if attachment.kind == .music { Image(systemName: "play.fill").font(.title3).foregroundStyle(.white) }
-                else if type.isEmpty || type.count > 5 { Image(systemName: "doc.fill").foregroundStyle(.white) }
+                else if attachment.kind == .music { Image(decorative: "play.fill").font(.title3).foregroundStyle(.white) }
+                else if type.isEmpty || type.count > 5 { Image(decorative: "doc.fill").foregroundStyle(.white) }
                 else { Text(verbatim: type).font(.footnote.weight(.bold)).minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 4) }
             }
             .overlay(alignment: .bottom) {

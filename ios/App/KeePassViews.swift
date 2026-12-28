@@ -207,19 +207,19 @@ private struct KeePassUnlock: View {
     @ViewBuilder private var keyRow: some View {
         if let keyFile {
             HStack(spacing: 12) {
-                Image(systemName: "key.horizontal").foregroundStyle(Theme.accent).frame(width: 26)
+                Image(decorative: "key.horizontal").foregroundStyle(Theme.accent).frame(width: 26)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Key file").font(.footnote).foregroundStyle(.secondary)
                     Text(verbatim: keyFile.name).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
-                Button { self.keyFile = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                Button { self.keyFile = nil } label: { Image("xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                     .buttonStyle(.plain).accessibilityLabel(Text("Remove the key file"))
             }
             .padding(.horizontal, 14).frame(minHeight: 56).background(Theme.cell, in: .rect(cornerRadius: Theme.control))
         } else {
             Button { choosing = true } label: {
-                Label("Add a key file", systemImage: "key.horizontal").frame(maxWidth: .infinity, minHeight: 38)
+                Label("Add a key file", image: "key.horizontal").frame(maxWidth: .infinity, minHeight: 38)
             }
             .glassButton().foregroundStyle(.primary)
         }
@@ -272,7 +272,7 @@ private struct KeePassList: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         .overlay {
             if file.entries.isEmpty {
-                ContentUnavailableView("This file has no entries", systemImage: "tray")
+                ContentUnavailableView("This file has no entries", image: "tray")
             } else if listing.sections.isEmpty, listing.trash.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
@@ -394,7 +394,7 @@ private struct KeePassEntryView: View {
 
     private func note(_ text: LocalizedStringKey, icon: String, red: Bool = false) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(red ? .red : Theme.accent).frame(width: 26)
+            Image(decorative: icon).foregroundStyle(red ? .red : Theme.accent).frame(width: 26)
             Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14).background(red ? Theme.wrong : Theme.cell, in: .rect(cornerRadius: Theme.control))
@@ -406,13 +406,13 @@ private struct KeePassEntryView: View {
                 ForEach(entry.attachments, id: \.name) { attachment in
                     Button { open(attachment) } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: fileIcon(attachment.name)).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
+                            Image(decorative: fileIcon(attachment.name)).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: attachment.name).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(Int64(clamping: attachment.size), format: .byteCount(style: .file)).font(.footnote).foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            if downloading == attachment.name { ProgressView() } else { Image(systemName: "arrow.down.circle").foregroundStyle(.secondary) }
+                            if downloading == attachment.name { ProgressView() } else { Image(decorative: "arrow.down.circle").foregroundStyle(.secondary) }
                         }
                         .contentShape(.rect)
                     }
@@ -476,7 +476,7 @@ private struct KeePassValue: View {
             .buttonStyle(.plain).accessibilityHint(Text("Copies the value"))
             if secret, !captured {
                 Button { shown = shown == nil ? (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } : nil } label: {
-                    Image(systemName: shown == nil ? "eye" : "eye.slash").foregroundStyle(.secondary).frame(width: 44, height: 44)
+                    Image(decorative: shown == nil ? "eye" : "eye.slash").foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(shown == nil ? "Show" : "Hide"))
             }

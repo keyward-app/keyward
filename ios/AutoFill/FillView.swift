@@ -15,7 +15,7 @@ struct FillView: View {
             Group {
                 if case .setup = model.ask { setup }
                 else if !ready { Color.clear }
-                else if model.signedOut { ContentUnavailableView("Sign in first", systemImage: "lock", description: Text("Open keyward and sign in to your vault.")) }
+                else if model.signedOut { ContentUnavailableView("Sign in first", image: "lock", description: Text("Open keyward and sign in to your vault.")) }
                 else if model.snapshot == nil { unlock }
                 else if model.guarded != nil { confirm }
                 else { list }
@@ -57,7 +57,7 @@ struct FillView: View {
             }
             .disabled(secret.isEmpty)
             HStack {
-                if model.biometricOn { Button { model.run { try await model.unlockBiometric() } } label: { Label("Face ID", systemImage: "faceid") } }
+                if model.biometricOn { Button { model.run { try await model.unlockBiometric() } } label: { Label("Face ID", image: "faceid") } }
                 Spacer()
                 if model.hasPIN { Button(usePassword ? "Use PIN" : "Use password") { usePassword.toggle(); secret = "" } }
             }
@@ -125,7 +125,7 @@ struct FillView: View {
                     Text("Now open: \(sites.joined(separator: ", ")). Saved for: \(item.uris.isEmpty ? "-" : item.uris.joined(separator: ", ")). A fake site looks just like the real one.")
                 }
         } } }
-        if found.isEmpty { ContentUnavailableView("Nothing here", systemImage: "tray") }
+        if found.isEmpty { ContentUnavailableView("Nothing here", image: "tray") }
     }
 
     @ViewBuilder private func passkeys(_ ask: PasskeyAsk) -> some View {

@@ -20,7 +20,7 @@ struct ItemView: View {
     var body: some View {
         Group {
             if let item { content(item) } else {
-                ContentUnavailableView("This item is gone", systemImage: "questionmark.square").task {
+                ContentUnavailableView("This item is gone", image: "questionmark.square").task {
                     // Going back is lost while the "Delete forever" question is still closing.
                     try? await Task.sleep(for: .milliseconds(600))
                     dismiss()
@@ -34,8 +34,8 @@ struct ItemView: View {
         // Alone at the bottom: deleting for good is at the other end of the screen, in a menu.
         .safeAreaInset(edge: .bottom) {
             if let item, item.isTrashed, item.canEdit {
-                Button { run { try await $0.restore(id) } } label: { Label("Restore", systemImage: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
-                    .glassButton(prominent: true, round: true).padding(.horizontal, 16).padding(.bottom, 8)
+                Button { run { try await $0.restore(id) } } label: { Label("Restore", image: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                    .glassButton(prominent: true).padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
         .sheet(isPresented: $editing) { if let item { EditorView(draft: ItemDraft(editing: item)) } }
@@ -70,15 +70,15 @@ struct ItemView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             if item.isTrashed {
                 if item.canEdit {
-                    Menu { Button("Delete forever", systemImage: "trash", role: .destructive) { deleting = true } } label: { Image(systemName: "ellipsis") }
+                    Menu { Button("Delete forever", image: .trash, role: .destructive) { deleting = true } } label: { Image("ellipsis") }
                         .accessibilityLabel(Text("More"))
                 }
             } else if item.canEdit {
-                Button { guarded(item) { editing = true } } label: { Image(systemName: "pencil") }.accessibilityLabel(Text("Edit"))
+                Button { guarded(item) { editing = true } } label: { Image("pencil") }.accessibilityLabel(Text("Edit"))
                 Menu {
                     MoveMenu(item: item)
-                    Button("Move to trash", systemImage: "trash", role: .destructive) { run { try await $0.trash(id) } }
-                } label: { Image(systemName: "ellipsis") }
+                    Button("Move to trash", image: .trash, role: .destructive) { run { try await $0.trash(id) } }
+                } label: { Image("ellipsis") }
                 .accessibilityLabel(Text("More"))
             }
         }
@@ -129,11 +129,11 @@ struct ItemView: View {
     private func line(_ group: ItemGroup, _ item: Item) -> some View {
         Button { if group.isOpen { opened = group } else { guarded(item) { opened = group } } } label: {
             HStack(spacing: 12) {
-                Image(systemName: group.icon).foregroundStyle(Theme.accent).frame(width: 26)
+                Image(decorative: group.icon).foregroundStyle(Theme.accent).frame(width: 26)
                 Text(group.title)
                 Spacer()
                 if group != .notes { Text(group.count(in: item), format: .number).foregroundStyle(.secondary) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Image(decorative: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
             .frame(minHeight: 32).contentShape(.rect)
         }
@@ -142,21 +142,10 @@ struct ItemView: View {
 
     private func quick(_ item: Item) -> some View {
         HStack(spacing: 12) {
-            if !item.subtitle.isEmpty { action("Username", "person.fill") { Shared.copy(item.subtitle) } }
-            if item.canViewPassword, let password = item.value("password") { action("Password", "key.fill") { guarded(item) { Shared.copy(password) } } }
-            if let totp = item.totp { action("Code", "clock.fill") { guarded(item) { Shared.copy(totp.code()) } } }
+            if !item.subtitle.isEmpty { RoundAction(title: "Username", icon: "person.fill", hint: "Copies the value") { Shared.copy(item.subtitle) } }
+            if item.canViewPassword, let password = item.value("password") { RoundAction(title: "Password", icon: "key.fill", hint: "Copies the value", warm: true) { guarded(item) { Shared.copy(password) } } }
+            if let totp = item.totp { RoundAction(title: "Code", icon: "clock.fill", hint: "Copies the value") { guarded(item) { Shared.copy(totp.code()) } } }
         }
-    }
-
-    private func action(_ title: LocalizedStringKey, _ icon: String, _ work: @escaping () -> Void) -> some View {
-        Button(action: work) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.title3).foregroundStyle(Theme.accent).frame(height: 24)
-                Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: 54)
-        }
-        .glassButton().foregroundStyle(.primary).accessibilityHint(Text("Copies the value"))
     }
 
     private func code(_ item: Item) -> some View {
@@ -266,7 +255,7 @@ private struct ItemGroupView: View {
                 }
             }
         }
-        .overlay { if group == .passkeys, item.passkeys.isEmpty { ContentUnavailableView("Nothing here", systemImage: group.icon) } }
+        .overlay { if group == .passkeys, item.passkeys.isEmpty { ContentUnavailableView("Nothing here", image: group.icon) } }
         .page().navigationTitle(group.title).navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -369,12 +358,12 @@ struct ValueRow: View {
             .buttonStyle(.plain).disabled(!visible).accessibilityHint(Text("Copies the value"))
             if secret, visible, !captured {
                 Button { if shown { shown = false } else { allow { shown = true } } } label: {
-                    Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 44)
+                    Image(decorative: shown ? "eye.slash" : "eye").foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(shown ? "Hide" : "Show"))
             }
             if let link {
-                Link(destination: link) { Image(systemName: "arrow.up.right").foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                Link(destination: link) { Image(decorative: "arrow.up.right").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                     .accessibilityLabel(Text("Open the site"))
             }
         }

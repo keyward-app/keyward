@@ -90,10 +90,10 @@ struct OrganizationView: View {
                 if !model.decoyIsOpen { people(organization) }
                 Section {
                     if organization.isOwned {
-                        Button(role: .destructive) { deleting = organization } label: { Label("Delete the organization", systemImage: "trash").foregroundStyle(.red) }.disabled(busy)
+                        Button(role: .destructive) { deleting = organization } label: { Label("Delete the organization", image: "trash").foregroundStyle(.red) }.disabled(busy)
                     }
                     if let me = sharing?.me, me.role != .owner {
-                        Button(role: .destructive) { leaving = true } label: { Label("Leave the organization", systemImage: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }.disabled(busy)
+                        Button(role: .destructive) { leaving = true } label: { Label("Leave the organization", image: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }.disabled(busy)
                     }
                 } footer: { if !organization.isOwned { Text("Only its owner can delete it.") } }
             }
@@ -120,7 +120,7 @@ struct OrganizationView: View {
         if stale {
             Section {
                 Button { run { try await $0.renewKeys(in: organization.id) } } label: {
-                    HStack { Label("Finish changing the keys", systemImage: "key.radiowaves.forward"); if busy { Spacer(); ProgressView() } }
+                    HStack { Label("Finish changing the keys", image: "key.radiowaves.forward"); if busy { Spacer(); ProgressView() } }
                 }
                 .disabled(busy)
             } footer: { Text("Someone lost access and may still know the old keys.") }
@@ -139,7 +139,7 @@ struct OrganizationView: View {
                 }
             } else if failure == nil { HStack { Spacer(); ProgressView(); Spacer() } }
             if organization.isManaged, !collections.isEmpty {
-                Button { inviting = true } label: { Label("Invite", systemImage: "person.badge.plus") }.disabled(busy)
+                Button { inviting = true } label: { Label("Invite", image: "person.badge.plus") }.disabled(busy)
             }
         } header: { Text("Members") } footer: { if byEmail, !organization.isManaged { Text("This server shows the other members to administrators only.") } }
         if let invitations = sharing?.invitations, !invitations.isEmpty {
@@ -150,9 +150,9 @@ struct OrganizationView: View {
                         if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.footnote).foregroundStyle(.secondary) }
                     }
                     .swipeActions(allowsFullSwipe: false) {
-                        Button("Cancel the invitation", systemImage: "xmark") { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(.red)
+                        Button("Cancel the invitation", image: .xmark) { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(.red)
                     }
-                    .contextMenu { Button("Cancel the invitation", systemImage: "xmark", role: .destructive) { run { try await $0.cancel(invitation: invitation.id, in: id) } } }
+                    .contextMenu { Button("Cancel the invitation", image: .xmark, role: .destructive) { run { try await $0.cancel(invitation: invitation.id, in: id) } } }
                 }
             } header: { Text("Unused invitations") }
         }
@@ -244,7 +244,7 @@ private struct MemberView: View {
             }
             if !byEmail, !member.isMe, me?.role == .owner {
                 Section {
-                    Button("Make the owner", systemImage: "crown") { handing = true }
+                    Button("Make the owner", image: .crown) { handing = true }
                 } footer: { Text("You stay as an administrator.") }
                 .confirmationDialog("Hand the organization over?", isPresented: $handing, titleVisibility: .visible) {
                     Button("Hand over") { run(leaves: true) { try await $0.handOver(organization.id, to: member) } }
@@ -252,7 +252,7 @@ private struct MemberView: View {
             }
             if managed {
                 Section {
-                    Button(role: .destructive) { removing = true } label: { Label("Remove from the organization", systemImage: "person.badge.minus").foregroundStyle(.red) }
+                    Button(role: .destructive) { removing = true } label: { Label("Remove from the organization", image: "person.badge.minus").foregroundStyle(.red) }
                 }
                 .confirmationDialog("Remove \(member.email)?", isPresented: $removing, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) { run(leaves: true) { try await $0.remove(member, from: organization.id) } }
@@ -396,8 +396,8 @@ private struct InviteView: View {
                 }
                 // Not `Label`: a list tints its icon, blue on the blue button, and gives it a wide column.
                 HStack(spacing: 12) {
-                    ShareLink(item: made.link) { HStack(spacing: 6) { Image(systemName: "square.and.arrow.up").accessibilityHidden(true); Text("Share") }.frame(minHeight: 30) }.glassButton(prominent: true, round: true)
-                    Button { Shared.copy(made.link.absoluteString) } label: { HStack(spacing: 6) { Image(systemName: "doc.on.doc").accessibilityHidden(true); Text("Copy") }.frame(minHeight: 30) }.glassButton(round: true)
+                    ShareLink(item: made.link) { HStack(spacing: 6) { Image(decorative: "square.and.arrow.up").accessibilityHidden(true); Text("Share") }.frame(minHeight: 30) }.glassButton(prominent: true)
+                    Button { Shared.copy(made.link.absoluteString) } label: { HStack(spacing: 6) { Image(decorative: "doc.on.doc").accessibilityHidden(true); Text("Copy") }.frame(minHeight: 30) }.glassButton()
                 }
                 // Not a footer: the row would cut the shadow of the buttons at its edge.
                 Text("Works once, until \(made.expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale))). The link is not kept: it is shown only now.")
@@ -449,7 +449,7 @@ struct JoinView: View {
                 if let invited { offer(invited) } else {
                     Section {
                         TextField("Link", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit { open(link) }.disabled(busy)
-                        Button { scanning = true } label: { Label("Scan a QR code", systemImage: "qrcode.viewfinder") }.disabled(busy)
+                        Button { scanning = true } label: { Label("Scan a QR code", image: "qrcode.viewfinder") }.disabled(busy)
                     } footer: { Text("The person who invites you has the link and the QR code.") }
                 }
                 if let failure {

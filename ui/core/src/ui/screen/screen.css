@@ -6,7 +6,7 @@
 .t-ok { --tone: var(--m-ok); } .t-warn { --tone: var(--m-warn); } .t-bad { --tone: var(--m-crit); } .t-accent { --tone: var(--sky); }
 .tag { display: inline-flex; align-items: center; gap: var(--half); height: var(--chip); padding: 0 var(--u); border-radius: var(--r-in);
   color: var(--tone, var(--dim)); background: color-mix(in srgb, var(--tone, var(--dim)) 12%, transparent); white-space: nowrap; flex: none; }
-.tag .icon { width: var(--u3); height: var(--u3); padding: var(--half); margin-left: calc(var(--half) * -1); }
+.tag .icon { width: var(--u3); height: var(--u3); font-size: calc(var(--u3) - var(--half) * 2); padding: var(--half); margin-left: calc(var(--half) * -1); }
 .btn.bad:hover:not(:disabled) { color: var(--m-crit); }
 .btn.quiet.bad { color: var(--m-crit); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-crit) 40%, transparent); }
 .when { color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -15,7 +15,7 @@
 /* hero: compact — standard tile, chips inline with title */
 .shero { align-items: flex-start; padding-bottom: var(--u2); }
 .shero .tile { width: var(--u5); height: var(--u5); border-radius: var(--r-ctl); margin-top: calc((var(--lh-l) - var(--u5)) / 2); }
-.shero .tile .icon { width: var(--ic-h); height: var(--ic-h); }
+.shero .tile .icon { font-size: var(--ic-h); }
 .shero-row { display: flex; align-items: center; gap: var(--u); flex-wrap: wrap; }
 .shero-row .h1 { flex: none; }
 .shero .acts { flex-wrap: wrap; margin-top: var(--half); }
@@ -141,7 +141,7 @@ details.ssec[open] > summary .fold { transform: rotate(90deg); }
 /* the cross's target is bigger than its 12px drawing */
 .stag button { display: inline-flex; flex-shrink: 0; border: 0; padding: var(--half); margin: calc(var(--half) * -1); border-radius: var(--r-in); background: none; color: var(--faint); cursor: default; }
 .stag button:hover { color: var(--text); background: var(--hover); }
-.stag .icon { width: 12px; height: 12px; }
+.stag .icon { font-size: 12px; }
 .stags-pop { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + var(--half)); display: flex; flex-direction: column;
   max-height: calc(var(--ctl) * 6); overflow-y: auto; padding: var(--half); border-radius: var(--r-ctl);
   background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);

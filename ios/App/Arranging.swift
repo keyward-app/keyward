@@ -73,7 +73,7 @@ struct NameField: View {
             TextField("Name", text: $typed).font(.title2.weight(.semibold))
                 .focused($editing).submitLabel(.done).onSubmit(commit)
             if !typed.isEmpty {
-                Button { (typed, editing) = ("", true) } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
+                Button { (typed, editing) = ("", true) } label: { Image("xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
                     .buttonStyle(.plain).accessibilityLabel(Text("Clear"))
             }
         }
@@ -118,7 +118,7 @@ struct RemoveBadge: View {
 
     var body: some View {
         Button { asking = true } label: {
-            Image(systemName: "minus").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.rose)
+            Image(decorative: "minus").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.rose)
                 .frame(width: 23, height: 23).background { Circle().fill(Theme.cell).iconGlass(corner: 11.5).tileShadow() }
                 .frame(width: 40, height: 40).contentShape(.rect)
         }

@@ -23,7 +23,7 @@
 .sync { color: var(--dim); }
 /* while a sync runs its glyph turns, in the glyph's own box */
 .sync.syncing { color: var(--sky); }
-.sync.syncing svg { animation: turn var(--dur-loop) linear infinite; }
+.sync.syncing .icon { animation: turn var(--dur-loop) linear infinite; }
 
 /* ---------- the activity bar: under the strip, while a call is in flight ----------
    It comes up only for a wait the eye would notice (after --dur-fast) and

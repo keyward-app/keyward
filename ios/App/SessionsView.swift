@@ -34,14 +34,14 @@ struct SessionsView: View {
             if endsOne, !others.isEmpty {
                 Section {
                     Button(role: .destructive) { ending = others } label: {
-                        Label("End all other sessions", systemImage: "arrow.right.square").foregroundStyle(.red)
+                        Label("End all other sessions", image: "arrow.right.square").foregroundStyle(.red)
                     }
                     .disabled(busy)
                 }
             } else if loaded, !endsOne {
                 Section {
                     Button(role: .destructive) { leavingAll = true } label: {
-                        Label("Sign out everywhere", systemImage: "arrow.right.square").foregroundStyle(.red)
+                        Label("Sign out everywhere", image: "arrow.right.square").foregroundStyle(.red)
                     }
                     .disabled(busy)
                 } footer: {
@@ -104,7 +104,7 @@ struct SessionsView: View {
     private func row(_ session: Session) -> some View {
         NavigationLink { SessionView(session: session, end: endsOne && !session.isCurrent ? { await end([session]) } : nil) } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol(session.family)).frame(width: 28).foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(decorative: symbol(session.family)).frame(width: 28).foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: session.name ?? name(session.family)).lineLimit(1)
                     if let line = whereabouts(session) { Text(verbatim: line).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
@@ -185,7 +185,7 @@ private struct SessionView: View {
             if end != nil {
                 Section {
                     Button(role: .destructive) { asking = true } label: {
-                        Label("End the session", systemImage: "arrow.right.square").foregroundStyle(.red)
+                        Label("End the session", image: "arrow.right.square").foregroundStyle(.red)
                     }
                     .disabled(busy)
                 }

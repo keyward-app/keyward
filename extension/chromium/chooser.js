@@ -36,11 +36,9 @@ function row(key, title, sub, { fresh = false, warn = null } = {}) {
   const small = el("small", "", sub || "");
   if (warn) small.append(el("em", "warn", sub ? ` · ${warn}` : warn));
   if (sub || warn) lines.append(small);
-  const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  check.setAttribute("viewBox", "0 0 24 24");
-  check.setAttribute("class", "check");
+  const check = el("span", "ico check");
+  check.dataset.glyph = "\ue00b";
   check.setAttribute("aria-hidden", "true");
-  check.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
   li.append(avatar, lines, check);
   li.addEventListener("click", () => pick(key));
   li.addEventListener("focus", () => pick(key));

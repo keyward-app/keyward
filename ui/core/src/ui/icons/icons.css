@@ -1,0 +1,4 @@
+/*! Icons drawn for keyward. Logos belong to their owners. */
+@font-face { font-family: "Keyward Icons"; src: url("./icons.woff2?no-inline") format("woff2"); font-display: block; unicode-range: U+20, U+E000-E04F; }
+@font-face { font-family: "Keyward Icons"; src: url("./more.woff2?no-inline") format("woff2"); font-display: block; unicode-range: U+E100-E1A9; }
+@font-face { font-family: "Keyward Icons"; src: url("./brands.woff2?no-inline") format("woff2"); font-display: block; unicode-range: U+E300-E357; }

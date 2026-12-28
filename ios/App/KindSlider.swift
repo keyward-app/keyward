@@ -19,7 +19,7 @@ struct KindSlider: View {
             HStack(spacing: 0) {
                 ForEach(kinds, id: \.self) { kind in
                     HStack(spacing: 7) {
-                        Image(systemName: kind.icon).font(.system(size: 15, weight: .medium))
+                        Image(decorative: kind.icon).font(.system(size: 15, weight: .medium))
                         if kind == chosen { Text(kind.single).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                     }
                     .foregroundStyle(kind == chosen ? Theme.accent : .secondary)

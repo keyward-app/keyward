@@ -110,10 +110,10 @@ struct MainView: View {
     var body: some View {
         @Bindable var model = model
         TabView {
-            Tab("Vault", systemImage: "square.grid.2x2") { NavigationStack { HomeView() } }
-            Tab("Codes", systemImage: "clock") { NavigationStack { CodesView() } }
-            Tab("Passkeys", systemImage: "person.badge.key") { NavigationStack { PasskeysView() } }
-            Tab("Files", systemImage: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } } }
+            Tab("Vault", image: "square.grid.2x2") { NavigationStack { HomeView() } }
+            Tab("Codes", image: "clock") { NavigationStack { CodesView() } }
+            Tab("Passkeys", image: "person.badge.key") { NavigationStack { PasskeysView() } }
+            Tab("Files", image: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } } }
             Tab(role: .search) { NavigationStack { SearchView() } }
         }
         .sheet(isPresented: $model.offersBiometric) {

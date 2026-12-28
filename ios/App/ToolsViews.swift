@@ -30,9 +30,9 @@ struct GeneratorView: View {
             Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
             HStack(spacing: 10) {
                 Button { password = Generator.password(options) } label: {
-                    Image(systemName: "arrow.clockwise").font(.title3).frame(width: 32, height: 38)
+                    Image(decorative: "arrow.clockwise").font(.title3).frame(width: 38, height: 38)
                 }
-                .glassButton().foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
+                .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
                 PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
                     if let use { use(password); dismiss() } else { Shared.copy(password) }
                 }
@@ -46,7 +46,7 @@ struct GeneratorView: View {
         Button { on.wrappedValue.toggle() } label: {
             Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? .white : .primary)
                 .frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
-                .background(on.wrappedValue ? Theme.accent : Theme.cell, in: .rect(cornerRadius: Theme.control))
+                .background(on.wrappedValue ? Theme.main : Theme.cell, in: .capsule)
         }
         .buttonStyle(Press()).accessibilityLabel(Text(title)).accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
     }
@@ -75,7 +75,7 @@ struct ScannerView: View {
                 if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
                     Scanner(read: read).ignoresSafeArea(edges: .bottom)
                 } else {
-                    ContentUnavailableView("The camera is not available", systemImage: "camera", description: Text("Allow the camera in Settings, or paste the code."))
+                    ContentUnavailableView("The camera is not available", image: "camera", description: Text("Allow the camera in Settings, or paste the code."))
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -83,7 +83,7 @@ struct ScannerView: View {
                     if let note { Text(note).font(.kwSmall) }
                     if !parts.isEmpty { Button("Import what is read") { finish() } }
                     HStack(spacing: 12) {
-                        PhotosPicker(selection: $pictures, maxSelectionCount: 10, matching: .images) { Label("From a picture", systemImage: "photo") }
+                        PhotosPicker(selection: $pictures, maxSelectionCount: 10, matching: .images) { Label("From a picture", image: "photo") }
                             .buttonStyle(.bordered).buttonBorderShape(.capsule)
                         PasteButton(payloadType: String.self) { strings in Task { @MainActor in strings.first.map(read) } }
                             .buttonBorderShape(.capsule)

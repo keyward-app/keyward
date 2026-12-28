@@ -10,7 +10,7 @@ struct WipeButton: View {
     private let seconds = 1.5
 
     var body: some View {
-        Label(holding ? "Keep holding…" : "Hold to erase everything", systemImage: "flame")
+        Label(holding ? "Keep holding…" : "Hold to erase everything", image: "flame")
             .fontWeight(.semibold).foregroundStyle(.red)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(alignment: .leading) {
@@ -45,15 +45,15 @@ struct TrapSettings: View {
     var body: some View {
         List {
             Section {
-                Toggle(isOn: Binding { trap && !model.inDecoy } set: { if $0 { settingUp = true } else { trap = false; model.dropDecoy() } }) { Label("Trap mode", systemImage: "theatermasks") }.disabled(model.inDecoy)
+                Toggle(isOn: Binding { trap && !model.inDecoy } set: { if $0 { settingUp = true } else { trap = false; model.dropDecoy() } }) { Label("Trap mode", image: "theatermasks") }.disabled(model.inDecoy)
             } footer: { Text("For a phone in the wrong hands: whoever tries to get in erases everything without knowing it.") }
             if trap, !model.inDecoy {
                 Section {
-                    Button { start(.fill) } label: { Label("Open the false vault", systemImage: "square.and.pencil") }
-                    Button { start(.copy) } label: { Label("Copy from my vault", systemImage: "doc.on.doc") }
+                    Button { start(.fill) } label: { Label("Open the false vault", image: "square.and.pencil") }
+                    Button { start(.copy) } label: { Label("Copy from my vault", image: "doc.on.doc") }
                 } footer: { Text("It opens instead of the real one after the erase code. While it is empty, the sign-in screen appears instead. To come back, repeat your taps on the round picture in Settings, or lock the app.") }
                 TrapOptions()
-                Section { Button { settingUp = true } label: { Label("Change the erase code", systemImage: "key") } }
+                Section { Button { settingUp = true } label: { Label("Change the erase code", image: "key") } }
             }
             Section { WipeButton().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } footer: {
                 Text("Every account, key and setting leaves this phone at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too.")
@@ -101,7 +101,7 @@ private struct CopyToFalse: View {
                 ForEach(items) { item in
                     Button { if chosen.remove(item.id) == nil { chosen.insert(item.id) } } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
+                            Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
                                 if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
@@ -173,13 +173,13 @@ private struct TrapOptions: View {
                 Text(verbatim: "5").tag(5)
                 Text(verbatim: "10").tag(10)
                 Text(verbatim: "20").tag(20)
-            } label: { Label("After wrong tries", systemImage: "exclamationmark.lock") }
-            Toggle(isOn: $pins) { Label("Obvious PINs erase", systemImage: "circle.grid.3x3") }
-            Toggle(isOn: $link) { Label("Bait on the lock screen", systemImage: "questionmark.circle") }
+            } label: { Label("After wrong tries", image: "exclamationmark.lock") }
+            Toggle(isOn: $pins) { Label("Obvious PINs erase", image: "circle.grid.3x3") }
+            Toggle(isOn: $link) { Label("Bait on the lock screen", image: "questionmark.circle") }
         } footer: { Text("Obvious PINs are 123456, 000000 and the like. The bait is a “Forgot the password?” button: a tap on it erases everything, so do not tap it yourself.") }
         Section {
-            Toggle(isOn: $onLock) { Label("Erase button on the lock screen", systemImage: "flame") }
-            Toggle(isOn: $byShortcut) { Label("By a gesture", systemImage: "hand.tap") }
+            Toggle(isOn: $onLock) { Label("Erase button on the lock screen", image: "flame") }
+            Toggle(isOn: $byShortcut) { Label("By a gesture", image: "hand.tap") }
         } footer: {
             Text("Make a shortcut with the action “Erase keyward”, then give it to the Action button, or to a tap on the back of the phone: Settings, Accessibility, Touch, Back Tap. It erases without asking.")
         }
@@ -220,7 +220,7 @@ private struct TrapSetup: View {
                             .frame(maxWidth: .infinity, minHeight: 72).background(Theme.accent.opacity(0.12), in: .rect(cornerRadius: 14)).contentShape(.rect)
                             .modifier(Beats { if way.count < 12 { way += $0 } })
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text("Taps and holds")).accessibilityValue(Text(verbatim: "\(way.count)"))
-                        Button { way = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
+                        Button { way = "" } label: { Image("xmark.circle.fill").frame(width: 44, height: 44) }
                             .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(Text("Remove")).disabled(way.isEmpty)
                     }
                 } header: { Text("The way out of the false vault") } footer: { Text("Tap and hold here in your own order, at least 4 times. Repeat it on the round picture in Settings to come back.") }

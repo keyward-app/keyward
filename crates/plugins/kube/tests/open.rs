@@ -197,7 +197,7 @@ async fn a_cluster_behind_sudo_opens_through_the_session_and_lists_its_namespace
     // Found, with the host trusted on the way.
     p.call(core.as_ref(), "scan", Value::Null).await.unwrap();
     let o = settle(&p, &core).await;
-    let fingerprint = o["servers"][0]["look"]["fingerprint"].as_str().unwrap().to_string();
+    let fingerprint = o["servers"][0]["look"]["fingerprint"].as_str().unwrap_or_else(|| panic!("the look did not stop at the unknown key: {o}")).to_string();
     let place = json!({ "entry_id": "key-1", "host": "127.0.0.1", "port": port });
     p.call(core.as_ref(), "scan", json!({ "only": place, "trust": fingerprint })).await.unwrap();
     let o = settle(&p, &core).await;
@@ -312,7 +312,7 @@ async fn a_k3s_cluster_signs_in_with_its_client_certificate_through_the_tunnel()
     p.attach(core.clone());
     p.call(core.as_ref(), "scan", Value::Null).await.unwrap();
     let o = settle(&p, &core).await;
-    let fingerprint = o["servers"][0]["look"]["fingerprint"].as_str().unwrap().to_string();
+    let fingerprint = o["servers"][0]["look"]["fingerprint"].as_str().unwrap_or_else(|| panic!("the look did not stop at the unknown key: {o}")).to_string();
     let place = json!({ "entry_id": "key-1", "host": "127.0.0.1", "port": port });
     p.call(core.as_ref(), "scan", json!({ "only": place, "trust": fingerprint })).await.unwrap();
     settle(&p, &core).await;

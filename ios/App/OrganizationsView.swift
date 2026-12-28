@@ -23,11 +23,11 @@ struct OrganizationsView: View {
                         }
                     }
                     .swipeActions(allowsFullSwipe: false) {
-                        if organization.isOwned { Button("Delete", systemImage: "trash") { deleting = organization }.tint(.red) }
+                        if organization.isOwned { Button("Delete", image: .trash) { deleting = organization }.tint(.red) }
                     }
                 }
-                Button { creating = true } label: { Label("New organization", systemImage: "plus") }
-                if model.vault?.invitations == .link, !model.decoyIsOpen { Button { joining = true } label: { Label("Join by invitation", systemImage: "envelope.open") } }
+                Button { creating = true } label: { Label("New organization", image: "plus") }
+                if model.vault?.invitations == .link, !model.decoyIsOpen { Button { joining = true } label: { Label("Join by invitation", image: "envelope.open") } }
             } footer: { Text("An organization keeps items apart from the personal ones, to share them with others.") }
         }
         .listSectionSpacing(.compact)
@@ -50,7 +50,7 @@ struct ContentCount: View {
     }
 
     @ViewBuilder private func row(_ title: LocalizedStringKey, _ icon: String, _ count: Int, held: ((Item) -> Int)? = nil) -> some View {
-        let line = LabeledContent { Text(count, format: .number) } label: { Label(title, systemImage: icon) }
+        let line = LabeledContent { Text(count, format: .number) } label: { Label(title, image: icon) }
         if count == 0 { line } else {
             NavigationLink { OrganizationItems(organization: organization, title: title, held: held) } label: { line }
         }
@@ -73,7 +73,7 @@ private struct OrganizationItems: View {
             Section { ForEach(items.filter { !$0.isTrashed }) { row($0) } }
             if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", systemImage: "tray") } }
+        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "tray") } }
         .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }
@@ -90,7 +90,7 @@ struct MoveItemsLink: View {
     var body: some View {
         if model.destinations.contains(where: { $0.collection?.organizationID != organization.id }), model.movable(from: organization).isEmpty == false {
             NavigationLink { MoveItemsView(organization: organization) } label: {
-                Label("Move items to another vault", systemImage: "arrow.right.arrow.left").foregroundStyle(Theme.accent)
+                Label("Move items to another vault", image: "arrow.right.arrow.left").foregroundStyle(Theme.accent)
             }
         }
     }
@@ -149,7 +149,7 @@ private struct MoveItemsView: View {
 
     private func row(_ item: Item) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
+            Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
                 if item.isTrashed { Text("In the trash").font(.footnote).foregroundStyle(.secondary) }
@@ -157,7 +157,7 @@ private struct MoveItemsView: View {
             }
             Spacer(minLength: 0)
         }
-        .contentShape(.rect)
+        .contentShape(.rect).accessibilityAddTraits(chosen.contains(item.id) ? .isSelected : [])
     }
 
     private func move(_ ids: [String], _ place: Destination?) {
@@ -254,7 +254,7 @@ private struct DeleteOrganization: View {
                     Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 }
                 Section {
-                    PrimaryButton(title: "Delete for good", icon: "trash", busy: busy, action: delete).tint(.red)
+                    PrimaryButton(title: "Delete for good", icon: "trash", busy: busy, destructive: true, action: delete)
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(password.isEmpty || asksCode && code.isEmpty)
                 }
             }

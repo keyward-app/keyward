@@ -71,7 +71,7 @@ struct SearchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .page().spokenTitle("Search").navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, tokens: $tags, prompt: Text("Name, login, site or tag")) { tag in
-            Label { Text(verbatim: [tag.name, organization(tag)].compactMap(\.self).joined(separator: " · ")) } icon: { Image(systemName: tag.icon) }
+            Label { Text(verbatim: [tag.name, organization(tag)].compactMap(\.self).joined(separator: " · ")) } icon: { Image(decorative: tag.icon) }
         }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
     }
@@ -123,7 +123,7 @@ struct SearchView: View {
             tags.append(hint.tag)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: hint.tag.icon).font(.footnote).foregroundStyle(Theme.accent)
+                Image(decorative: hint.tag.icon).font(.footnote).foregroundStyle(Theme.accent)
                 Text(verbatim: hint.tag.name).lineLimit(1).frame(maxWidth: 180).fixedSize()
                 if let organization = organization(hint.tag) { Text(verbatim: organization).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 110).fixedSize() }
                 Text(hint.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
