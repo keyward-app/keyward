@@ -262,7 +262,7 @@ private struct KeePassList: View {
 
     var body: some View {
         let listing = listing
-        List {
+        Panels {
             ForEach(listing.sections, id: \.title) { section in
                 Section(section.title.isEmpty ? String(spoken: "No group") : section.title) { rows(section.entries) }
             }
@@ -394,7 +394,7 @@ private struct KeePassEntryView: View {
 
     private func note(_ text: LocalizedStringKey, icon: String, red: Bool = false) -> some View {
         HStack(spacing: 12) {
-            Image(decorative: icon).foregroundStyle(red ? .red : Theme.accent).frame(width: 26)
+            Image(decorative: icon).foregroundStyle(red ? Theme.rose : Theme.accent).frame(width: 26)
             Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14).background(red ? Theme.wrong : Theme.cell, in: .rect(cornerRadius: Theme.control))

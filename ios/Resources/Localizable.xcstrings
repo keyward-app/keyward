@@ -5501,16 +5501,6 @@
         }
       }
     },
-    "Delete (%lld)": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить (%lld)"
-          }
-        }
-      }
-    },
     "Delete the selected files (%lld)?": {
       "localizations": {
         "ru": {
@@ -5557,16 +5547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сейф закрылся раньше, чем добавились все файлы."
-          }
-        }
-      }
-    },
-    "Restore (%lld)": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Восстановить (%lld)"
           }
         }
       }
@@ -5677,16 +5657,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Файлы добавляются на экране записи."
-          }
-        }
-      }
-    },
-    "Share (%lld)": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправить (%lld)"
           }
         }
       }
@@ -7097,6 +7067,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "Другое устройство только что создало свою фразу"
+          }
+        }
+      }
+    },
+    "Delete %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить %lld"
+          }
+        }
+      }
+    },
+    "Restore %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить %lld"
+          }
+        }
+      }
+    },
+    "Share %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить %lld"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировано"
+          }
+        }
+      }
+    },
+    "Color scheme": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цветовая схема"
+          }
+        }
+      }
+    },
+    "Black and white": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чёрно-белая"
+          }
+        }
+      }
+    },
+    "Graphite": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Графитовая"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зелёная"
+          }
+        }
+      }
+    },
+    "Sea": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Морская"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синяя"
+          }
+        }
+      }
+    },
+    "Indigo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Индиго"
+          }
+        }
+      }
+    },
+    "Plum": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сливовая"
+          }
+        }
+      }
+    },
+    "Wine": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Винная"
           }
         }
       }

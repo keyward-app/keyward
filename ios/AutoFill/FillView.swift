@@ -20,10 +20,11 @@ struct FillView: View {
                 else if model.guarded != nil { confirm }
                 else { list }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(.systemGroupedBackground))
+            .frame(maxWidth: .infinity, maxHeight: .infinity).page()
             .spokenTitle("keyward").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } } }
         }
+        .paletteTint()
         .task {
             await model.start()
             ready = true
@@ -35,7 +36,7 @@ struct FillView: View {
     private var setup: some View {
         VStack(spacing: 16) {
             Spacer()
-            Monogram(name: "k", icon: "checkmark", size: 72)
+            BrandMark(size: 72)
             Text("AutoFill is on").font(.kwTitle)
             Text("Passwords, passkeys and codes from keyward now show above the keyboard.").foregroundStyle(.secondary).multilineTextAlignment(.center)
             Spacer()
@@ -84,7 +85,7 @@ struct FillView: View {
     }
 
     private var list: some View {
-        List {
+        Panels {
             if let error = model.error { Section { ErrorLine(text: error) } }
             if model.busy { Section { ProgressView().frame(maxWidth: .infinity) } }
             switch model.ask {
@@ -101,13 +102,12 @@ struct FillView: View {
             case .exact, .setup: EmptyView()
             }
         }
-        .listStyle(.insetGrouped)
         .searchable(text: $query, prompt: "Name, login or site")
         .disabled(model.busy)
     }
 
     private func row(_ item: Item, _ work: @escaping () async throws -> Void) -> some View {
-        Button { model.run(work) } label: { ItemLine(name: item.name, detail: item.subtitle) }.buttonStyle(.plain)
+        Button { model.run(work) } label: { ItemLine(item: item, detail: item.subtitle) }.buttonStyle(.plain)
     }
 
     @ViewBuilder private func rows(_ items: [Item], _ sites: [String], _ work: @escaping (Item) -> () async throws -> Void) -> some View {
@@ -117,7 +117,7 @@ struct FillView: View {
         if !here.isEmpty { Section("For this site") { ForEach(here) { row($0, work($0)) } } }
         if !others.isEmpty { Section("Other logins") { ForEach(others) { item in
             // An app without a site of its own names none: there is nothing to compare with.
-            Button { if sites.isEmpty { model.run(work(item)) } else { foreign = item } } label: { ItemLine(name: item.name, detail: item.subtitle) }
+            Button { if sites.isEmpty { model.run(work(item)) } else { foreign = item } } label: { ItemLine(item: item, detail: item.subtitle) }
                 .buttonStyle(.plain)
                 .confirmationDialog("This login is saved for another site.", isPresented: Binding { foreign?.id == item.id } set: { if !$0 { foreign = nil } }, titleVisibility: .visible) {
                     Button("Fill anyway") { model.run(work(item)) }
@@ -134,7 +134,7 @@ struct FillView: View {
             Section("Passkeys") {
                 ForEach(found, id: \.1.credentialID) { item, passkey in
                     Button { model.run { try await model.sign(passkey, in: item, ask) } } label: {
-                        ItemLine(name: item.name, detail: passkey.userName ?? item.subtitle, icon: "person.badge.key")
+                        ItemLine(item: item, detail: passkey.userName ?? item.subtitle)
                     }
                     .buttonStyle(.plain)
                 }
@@ -154,7 +154,7 @@ struct FillView: View {
                     ForEach(Array(item.fields.filter { $0.kind != .linked && !$0.value.isEmpty }.enumerated()), id: \.offset) { _, field in
                         Button(field.name) { model.run { try await model.insert(field.value, from: item) } }
                     }
-                } label: { ItemLine(name: item.name, detail: item.subtitle) }
+                } label: { ItemLine(item: item, detail: item.subtitle) }
             }
         }
     }
@@ -197,15 +197,14 @@ struct FillView: View {
 }
 
 struct ItemLine: View {
-    let name: String
+    let item: Item
     let detail: String
-    var icon: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            Monogram(name: name, icon: icon)
+            if let brand = item.brand { BrandLogo(brand: brand) } else { Monogram(name: item.label.title, icon: item.kind == .login ? nil : item.kind.icon) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name).lineLimit(1)
+                Text(verbatim: item.name).fontWeight(.medium).lineLimit(1)
                 if !detail.isEmpty { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()

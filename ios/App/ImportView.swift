@@ -41,13 +41,13 @@ struct ImportView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 if let error { Section { FailureCard(failure: error).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
                 Section {
                     ForEach(entries.indices, id: \.self) { row($0) }
                 } footer: { Text("After the import, check a code or two before you delete them from Google Authenticator.") }
             }
-            .listStyle(.insetGrouped).page()
+            .page()
             .spokenTitle("Import codes").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

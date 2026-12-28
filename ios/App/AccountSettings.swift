@@ -7,7 +7,7 @@ struct AccountSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        List {
+        Panels {
             AccountProfileSection()
             Section {
                 NavigationLink { ChangePasswordView() } label: { Label("Change the master password", image: "key") }
@@ -85,7 +85,7 @@ private struct ChangePasswordView: View {
     @State private var doneAlert = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 SecureField("Current password", text: $current).textContentType(.password)
             }
@@ -175,7 +175,7 @@ private struct ChangeKdfView: View {
     private var isBitwarden: Bool { model.account?.server.kind == .bitwarden }
 
     var body: some View {
-        List {
+        Panels {
             if isBitwarden {
                 Section {
                     Picker("Algorithm", selection: $algorithm) {
@@ -294,7 +294,7 @@ private struct TwoFactorView: View {
     }
 
     var body: some View {
-        List {
+        Panels {
             if loading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             }
@@ -384,7 +384,7 @@ private struct TwoFactorRow: View {
             Spacer(minLength: 0)
             if isEnabled {
                 Button { onDisable(provider) } label: {
-                    Text("Turn off").foregroundStyle(.red).font(.subheadline)
+                    Text("Turn off").foregroundStyle(Theme.rose).font(.subheadline)
                 }
                 .buttonStyle(.plain)
             } else if let onSetup {
@@ -415,7 +415,7 @@ private struct AuthenticatorSetupView: View {
     private enum Phase { case password, setup }
 
     var body: some View {
-        List {
+        Panels {
             switch phase {
             case .password:
                 Section {
@@ -514,7 +514,7 @@ private struct EmailTwoFactorView: View {
     @State private var refusal = 0
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 SecureField("Master password", text: $password).textContentType(.password)
                 TextField("Email for codes", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress)
@@ -584,7 +584,7 @@ private struct RecoveryCodeView: View {
     @State private var refusal = 0
 
     var body: some View {
-        List {
+        Panels {
             if let code {
                 Section {
                     HStack {
@@ -646,11 +646,11 @@ private struct DeleteAccountRow: View {
 
     var body: some View {
         Button(role: .destructive) { showing = true } label: {
-            Label("Delete the account", image: "trash").foregroundStyle(.red)
+            Label("Delete the account", image: "trash").foregroundStyle(Theme.rose)
         }
         .sheet(isPresented: $showing) {
             NavigationStack {
-                List {
+                Panels {
                     Section {
                         Text("The account and all its personal items are deleted from the server for good. This cannot be undone.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

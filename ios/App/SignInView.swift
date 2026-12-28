@@ -276,7 +276,7 @@ struct LockView: View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             BrandMark(size: 56)
-            Text("Vault is locked").font(.kwTitle)
+            Text("Vault is locked").font(.kwTitle).fixedSize(horizontal: false, vertical: true)
             if model.profiles.count > 1 {
                 Menu {
                     ForEach(model.profiles.filter { $0.slot != model.slot }) { other in

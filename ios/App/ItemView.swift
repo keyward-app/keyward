@@ -9,11 +9,9 @@ struct ItemView: View {
     @State private var deleting = false
     @State private var confirmed = false
     @State private var asking: (() -> Void)?
-    @State private var password = ""
     @State private var opened: ItemGroup?
-    @State private var tint: Color?
 
-    private static let margin: CGFloat = 8, maxSites = 4
+    private static let maxSites = 4
 
     private var item: Item? { model.snapshot?.items.first { $0.id == id } }
 
@@ -39,17 +37,7 @@ struct ItemView: View {
             }
         }
         .sheet(isPresented: $editing) { if let item { EditorView(draft: ItemDraft(editing: item)) } }
-        .alert("Master password", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }) {
-            SecureField("Master password", text: $password)
-            Button("Continue") {
-                let next = asking, typed = password
-                password = ""
-                Task {
-                    do { try await model.vault?.check(password: typed); confirmed = true; next?() } catch { model.problem = describe(error) }
-                }
-            }
-            Button("Cancel", role: .cancel) { password = "" }
-        } message: { Text("This item asks for the password again.") }
+        .asksPassword($asking) { confirmed = true }
         .confirmationDialog("Delete forever? This cannot be undone.", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete forever", role: .destructive) { run { try await $0.deleteForever(id) } }
         }
@@ -89,19 +77,9 @@ struct ItemView: View {
         let groups = ItemGroup.allCases.filter {
             $0 != .sites && $0.count(in: item) > 0 || ($0 == .attachments && item.canEdit && !item.isTrashed)
         }
-        return VStack(spacing: 20) {
-            VStack(spacing: 10) {
-                ItemIcon(item: item, size: 84, tint: $tint)
-                Text(verbatim: item.name).font(.title.weight(.bold)).multilineTextAlignment(.center)
-                Text(owner(item)).font(.subheadline).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .background {
-                (tint ?? (item.kind == .login ? Monogram.color(item.label.title) : item.kind.color)).opacity(0.2)
-                    .padding(.horizontal, -Self.margin).padding(.top, -800).padding(.bottom, -52)
-            }
-            if item.kind == .login { quick(item) }
-            if item.hasTOTP { Card { code(item) } }
+        return VStack(spacing: 16) {
+            hero(item)
+            if item.hasTOTP, item.totp == nil { Card { wrongCode(item) } }
             if !names.isEmpty {
                 Card {
                     ForEach(names, id: \.self) { name in
@@ -122,17 +100,17 @@ struct ItemView: View {
             if !groups.isEmpty { Card { ForEach(groups, id: \.self) { line($0, item) } } }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Self.margin).padding(.vertical, 16).fitted()
+        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 16).fitted()
         .navigationDestination(item: $opened) { group in ItemGroupView(item: item, group: group) { guarded(item, $0) } }
     }
 
     private func line(_ group: ItemGroup, _ item: Item) -> some View {
         Button { if group.isOpen { opened = group } else { guarded(item) { opened = group } } } label: {
             HStack(spacing: 12) {
-                Image(decorative: group.icon).foregroundStyle(Theme.accent).frame(width: 26)
+                Image(decorative: group.icon).foregroundStyle(.secondary).frame(width: 26)
                 Text(group.title)
                 Spacer()
-                if group != .notes { Text(group.count(in: item), format: .number).foregroundStyle(.secondary) }
+                if group != .notes, group.count(in: item) > 0 { Text(group.count(in: item), format: .number).foregroundStyle(.secondary) }
                 Image(decorative: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
             .frame(minHeight: 32).contentShape(.rect)
@@ -140,30 +118,72 @@ struct ItemView: View {
         .buttonStyle(Press()).foregroundStyle(.primary)
     }
 
-    private func quick(_ item: Item) -> some View {
-        HStack(spacing: 12) {
-            if !item.subtitle.isEmpty { RoundAction(title: "Username", icon: "person.fill", hint: "Copies the value") { Shared.copy(item.subtitle) } }
-            if item.canViewPassword, let password = item.value("password") { RoundAction(title: "Password", icon: "key.fill", hint: "Copies the value", warm: true) { guarded(item) { Shared.copy(password) } } }
-            if let totp = item.totp { RoundAction(title: "Code", icon: "clock.fill", hint: "Copies the value") { guarded(item) { Shared.copy(totp.code()) } } }
-        }
-    }
-
-    private func code(_ item: Item) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("One-time code").font(.footnote).foregroundStyle(.secondary)
-            if item.needsReprompt, !confirmed {
-                Button("Show") { guarded(item) {} }.frame(minHeight: 44)
-            } else if let totp = item.totp { CodeLine(totp: totp) } else {
-                ErrorLine(text: String(spoken: "This is not a one-time code secret. Compare it with the site, or clear the field."))
-                if let stored = item.value("totp") { ValueRow(title: Text("What is stored"), secret: true, value: stored) { guarded(item, $0) } }
+    /// The main card: what the item is, its code, and what is copied from it most.
+    private func hero(_ item: Item) -> some View {
+        let user = item.kind == .login && !item.subtitle.isEmpty ? item.subtitle : nil, password = item.canViewPassword && item.kind == .login ? item.value("password") : nil
+        return VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(owner(item)).font(.subheadline).foregroundStyle(Theme.mainDim)
+                Text(verbatim: item.name).font(.title2.weight(.bold)).foregroundStyle(Theme.mainOn)
+                if let totp = item.totp {
+                    if item.needsReprompt, !confirmed {
+                        Button { guarded(item) {} } label: { Text(verbatim: "••• •••").font(.kwHeroCode).foregroundStyle(Theme.mainOn).frame(minHeight: 44).contentShape(.rect) }
+                            .buttonStyle(Press()).accessibilityLabel(Text("One-time code")).accessibilityHint(Text("Show"))
+                    } else { CodeLine(totp: totp, onMain: true) }
+                }
+            }
+            .padding(.horizontal, 4)
+            if password != nil || user != nil {
+                let buttons = Group {
+                    if let password { HeroButton(title: "Password", icon: "doc.on.doc", warm: true) { done in guarded(item) { Shared.copy(password); done() } } }
+                    if let totp = item.totp { HeroButton(title: "Code", icon: "clock") { done in guarded(item) { Shared.copy(totp.code()); done() } } }
+                    else if let user { HeroButton(title: "Username", icon: "person") { done in Shared.copy(user); done() } }
+                }
+                // One under another where large text leaves no room beside.
+                ViewThatFits(in: .horizontal) { HStack(spacing: 10) { buttons }; VStack(spacing: 10) { buttons } }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background { RoundedRectangle(cornerRadius: Theme.hero).fill(Theme.main).panelShadow() }
+    }
+
+    private func wrongCode(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("One-time code").font(.footnote).foregroundStyle(.secondary)
+            ErrorLine(text: String(spoken: "This is not a one-time code secret. Compare it with the site, or clear the field."))
+            if let stored = item.value("totp") { ValueRow(title: Text("What is stored"), secret: true, value: stored) { guarded(item, $0) } }
+        }
     }
 
     private func owner(_ item: Item) -> String {
         model.snapshot?.organizations.first { $0.id == item.organizationID }?.name ?? String(spoken: "Personal")
     }
+}
+
+/// A guarded item asks for the master password before `asking` goes on.
+private struct AsksPassword: ViewModifier {
+    @Binding var asking: (() -> Void)?
+    let confirmed: () -> Void
+    @Environment(AppModel.self) private var model
+    @State private var password = ""
+
+    func body(content: Content) -> some View {
+        content.alert("Master password", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }) {
+            SecureField("Master password", text: $password)
+            Button("Continue") {
+                let next = asking, typed = password
+                password = ""
+                Task {
+                    do { try await model.vault?.check(password: typed); confirmed(); next?() } catch { model.problem = describe(error) }
+                }
+            }
+            Button("Cancel", role: .cancel) { password = "" }
+        } message: { Text("This item asks for the password again.") }
+    }
+}
+
+extension View {
+    func asksPassword(_ asking: Binding<(() -> Void)?>, confirmed: @escaping () -> Void = {}) -> some View { modifier(AsksPassword(asking: asking, confirmed: confirmed)) }
 }
 
 /// What a card names in one line and shows on a screen of its own.
@@ -231,7 +251,7 @@ private struct ItemGroupView: View {
     }
 
     private var list: some View {
-        List {
+        Panels {
             switch group {
             case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
             case .passkeys:
@@ -251,7 +271,7 @@ private struct ItemGroupView: View {
             case .attachments: EmptyView()
             case .history:
                 ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
-                    ValueRow(title: Text(verbatim: String(entry.date.prefix(10))), secret: true, value: entry.password) { $0() }
+                    ValueRow(title: Text(verbatim: entry.date.day), secret: true, value: entry.password) { $0() }
                 }
             }
         }
@@ -282,7 +302,7 @@ struct PasskeyView: View {
     private var changed: Bool { user != passkey.userName ?? "" || name != passkey.userDisplayName ?? "" }
 
     var body: some View {
-        Form {
+        Panels(form: true) {
             Section {
                 LabeledContent("Site") { Text(verbatim: passkey.rpID).textSelection(.enabled) }
                 if let site = passkey.rpName, !site.isEmpty, site != passkey.rpID { LabeledContent("Site name") { Text(verbatim: site) } }
@@ -311,7 +331,7 @@ struct PasskeyView: View {
     }
 
     private var created: Date? {
-        passkey.creationDate.flatMap { (try? Date($0, strategy: .iso8601)) ?? (try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
+        passkey.creationDate.flatMap(\.date)
     }
 
     private func save() {
@@ -339,19 +359,21 @@ struct ValueRow: View {
     var link: URL?
     let allow: (@escaping () -> Void) -> Void
     @State private var shown = false
+    @State private var copied = Copied()
     @Environment(\.isSceneCaptured) private var captured
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { allow { Shared.copy(value) } } label: {
+            Button { allow { Shared.copy(value); copied.note() } } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.footnote).foregroundStyle(.secondary)
+                    (copied.on ? Text("Copied") : title).font(.footnote).foregroundStyle(.secondary)
                     Group {
                         if secret, !shown || captured { Text(verbatim: "••••••••••") }
-                        else if secret || unseen { Unseen(value).accessibilityElement().accessibilityLabel(Text(verbatim: value)) }
+                        else if secret { Unseen { Text(secret: value) }.accessibilityElement().accessibilityLabel(Text(verbatim: value)) }
+                        else if unseen { Unseen(value).accessibilityElement().accessibilityLabel(Text(verbatim: value)) }
                         else { Text(verbatim: value) }
                     }
-                    .font(.body.monospaced()).multilineTextAlignment(.leading).privacySensitive(secret)
+                    .font(secret ? .body.monospaced() : .body).multilineTextAlignment(.leading).privacySensitive(secret)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
@@ -365,7 +387,20 @@ struct ValueRow: View {
             if let link {
                 Link(destination: link) { Image(decorative: "arrow.up.right").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                     .accessibilityLabel(Text("Open the site"))
+            } else if visible {
+                Button { allow { Shared.copy(value); copied.note() } } label: {
+                    Image(decorative: copied.on ? "checkmark" : "doc.on.doc").font(.subheadline).foregroundStyle(.secondary).frame(width: 36, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityHidden(true)
             }
         }
     }
+}
+
+private extension String {
+    /// A moment as servers write it.
+    var date: Date? { (try? Date(self, strategy: .iso8601)) ?? (try? Date(self, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
+
+    /// The day in the system's format.
+    var day: String { date?.formatted(date: .abbreviated, time: .omitted) ?? String(prefix(10)) }
 }

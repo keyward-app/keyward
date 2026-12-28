@@ -59,7 +59,7 @@ private struct WordGrid<Cell: View>: View {
                     cell(i).font(.body.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 8).frame(minHeight: 44)
-                .background(highlighted(i) ? Theme.accent.opacity(0.15) : Theme.cell, in: .rect(cornerRadius: 8))
+                .background(highlighted(i) ? Theme.fill : Theme.cell, in: .capsule)
             }
         }
         .privacySensitive()

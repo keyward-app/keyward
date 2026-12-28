@@ -70,7 +70,7 @@ struct OrganizationView: View {
 
     var body: some View {
         let organization = model.snapshot?.organizations.first { $0.id == id }
-        List {
+        Panels {
             if let organization {
                 Section {
                     VStack(spacing: 8) {
@@ -90,10 +90,10 @@ struct OrganizationView: View {
                 if !model.decoyIsOpen { people(organization) }
                 Section {
                     if organization.isOwned {
-                        Button(role: .destructive) { deleting = organization } label: { Label("Delete the organization", image: "trash").foregroundStyle(.red) }.disabled(busy)
+                        Button(role: .destructive) { deleting = organization } label: { Label("Delete the organization", image: "trash").foregroundStyle(Theme.rose) }.disabled(busy)
                     }
                     if let me = sharing?.me, me.role != .owner {
-                        Button(role: .destructive) { leaving = true } label: { Label("Leave the organization", image: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }.disabled(busy)
+                        Button(role: .destructive) { leaving = true } label: { Label("Leave the organization", image: "rectangle.portrait.and.arrow.right").foregroundStyle(Theme.rose) }.disabled(busy)
                     }
                 } footer: { if !organization.isOwned { Text("Only its owner can delete it.") } }
             }
@@ -150,7 +150,7 @@ struct OrganizationView: View {
                         if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.footnote).foregroundStyle(.secondary) }
                     }
                     .swipeActions(allowsFullSwipe: false) {
-                        Button("Cancel the invitation", image: .xmark) { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(.red)
+                        Button("Cancel the invitation", image: .xmark) { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(Theme.danger)
                     }
                     .contextMenu { Button("Cancel the invitation", image: .xmark, role: .destructive) { run { try await $0.cancel(invitation: invitation.id, in: id) } } }
                 }
@@ -166,7 +166,7 @@ struct OrganizationView: View {
                     Text(verbatim: member.email).lineLimit(1).truncationMode(.middle)
                     if member.isMe { Text("you").font(.footnote).foregroundStyle(.secondary) }
                 }
-                Text(member.isChanged ? "The keys were replaced" : note).font(.footnote).foregroundStyle(member.isChanged ? .red : .secondary)
+                Text(member.isChanged ? "The keys were replaced" : note).font(.footnote).foregroundStyle(member.isChanged ? Theme.rose : .secondary)
             }
         }
     }
@@ -206,7 +206,7 @@ private struct MemberView: View {
     private var managed: Bool { !member.isMe && member.role != .owner && me.map { $0.role != .member } == true }
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 VStack(spacing: 8) {
                     Monogram(name: member.email, size: 72)
@@ -252,7 +252,7 @@ private struct MemberView: View {
             }
             if managed {
                 Section {
-                    Button(role: .destructive) { removing = true } label: { Label("Remove from the organization", image: "person.badge.minus").foregroundStyle(.red) }
+                    Button(role: .destructive) { removing = true } label: { Label("Remove from the organization", image: "person.badge.minus").foregroundStyle(Theme.rose) }
                 }
                 .confirmationDialog("Remove \(member.email)?", isPresented: $removing, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) { run(leaves: true) { try await $0.remove(member, from: organization.id) } }
@@ -287,7 +287,7 @@ private struct AdmitView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: member.email, size: 72)
@@ -346,7 +346,7 @@ private struct InviteView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 if let made { result(made) } else { form }
             }
             .listSectionSpacing(.compact)
@@ -445,7 +445,7 @@ struct JoinView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 if let invited { offer(invited) } else {
                     Section {
                         TextField("Link", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit { open(link) }.disabled(busy)

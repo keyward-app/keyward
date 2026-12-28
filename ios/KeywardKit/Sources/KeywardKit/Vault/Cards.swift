@@ -2,7 +2,7 @@ import Foundation
 
 /// The payment system of a card, told by its first digits on the device.
 public enum CardNetwork: String, CaseIterable, Sendable {
-    case visa, mastercard, amex, mir, maestro, unionpay, jcb, diners, discover, elo, rupay, troy
+    case visa, mastercard, amex, mir, maestro, unionpay, jcb, diners, discover, elo, rupay, troy, hipercard, bancontact
 
     /// Ranges of the first six digits. The first that fits wins, so the narrow ones stand first.
     private static let ranges: [(CardNetwork, [ClosedRange<Int>])] = [
@@ -36,6 +36,10 @@ public enum CardNetwork: String, CaseIterable, Sendable {
         case "мир": self = .mir
         case "dinersclub": self = .diners
         case "chinaunionpay": self = .unionpay
+        // "Visa Debit", "World Mastercard".
+        case _ where name.contains("visa"): self = .visa
+        case _ where name.contains("mastercard"): self = .mastercard
+        case _ where name.contains("maestro"): self = .maestro
         default: self.init(rawValue: name)
         }
     }

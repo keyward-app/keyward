@@ -172,7 +172,7 @@ struct UploadBadge: View {
                     Button("Remove", image: .xmark, role: .destructive) { model.files.cancel(upload.id) }
                 }
             } label: {
-                Image(decorative: "exclamationmark.arrow.circlepath").font(.title2.weight(.semibold)).foregroundStyle(onPicture ? .white : .red)
+                Image(decorative: "exclamationmark.arrow.circlepath").font(.title2.weight(.semibold)).foregroundStyle(onPicture ? .white : Theme.rose)
                     .frame(width: 48, height: 48).contentShape(.rect)
             }
             .accessibilityLabel(Text("\(upload.name) was not added"))

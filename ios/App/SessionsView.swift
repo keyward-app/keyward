@@ -21,7 +21,7 @@ struct SessionsView: View {
     private var by: Session.Grouping { sessions.contains { $0.address != nil } ? grouping : .device }
 
     var body: some View {
-        List {
+        Panels {
             if let failure {
                 Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             }
@@ -34,14 +34,14 @@ struct SessionsView: View {
             if endsOne, !others.isEmpty {
                 Section {
                     Button(role: .destructive) { ending = others } label: {
-                        Label("End all other sessions", image: "arrow.right.square").foregroundStyle(.red)
+                        Label("End all other sessions", image: "arrow.right.square").foregroundStyle(Theme.rose)
                     }
                     .disabled(busy)
                 }
             } else if loaded, !endsOne {
                 Section {
                     Button(role: .destructive) { leavingAll = true } label: {
-                        Label("Sign out everywhere", image: "arrow.right.square").foregroundStyle(.red)
+                        Label("Sign out everywhere", image: "arrow.right.square").foregroundStyle(Theme.rose)
                     }
                     .disabled(busy)
                 } footer: {
@@ -104,7 +104,8 @@ struct SessionsView: View {
     private func row(_ session: Session) -> some View {
         NavigationLink { SessionView(session: session, end: endsOne && !session.isCurrent ? { await end([session]) } : nil) } label: {
             HStack(spacing: 12) {
-                Image(decorative: symbol(session.family)).frame(width: 28).foregroundStyle(.secondary).accessibilityHidden(true)
+                if let brand = session.name.flatMap(Brand.device) { BrandLogo(brand: brand, size: 36) }
+                else { Monogram(name: "", icon: symbol(session.family), size: 36) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: session.name ?? name(session.family)).lineLimit(1)
                     if let line = whereabouts(session) { Text(verbatim: line).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
@@ -117,7 +118,7 @@ struct SessionsView: View {
             }
         }
         .swipeActions {
-            if endsOne, !session.isCurrent { Button("End") { ending = [session] }.tint(.red) }
+            if endsOne, !session.isCurrent { Button("End") { ending = [session] }.tint(Theme.danger) }
         }
     }
 
@@ -167,7 +168,7 @@ private struct SessionView: View {
     @State private var busy = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 LabeledContent("Device") { Text(verbatim: name(session.family)) }
                 if let place = session.place { LabeledContent("Place") { Text(verbatim: name(place)) } }
@@ -185,7 +186,7 @@ private struct SessionView: View {
             if end != nil {
                 Section {
                     Button(role: .destructive) { asking = true } label: {
-                        Label("End the session", image: "arrow.right.square").foregroundStyle(.red)
+                        Label("End the session", image: "arrow.right.square").foregroundStyle(Theme.rose)
                     }
                     .disabled(busy)
                 }

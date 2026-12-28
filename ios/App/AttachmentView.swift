@@ -56,7 +56,7 @@ struct AttachmentsScreen: View {
         let kinds = AttachmentKind.allCases.map { kind in (kind: kind, count: all.count { $0.kind == kind } + uploads.count { $0.kind == kind }) }.filter { $0.count > 0 }
         let tab = kinds.first { $0.kind == chosen }?.kind ?? kinds.first?.kind ?? .file
         let listed = all.filter { $0.kind == tab }, sending = uploads.filter { $0.kind == tab }
-        return List {
+        return Panels {
             if let failure = failure ?? (item.map { files.failures[$0.id] } ?? files.failures.values.first) { plain(FailureCard(failure: failure)) }
             if kinds.count > 1 { plain(AttachmentTabs(kinds: kinds, chosen: tab) { chosen = $0 }) }
             if tab == .media {
@@ -157,13 +157,13 @@ struct AttachmentsScreen: View {
             let picked = all.filter { selected.contains($0.id) }, gone = picked.filter(free)
             HStack {
                 Button { allow { share(picked, owners) } } label: {
-                    Group { if preparing { ProgressView() } else { Label("Share (\(picked.count))", image: "square.and.arrow.up").font(.body.weight(.semibold)) } }
+                    Group { if preparing { ProgressView() } else { Label(picked.isEmpty ? "Share" : "Share \(picked.count)", image: "square.and.arrow.up").font(.body.weight(.semibold)) } }
                         .frame(minHeight: 44).padding(.horizontal, 6)
                 }
                 .glassButton().disabled(picked.isEmpty || preparing)
                 Spacer(minLength: 40)
                 if canWrite {
-                    Button { asking = gone } label: { Label("Delete (\(gone.count))", image: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
+                    Button { asking = gone } label: { Label(gone.isEmpty ? "Delete" : "Delete \(gone.count)", image: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
                         .glassButton(prominent: true, destructive: true).disabled(gone.isEmpty)
                 }
             }
@@ -310,7 +310,7 @@ private struct UploadRow: View {
                 switch upload.state {
                 case .waiting: Text("Waiting").font(.footnote).foregroundStyle(.secondary)
                 case .sending: Text("Uploading\u{2026}").font(.footnote).foregroundStyle(.secondary)
-                case .failed(let failure): Text(verbatim: failure.title).font(.footnote).foregroundStyle(.red)
+                case .failed(let failure): Text(verbatim: failure.title).font(.footnote).foregroundStyle(Theme.rose)
                 }
             }
         }
@@ -458,7 +458,7 @@ struct ZipContentsView: View {
     @State private var extractedViewer: AttachmentViewer?
 
     var body: some View {
-        List {
+        Panels {
             if failure != nil { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             ForEach(entries) { entry in
                 ZipEntryRow(entry: entry, busy: extracting == entry.id) { openEntry(entry) }

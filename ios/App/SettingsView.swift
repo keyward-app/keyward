@@ -8,17 +8,11 @@ struct SettingsView: View {
     @State private var fills = true
     @State private var picking = false
 
-    private func avatar(_ account: Account?, _ size: CGFloat) -> some View {
-        let email = account?.email ?? ""
-        return Text(verbatim: email.prefix(1).uppercased()).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size).background(Monogram.color(email), in: .circle).accessibilityHidden(true)
-    }
-
     var body: some View {
-        List {
+        Panels {
             Section {
                 VStack(spacing: 4) {
-                    avatar(model.account, 84).padding(.bottom, 6)
+                    Monogram(name: model.account?.email ?? "", size: 84).padding(.bottom, 6)
                     Text(verbatim: model.account?.email ?? "").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     Text(verbatim: model.account?.server.base.host() ?? "").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -30,7 +24,7 @@ struct SettingsView: View {
                 ForEach(model.profiles.filter { $0.slot != model.slot && !model.inDecoy }) { other in
                     Button { Task { await model.use(other) } } label: {
                         HStack(spacing: 14) {
-                            avatar(other.account, 36)
+                            Monogram(name: other.account.email, size: 36)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: other.account.email).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
                                 Text(verbatim: other.account.server.base.host() ?? "").font(.footnote).foregroundStyle(.secondary)
@@ -45,7 +39,7 @@ struct SettingsView: View {
                     ForEach(model.keepassFiles) { file in
                         Button { Task { await model.openKeePass(file) } } label: {
                             HStack(spacing: 14) {
-                                Image(decorative: "lock.doc.fill").foregroundStyle(.white).frame(width: 36, height: 36).background(.green.gradient, in: .circle)
+                                Monogram(name: file.name, icon: "lock.doc.fill", size: 36)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: file.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
                                     Text("KeePass, read only").font(.footnote).foregroundStyle(.secondary)
@@ -55,7 +49,7 @@ struct SettingsView: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(Press())
-                        .swipeActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(.red) }
+                        .swipeActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(Theme.danger) }
                         .contextMenu { Button("Remove from the list", image: .minusCircle, role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
                     }
                 }
@@ -91,7 +85,7 @@ struct SettingsView: View {
             }
             Section {
                 Button { Task { await model.lockByHand() } } label: { Label("Lock now", image: "lock") }
-                Button(role: .destructive) { leaving = true } label: { Label("Sign out", image: "rectangle.portrait.and.arrow.right").foregroundStyle(.red) }
+                Button(role: .destructive) { leaving = true } label: { Label("Sign out", image: "rectangle.portrait.and.arrow.right").foregroundStyle(Theme.rose) }
             }
         }
         .listSectionSpacing(.compact)
@@ -124,7 +118,7 @@ private struct UnlockingSettings: View {
     }
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 if let biometry = Shared.biometry() {
                     Toggle(isOn: Binding { model.biometricOn } set: { on in Task { await model.setBiometric(on) } }) {
@@ -182,7 +176,7 @@ private struct LookSettings: View {
     @AppStorage("icons", store: Shared.defaults) private var icons = true
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 Picker(selection: $appearance) {
                     Text("System").tag(Appearance.system)
@@ -195,11 +189,33 @@ private struct LookSettings: View {
                     Text(verbatim: "English").tag(Language.en)
                 } label: { Label("Language", image: "globe") }
             }
+            Section { palettes }
             Section {
                 Toggle(isOn: $icons) { Label("Site icons", image: "photo") }
             } footer: { Text("Icons come from your server, so it sees the addresses of your sites.") }
         }
         .page().spokenTitle("Look and language").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var palettes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Color scheme", image: "paintbrush")
+                Spacer()
+                Text(Look.shared.palette.title).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Palette.allCases.count), spacing: 0) {
+                ForEach(Palette.allCases) { palette in
+                    let chosen = Look.shared.palette == palette, colours = Colours(palette)
+                    Button { Look.shared.palette = palette } label: {
+                        Circle().fill(colours.main).frame(width: 30, height: 30).overlay { Circle().fill(colours.warm).frame(width: 11, height: 11) }
+                            .padding(4).background(chosen ? Theme.text.opacity(0.26) : .clear, in: .circle).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(Press()).accessibilityLabel(Text(palette.title)).accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: Look.shared.palette)
     }
 }
 
@@ -208,7 +224,7 @@ private struct ClipboardSettings: View {
     @AppStorage("clipboardShared", store: Shared.defaults) private var shared = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 Picker(selection: $seconds) {
                     Text("10 seconds").tag(10.0)
@@ -224,5 +240,20 @@ private struct ClipboardSettings: View {
             } footer: { Text("A copied password can then be pasted on a Mac or iPad with the same Apple Account.") }
         }
         .page().spokenTitle("Clipboard").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private extension Palette {
+    var title: LocalizedStringKey {
+        switch self {
+        case .mono: "Black and white"
+        case .graphite: "Graphite"
+        case .green: "Green"
+        case .sea: "Sea"
+        case .blue: "Blue"
+        case .indigo: "Indigo"
+        case .plum: "Plum"
+        case .wine: "Wine"
+        }
     }
 }

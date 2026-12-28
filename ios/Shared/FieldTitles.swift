@@ -1,3 +1,4 @@
+import KeywardKit
 import SwiftUI
 
 func fieldTitle(_ name: String) -> LocalizedStringKey {
@@ -32,5 +33,37 @@ func fieldTitle(_ name: String) -> LocalizedStringKey {
     case "keyFingerprint": "Fingerprint"
     case "privateKey": "Private key"
     default: LocalizedStringKey(name)
+    }
+}
+
+extension ItemKind {
+    var icon: String {
+        switch self {
+        case .login: "globe"
+        case .note: "doc.text"
+        case .card: "creditcard"
+        case .identity: "person.text.rectangle"
+        case .sshKey: "key.horizontal"
+        }
+    }
+
+    var single: LocalizedStringKey {
+        switch self {
+        case .login: "Login"
+        case .note: "Note"
+        case .card: "Card"
+        case .identity: "Identity"
+        case .sshKey: "SSH key"
+        }
+    }
+}
+
+extension Item {
+    /// `[Work] GitLab` reads as GitLab with a small "Work" under it.
+    var label: (title: String, tag: String?) {
+        guard name.hasPrefix("["), let end = name.firstIndex(of: "]") else { return (name, nil) }
+        let tag = name[name.index(after: name.startIndex)..<end].trimmingCharacters(in: .whitespaces)
+        let title = name[name.index(after: end)...].trimmingCharacters(in: .whitespaces)
+        return tag.isEmpty || title.isEmpty ? (name, nil) : (title, tag)
     }
 }

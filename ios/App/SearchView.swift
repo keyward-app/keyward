@@ -103,7 +103,7 @@ struct SearchView: View {
             if found.isEmpty {
                 ContentUnavailableView.search(text: typed).frame(maxHeight: .infinity)
             } else {
-                List { ForEach(found) { ItemRowLink(item: $0) } }.listStyle(.insetGrouped).contentMargins(.top, 8, for: .scrollContent)
+                Panels { ForEach(found) { ItemRowLink(item: $0) } }.contentMargins(.top, 8, for: .scrollContent)
             }
         }
     }
@@ -123,13 +123,13 @@ struct SearchView: View {
             tags.append(hint.tag)
         } label: {
             HStack(spacing: 6) {
-                Image(decorative: hint.tag.icon).font(.footnote).foregroundStyle(Theme.accent)
+                Image(decorative: hint.tag.icon).font(.footnote).foregroundStyle(.secondary)
                 Text(verbatim: hint.tag.name).lineLimit(1).frame(maxWidth: 180).fixedSize()
                 if let organization = organization(hint.tag) { Text(verbatim: organization).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 110).fixedSize() }
                 Text(hint.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
             }
             .font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 40)
-            .background(Theme.cell, in: .capsule).frame(minHeight: 44).contentShape(.rect)
+            .background { Capsule().fill(Theme.cell).panelShadow() }.frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(Press()).foregroundStyle(.primary)
     }
