@@ -7,8 +7,14 @@ struct BrandScene: View {
     let name: Name
     var width: CGFloat = 176
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        // The largest text needs the room: the button would go under the keyboard.
+        if !type.isAccessibilitySize { drawing }
+    }
+
+    private var drawing: some View {
         Canvas { context, space in
             context.scaleBy(x: space.width / 192, y: space.width / 192)
             context.translateBy(x: -24, y: -12)
