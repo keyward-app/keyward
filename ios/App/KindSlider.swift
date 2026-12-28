@@ -20,8 +20,9 @@ struct KindSlider: View {
                 ForEach(kinds, id: \.self) { kind in
                     HStack(spacing: 7) {
                         Image(decorative: kind.icon).font(.system(size: 15, weight: .medium))
-                        if kind == chosen { Text(kind.single).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
+                        if kind == chosen { Text(kind.short).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                     }
+                    .padding(.horizontal, kind == chosen ? 10 : 0)
                     .foregroundStyle(kind == chosen ? Theme.mainOn : Theme.dim)
                     .frame(width: side(kind == chosen, width), height: Self.height - Self.inset * 2).contentShape(.rect)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Text(kind.single))
@@ -77,6 +78,11 @@ struct KindSlider: View {
         guard kind != chosen else { return }
         withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.3, bounce: 0.1)) { chosen = kind }
     }
+}
+
+private extension ItemKind {
+    /// Fits beside the icon in every language.
+    var short: LocalizedStringKey { self == .identity ? "Identity (short)" : single }
 }
 
 private extension View {

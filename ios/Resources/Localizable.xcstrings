@@ -1691,6 +1691,22 @@
         }
       }
     },
+    "Identity (short)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identity"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Личные"
+          }
+        }
+      }
+    },
     "If you are forced to open the vault, type or name this code instead of the PIN or password. The real vaults are erased without a word, and the false one opens. If your PIN has 6 digits, make this 6 digits too, so that it looks the same.": {
       "localizations": {
         "ru": {
