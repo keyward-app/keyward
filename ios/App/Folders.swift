@@ -28,6 +28,15 @@ enum Place: Hashable {
         }
     }
 
+    var icon: String {
+        switch self {
+        case .all, .loose: "tray"
+        case .folder: "folder"
+        case .collection: "square.3.layers.3d"
+        case .trash: "trash"
+        }
+    }
+
     var folderID: String? {
         switch self {
         case .folder(let named), .collection(let named): named.id
@@ -142,7 +151,7 @@ struct FoldersView: View {
 
     var body: some View {
         let space = model.space, snapshot = model.snapshot, tiles = model.folderTiles, loose = model.loose.count
-        List {
+        Panels {
             if space.ownsFolders {
                 Section {
                     ForEach(tiles.filter { $0.folder?.organizationID == nil && $0.folder != nil }) { row($0) }
@@ -376,43 +385,27 @@ struct FolderCell: View {
     var swaying = false
     @Environment(AppModel.self) private var model
 
-    private static let size = IconShape.size, small: CGFloat = 21, gap: CGFloat = 6
+    private static let size = IconShape.size, small: CGFloat = 18, gap: CGFloat = 4
 
     var body: some View {
         TileCell(title: tile.name, tag: tile.tag) {
             Group {
-                if tile.items.count == 1 { ItemIcon(item: tile.items[0], size: Self.small * 2 + Self.gap, flat: true) }
+                if tile.items.count == 1 { ItemIcon(item: tile.items[0], size: Self.small * 2 + Self.gap) }
                 else {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.small), spacing: Self.gap), count: 2), spacing: Self.gap) {
-                        ForEach(tile.items.prefix(4)) { ItemIcon(item: $0, size: Self.small, flat: true) }
+                        ForEach(tile.items.prefix(4)) { ItemIcon(item: $0, size: Self.small) }
                     }
                 }
             }
-            .padding(Self.gap).frame(width: Self.size, height: Self.size, alignment: .topLeading)
+            .frame(width: Self.small * 2 + Self.gap, height: Self.small * 2 + Self.gap, alignment: .topLeading).frame(width: Self.size, height: Self.size)
             .overlay { if tile.items.isEmpty { Image(decorative: "folder").font(.title2).foregroundStyle(.tertiary) } }
-            .background(targeted ? Theme.accent.opacity(0.45) : .clear, in: .rect(cornerRadius: Self.size * 0.24))
-            .background { Lens(corner: Self.size * 0.24) }
-            .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22, flat: true).offset(x: 6, y: 6) } }
+            .background { Circle().fill(targeted ? Theme.main : Theme.cell).panelShadow() }
+            .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22).background(Theme.cell, in: .circle).offset(x: 6, y: 6) } }
             .scaleEffect(targeted ? 1.12 : 1).animation(.easeOut(duration: 0.16), value: targeted)
         }
         .sways(swaying, seed: tile.name.hashValue & 0xff)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Folder \(tile.name)")).accessibilityValue(Text(verbatim: ([tile.items.count.formatted()] + tile.path).joined(separator: ", ")))
-    }
-}
-
-/// A clear lens: the page is seen through the middle, the light gathers along the edge.
-/// Not the system's glass: on a light page it is all but white, and turned, it swells to the box around it, so a swaying folder pulses.
-private struct Lens: View {
-    let corner: CGFloat
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: corner), dark = scheme == .dark
-        shape.fill(.white.opacity(dark ? 0.06 : 0.16))
-            .overlay { shape.stroke(.white.opacity(dark ? 0.28 : 0.9), lineWidth: 7).blur(radius: 4).clipShape(shape) }
-            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.7 : 1), .white.opacity(dark ? 0.12 : 0.5), .white.opacity(dark ? 0.45 : 1)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8) }
-            .background { if !dark { shape.stroke(Color(red: 0.1, green: 0.15, blue: 0.35).opacity(0.22), lineWidth: 1).blur(radius: 1) } }
     }
 }
 
@@ -426,17 +419,17 @@ struct TrashZone: View {
             ZStack {
                 HStack(spacing: -7) {
                     ForEach(Array(items.prefix(3).enumerated()), id: \.element.id) { at, item in
-                        ItemIcon(item: item, size: 22, flat: true).rotationEffect(.degrees(Double(at - 1) * 14)).offset(y: at == 1 ? -3 : 0)
+                        ItemIcon(item: item, size: 22).rotationEffect(.degrees(Double(at - 1) * 14)).offset(y: at == 1 ? -3 : 0)
                     }
                 }
                 .offset(y: targeted ? -24 : -17)
-                Image(decorative: "trash.fill").font(.system(size: 34)).foregroundStyle(targeted ? .white : .red)
+                Image(decorative: "trash.fill").font(.system(size: 34)).foregroundStyle(targeted ? .white : Theme.rose)
             }
             .scaleEffect(targeted ? 1.15 : 1).padding(.top, items.isEmpty ? 0 : 16)
             Text("Move to trash").font(.footnote.weight(.medium)).foregroundStyle(targeted ? .white : .primary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(targeted ? .red : .red.opacity(0.12), in: .rect(cornerRadius: 28))
+        .background(targeted ? Theme.danger : Theme.wrong, in: .rect(cornerRadius: 28))
         .background(Theme.cell, in: .rect(cornerRadius: 28))
         .animation(.easeOut(duration: 0.16), value: targeted).accessibilityHidden(true)
     }
@@ -464,7 +457,7 @@ struct FolderPanel: View {
                 }
                 Group {
                     if tile.items.isEmpty {
-                        ContentUnavailableView("Nothing here", image: "folder").frame(height: 220)
+                        Empty("Nothing here").frame(height: 220)
                     } else {
                         ScrollView {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: Self.columns), spacing: 0) {
@@ -505,7 +498,8 @@ struct PlaceRow: View {
 
     var body: some View {
         NavigationLink { PlaceView(place: place) } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Image(decorative: place.icon).foregroundStyle(.secondary).frame(width: 26)
                 place.title
                 Spacer()
                 Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()

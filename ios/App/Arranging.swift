@@ -119,7 +119,7 @@ struct RemoveBadge: View {
     var body: some View {
         Button { asking = true } label: {
             Image(decorative: "minus").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.rose)
-                .frame(width: 23, height: 23).background { Circle().fill(Theme.cell).iconGlass(corner: 11.5).tileShadow() }
+                .frame(width: 23, height: 23).background { Circle().fill(Theme.cell).panelShadow() }
                 .frame(width: 40, height: 40).contentShape(.rect)
         }
         .buttonStyle(Press()).accessibilityLabel(Text("Move to trash")).accessibilityValue(Text(verbatim: item.name))

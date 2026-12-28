@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct TransferView: View {
     var body: some View {
-        List {
+        Panels {
             Section {
                 NavigationLink { ExportView() } label: { Label("Export", image: "square.and.arrow.up") }
             } footer: {
@@ -46,11 +46,11 @@ private struct ExportView: View {
     @State private var saved = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 Toggle(isOn: $locked) { Label("Lock with a password", image: "lock.doc") }
             } footer: {
-                if !locked { Text("Whoever gets this file reads every password in it. Delete it as soon as it is used.").foregroundStyle(.red) }
+                if !locked { Text("Whoever gets this file reads every password in it. Delete it as soon as it is used.").foregroundStyle(Theme.rose) }
             }
             if locked {
                 Section {
@@ -119,7 +119,7 @@ private struct ImportFileView: View {
     @State private var done = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 Button { choosing = true } label: { Label("Choose a file", image: "folder") }
                 if file != nil { Text(verbatim: name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }

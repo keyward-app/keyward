@@ -13,12 +13,12 @@ struct GeneratorView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Unseen(captured ? "••••••••••" : password, touchable: true).font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
+            Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
             VStack(spacing: 6) {
                 HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.title3.weight(.semibold)).monospacedDigit() }
-                Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).accessibilityLabel(Text("Length"))
+                Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).tint(Theme.accent).accessibilityLabel(Text("Length"))
             }
             .padding(18).card()
             HStack(spacing: 10) {
@@ -44,7 +44,7 @@ struct GeneratorView: View {
 
     private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
-            Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? .white : .primary)
+            Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? Theme.mainOn : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
                 .background(on.wrappedValue ? Theme.main : Theme.cell, in: .capsule)
         }

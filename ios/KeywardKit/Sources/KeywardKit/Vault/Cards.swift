@@ -2,7 +2,7 @@ import Foundation
 
 /// The payment system of a card, told by its first digits on the device.
 public enum CardNetwork: String, CaseIterable, Sendable {
-    case visa, mastercard, amex, mir, maestro, unionpay, jcb, diners, discover, elo, rupay, troy
+    case visa, mastercard, amex, mir, maestro, unionpay, jcb, diners, discover, elo, rupay, troy, hipercard, bancontact
 
     /// Ranges of the first six digits. The first that fits wins, so the narrow ones stand first.
     private static let ranges: [(CardNetwork, [ClosedRange<Int>])] = [
@@ -28,7 +28,7 @@ public enum CardNetwork: String, CaseIterable, Sendable {
         self = found.0
     }
 
-    /// By the name in the card's own field, when the number says nothing.
+    /// By the name in the card's own field.
     init?(brand: String) {
         let name = brand.lowercased().filter(\.isLetter)
         switch name {
@@ -36,6 +36,10 @@ public enum CardNetwork: String, CaseIterable, Sendable {
         case "мир": self = .mir
         case "dinersclub": self = .diners
         case "chinaunionpay": self = .unionpay
+        // "Visa Debit", "World Mastercard".
+        case _ where name.contains("visa"): self = .visa
+        case _ where name.contains("mastercard"): self = .mastercard
+        case _ where name.contains("maestro"): self = .maestro
         default: self.init(rawValue: name)
         }
     }
@@ -75,8 +79,9 @@ struct BankList: Sendable {
 }
 
 extension Item {
+    /// By what is written down, as in the web client, else by the number.
     public var cardNetwork: CardNetwork? {
         guard kind == .card else { return nil }
-        return value("number").flatMap(CardNetwork.init(number:)) ?? value("brand").flatMap(CardNetwork.init(brand:))
+        return value("brand").flatMap(CardNetwork.init(brand:)) ?? value("number").flatMap(CardNetwork.init(number:))
     }
 }

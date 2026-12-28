@@ -179,7 +179,7 @@ private struct KeePassUnlock: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(spacing: 10) {
-                Monogram(name: session.name, icon: "lock.doc", size: 72)
+                Monogram(name: session.name, icon: "lock.doc", size: 96, main: true)
                 Text(verbatim: session.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).truncationMode(.middle)
                 Text("Read only").font(.footnote).foregroundStyle(.secondary)
             }
@@ -262,7 +262,7 @@ private struct KeePassList: View {
 
     var body: some View {
         let listing = listing
-        List {
+        Panels {
             ForEach(listing.sections, id: \.title) { section in
                 Section(section.title.isEmpty ? String(spoken: "No group") : section.title) { rows(section.entries) }
             }
@@ -272,9 +272,9 @@ private struct KeePassList: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         .overlay {
             if file.entries.isEmpty {
-                ContentUnavailableView("This file has no entries", image: "tray")
+                Empty("This file has no entries")
             } else if listing.sections.isEmpty, listing.trash.isEmpty {
-                ContentUnavailableView.search(text: query)
+                Empty("Nothing found for “\(query)”", scene: .nothing)
             }
         }
         .toolbar {
@@ -331,7 +331,7 @@ private struct KeePassEntryView: View {
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 10) {
-                Monogram(name: entry.title ?? "", size: 84)
+                Monogram(name: entry.title ?? "", size: 96, main: true)
                 Text(verbatim: entry.title ?? String(spoken: "Untitled")).font(.title.weight(.bold)).multilineTextAlignment(.center)
                 if !entry.group.isEmpty { Text(verbatim: entry.group).font(.subheadline).foregroundStyle(.secondary) }
             }
@@ -394,7 +394,7 @@ private struct KeePassEntryView: View {
 
     private func note(_ text: LocalizedStringKey, icon: String, red: Bool = false) -> some View {
         HStack(spacing: 12) {
-            Image(decorative: icon).foregroundStyle(red ? .red : Theme.accent).frame(width: 26)
+            Image(decorative: icon).foregroundStyle(red ? Theme.rose : Theme.accent).frame(width: 26)
             Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14).background(red ? Theme.wrong : Theme.cell, in: .rect(cornerRadius: Theme.control))

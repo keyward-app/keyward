@@ -10,7 +10,7 @@ struct OrganizationsView: View {
 
     var body: some View {
         let organizations = model.snapshot?.organizations ?? []
-        List {
+        Panels {
             Section {
                 ForEach(organizations) { organization in
                     NavigationLink { OrganizationView(id: organization.id, deleting: $deleting) } label: {
@@ -23,7 +23,7 @@ struct OrganizationsView: View {
                         }
                     }
                     .swipeActions(allowsFullSwipe: false) {
-                        if organization.isOwned { Button("Delete", image: .trash) { deleting = organization }.tint(.red) }
+                        if organization.isOwned { Button("Delete", image: .trash) { deleting = organization }.tint(Theme.danger) }
                     }
                 }
                 Button { creating = true } label: { Label("New organization", image: "plus") }
@@ -69,11 +69,11 @@ private struct OrganizationItems: View {
     var body: some View {
         let items = model.snapshot?.items.filter { $0.organizationID == organization.id && held?($0) != 0 && (query.isEmpty || $0.matches(query)) } ?? []
         let trashed = items.filter(\.isTrashed)
-        List {
+        Panels {
             Section { ForEach(items.filter { !$0.isTrashed }) { row($0) } }
             if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "tray") } }
+        .overlay { if items.isEmpty { Empty("Nothing here") } }
         .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }
@@ -116,7 +116,7 @@ private struct MoveItemsView: View {
 
     var body: some View {
         let items = model.movable(from: organization), places = model.destinations.filter { $0.collection?.organizationID != organization.id }
-        List {
+        Panels {
             Section {
                 Picker("Where to", selection: $target) {
                     ForEach(places) { Text(verbatim: $0.name).tag($0.id) }
@@ -186,7 +186,7 @@ private struct NewOrganization: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 Section {
                     TextField("Name", text: $name).focused($typing).submitLabel(.done).onSubmit { create() }.disabled(busy)
                 } footer: {
@@ -232,7 +232,7 @@ private struct DeleteOrganization: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Panels {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: organization.name, size: 56)

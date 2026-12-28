@@ -20,9 +20,10 @@ struct KindSlider: View {
                 ForEach(kinds, id: \.self) { kind in
                     HStack(spacing: 7) {
                         Image(decorative: kind.icon).font(.system(size: 15, weight: .medium))
-                        if kind == chosen { Text(kind.single).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
+                        if kind == chosen { Text(kind.short).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                     }
-                    .foregroundStyle(kind == chosen ? Theme.accent : .secondary)
+                    .padding(.horizontal, kind == chosen ? 10 : 0)
+                    .foregroundStyle(kind == chosen ? Theme.mainOn : Theme.dim)
                     .frame(width: side(kind == chosen, width), height: Self.height - Self.inset * 2).contentShape(.rect)
                     .accessibilityElement(children: .ignore).accessibilityLabel(Text(kind.single))
                     .accessibilityAddTraits(kind == chosen ? [.isButton, .isSelected] : .isButton)
@@ -32,7 +33,7 @@ struct KindSlider: View {
             .background(alignment: .leading) {
                 if let active {
                     let x = CGFloat(active) * side(false, width)
-                    Capsule().fill(Theme.accent.opacity(0.14)).opacity(sliding ? 0 : 1).frame(width: side(true, width)).offset(x: x).transition(.opacity)
+                    Capsule().fill(Theme.main).opacity(sliding ? 0 : 1).frame(width: side(true, width)).offset(x: x).transition(.opacity)
                     // Under the finger a drop of glass a little larger than the bar, as in the system's tab bar. Below the words: glass over them blurs them.
                     if sliding { Color.clear.frame(width: side(true, width) + 10, height: Self.height + 8).lens().offset(x: x - 5).transition(.opacity) }
                 }
@@ -79,8 +80,13 @@ struct KindSlider: View {
     }
 }
 
+private extension ItemKind {
+    /// Fits beside the icon in every language.
+    var short: LocalizedStringKey { self == .identity ? "Identity (short)" : single }
+}
+
 private extension View {
     @ViewBuilder func lens() -> some View {
-        if #available(iOS 26, *) { glassEffect(.clear.tint(Theme.accent.opacity(0.18)), in: .capsule) } else { background(Theme.accent.opacity(0.22), in: .capsule) }
+        if #available(iOS 26, *) { glassEffect(.regular.tint(Theme.main), in: .capsule) } else { background(Theme.main, in: .capsule) }
     }
 }

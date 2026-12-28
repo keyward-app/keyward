@@ -27,7 +27,7 @@ struct PasskeysView: View {
     var body: some View {
         let entries = entries, free = entries.filter(\.free)
         let broken = query.isEmpty ? model.items.filter { $0.hasPasskey && $0.passkeys.isEmpty } : []
-        List {
+        Panels {
             Section {
                 ForEach(entries) { entry in
                     Group {
@@ -44,7 +44,7 @@ struct PasskeysView: View {
                         }
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if entry.free, selected == nil { Button("Delete", image: .trash) { asking = [entry] }.tint(.red) }
+                        if entry.free, selected == nil { Button("Delete", image: .trash) { asking = [entry] }.tint(Theme.danger) }
                     }
                 }
             }
@@ -54,7 +54,7 @@ struct PasskeysView: View {
         }
         .overlay {
             if entries.isEmpty, broken.isEmpty {
-                ContentUnavailableView("No passkeys", image: "person.badge.key", description: Text("Create one on a site and choose keyward to keep it."))
+                Empty("No passkeys", detail: Text("Create one on a site and choose keyward to keep it."))
             }
         }
         .page().navigationTitle("Passkeys").navigationBarTitleDisplayMode(.inline)
@@ -75,7 +75,7 @@ struct PasskeysView: View {
         .safeAreaInset(edge: .bottom) {
             if let selected {
                 let chosen = free.filter { selected.contains($0.id) }
-                Button { asking = chosen } label: { Label("Delete (\(chosen.count))", image: "trash").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                Button { asking = chosen } label: { Label(chosen.isEmpty ? "Delete" : "Delete \(chosen.count)", image: "trash").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
                     .glassButton(prominent: true, destructive: true).disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
             }
         }

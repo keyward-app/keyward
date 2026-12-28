@@ -38,7 +38,7 @@ struct KeywardApp: App {
                 }
             }
             .fullScreenCover(item: $model.keepass, onDismiss: model.closeKeePass) { KeePassSheet(session: $0) }
-            .environment(model)
+            .environment(model).paletteTint()
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
             // Curly quotes and long dashes would silently change a password typed with the eye open.
@@ -98,7 +98,7 @@ private final class TouchWatch: UIGestureRecognizer {
         guard window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
-        cover.rootViewController = UIHostingController(rootView: Backdrop().overlay { BrandMark(size: 72) })
+        cover.rootViewController = UIHostingController(rootView: Backdrop().overlay { BrandMark(size: 96) })
         cover.isHidden = false
         window = cover
     }
@@ -110,12 +110,13 @@ struct MainView: View {
     var body: some View {
         @Bindable var model = model
         TabView {
-            Tab("Vault", image: "square.grid.2x2") { NavigationStack { HomeView() } }
-            Tab("Codes", image: "clock") { NavigationStack { CodesView() } }
-            Tab("Passkeys", image: "person.badge.key") { NavigationStack { PasskeysView() } }
-            Tab("Files", image: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } } }
-            Tab(role: .search) { NavigationStack { SearchView() } }
+            Tab("Vault", image: "square.grid.2x2") { NavigationStack { HomeView() }.paletteTint() }
+            Tab("Codes", image: "clock") { NavigationStack { CodesView() }.paletteTint() }
+            Tab("Passkeys", image: "person.badge.key") { NavigationStack { PasskeysView() }.paletteTint() }
+            Tab("Files", image: "paperclip") { NavigationStack { AttachmentsScreen(item: nil) { $0() } }.paletteTint() }
+            Tab(role: .search) { NavigationStack { SearchView() }.paletteTint() }
         }
+        .tint(Theme.accent)
         .sheet(isPresented: $model.offersBiometric) {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry) }
         }

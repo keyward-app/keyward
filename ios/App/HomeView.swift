@@ -1,28 +1,6 @@
 import KeywardKit
 import SwiftUI
 
-extension ItemKind {
-    var icon: String {
-        switch self {
-        case .login: "globe"
-        case .note: "doc.text"
-        case .card: "creditcard"
-        case .identity: "person.text.rectangle"
-        case .sshKey: "key.horizontal"
-        }
-    }
-
-    var single: LocalizedStringKey {
-        switch self {
-        case .login: "Login"
-        case .note: "Note"
-        case .card: "Card"
-        case .identity: "Identity"
-        case .sshKey: "SSH key"
-        }
-    }
-}
-
 struct NewItemMenu: View {
     let place: Place
     @Binding var new: EditorSeed?
@@ -41,18 +19,6 @@ struct NewItemMenu: View {
             if let generate { Button("Generate a password", image: .wandAndStars, action: generate) }
         } label: { Image("plus") }
         .accessibilityLabel(Text("New item"))
-    }
-}
-
-extension ItemKind {
-    var color: Color {
-        switch self {
-        case .login: .blue
-        case .note: .orange
-        case .card: .green
-        case .identity: .purple
-        case .sshKey: .gray
-        }
     }
 }
 
@@ -200,8 +166,8 @@ struct HomeView: View {
                     Group {
                         if !cells.isEmpty { GeometryReader { pages(cells, folders, $0.size.height) } }
                         else if model.items.isEmpty {
-                            ContentUnavailableView("The vault is empty", image: "lock.square", description: Text("Add the first item with the plus button."))
-                        } else { ContentUnavailableView("Nothing here", image: "tray") }
+                            Empty("The vault is empty", scene: .locked, detail: Text("Add the first item with the plus button."))
+                        } else { Empty("Nothing here") }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // As tall as the trash that comes up here.
@@ -339,7 +305,7 @@ struct ItemTile: View {
                 let provider = NSItemProvider()
                 provider.register(ItemDrag(id: item.id))
                 return provider
-            } preview: { ItemIcon(item: item, size: IconShape.size, flat: true).contentShape(.dragPreview, IconShape()).environment(model) }
+            } preview: { ItemIcon(item: item, size: IconShape.size).contentShape(.dragPreview, IconShape()).environment(model) }
     }
 }
 
@@ -357,17 +323,41 @@ struct ItemMenu: View {
         }
         if !item.isTrashed {
             MoveMenu(item: item)
-            if item.canEdit { Button("Move to trash", image: .trash, role: .destructive) { model.move(item, .trash) } }
         }
     }
 }
 
-/// A plain item row for Sections; the List draws the chevron and separators.
+/// A plain item row for Sections; the List draws the chevron and separators. A swipe to the left shows the button of the trash.
 struct ItemRowLink: View {
     let item: Item
+    @Environment(AppModel.self) private var model
+    @State private var asking: (() -> Void)?
+    @State private var copied = Copied()
+
     var body: some View {
-        // Not by value: from a screen that was itself opened by a plain link such a link does nothing.
-        NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
+        HStack(spacing: 4) {
+            // Not by value: from a screen that was itself opened by a plain link such a link does nothing.
+            NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.navigationLinkIndicatorVisibility(.hidden)
+            // The most frequent action, without opening the item.
+            if item.kind == .login, !item.isTrashed, item.canViewPassword {
+                Button { if item.needsReprompt { asking = copy } else { copy() } } label: {
+                    Image(decorative: copied.on ? "checkmark" : "doc.on.doc").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.borderless).padding(.trailing, -10)
+                .accessibilityLabel(Text(copied.on ? "Copied" : "Copy password")).accessibilityValue(Text(verbatim: item.name))
+            }
+        }
+        .contextMenu { ItemMenu(item: item) }
+        .swipeActions {
+            if item.canEdit, !item.isTrashed { Button("Move to trash", image: .trash) { model.move(item, .trash) }.tint(Theme.danger) }
+        }
+        .asksPassword($asking)
+    }
+
+    private func copy() {
+        guard let password = item.value("password"), !password.isEmpty else { return }
+        Shared.copy(password)
+        copied.note()
     }
 }
 
@@ -376,10 +366,9 @@ struct ItemRows: View {
 
     var body: some View {
         if items.isEmpty {
-            ContentUnavailableView("Nothing here", image: "tray").frame(maxWidth: .infinity, maxHeight: .infinity)
+            Empty("Nothing here").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            List { ForEach(items) { ItemRowLink(item: $0) } }
-                .listStyle(.insetGrouped)
+            Panels { ForEach(items) { ItemRowLink(item: $0) } }
         }
     }
 }
@@ -390,8 +379,8 @@ struct ItemRow: View {
         HStack(spacing: 12) {
             ItemIcon(item: item)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.name).lineLimit(1)
-                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                Text(verbatim: item.name).fontWeight(.medium).lineLimit(1)
+                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             if item.hasPasskey { Image(decorative: "person.badge.key").foregroundStyle(.secondary).accessibilityLabel(Text("Has a passkey")) }
@@ -430,42 +419,32 @@ struct CodesView: View {
         let items = model.items.filter(\.hasTOTP)
         Group {
             if items.isEmpty {
-                ContentUnavailableView("No one-time codes", image: "clock", description: Text("Scan a site's QR code, or the export from Google Authenticator."))
+                Empty("No one-time codes", detail: Text("Scan a site's QR code, or the export from Google Authenticator."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(items) { item in
-                            HStack(spacing: 14) {
-                                ItemIcon(item: item, size: 48)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(verbatim: item.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                    if item.needsReprompt { NavigationLink("Open the item to see the code", value: item.id).frame(minHeight: 44) }
-                                    else if let totp = item.totp { CodeLine(totp: totp) }
-                                    else { NavigationLink("The secret cannot be read. Open the item", value: item.id).frame(minHeight: 44) }
-                                }
+                Panels {
+                    ForEach(items) { item in
+                        HStack(spacing: 14) {
+                            ItemIcon(item: item)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(verbatim: item.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                if item.needsReprompt { link("Open the item to see the code", item) }
+                                else if let totp = item.totp { CodeLine(totp: totp) }
+                                else { link("The secret cannot be read. Open the item", item) }
                             }
-                            .padding(.horizontal, 16).padding(.vertical, 10).card()
                         }
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 8)
                 }
             }
         }
-        .page().spokenTitle("Codes").refreshable { await model.sync() }
+        .page().spokenTitle("Codes").navigationBarTitleDisplayMode(.inline).refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
         .toolbar { Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
         .scansCodes(isPresented: $scanning)
     }
-}
 
-extension Item {
-    /// `[Work] GitLab` reads as GitLab with a small "Work" under it.
-    var label: (title: String, tag: String?) {
-        guard name.hasPrefix("["), let end = name.firstIndex(of: "]") else { return (name, nil) }
-        let tag = name[name.index(after: name.startIndex)..<end].trimmingCharacters(in: .whitespaces)
-        let title = name[name.index(after: end)...].trimmingCharacters(in: .whitespaces)
-        return tag.isEmpty || title.isEmpty ? (name, nil) : (title, tag)
+    private func link(_ title: LocalizedStringKey, _ item: Item) -> some View {
+        NavigationLink(title, value: item.id).frame(minHeight: 44)
     }
 }
 
@@ -473,6 +452,8 @@ struct EditorSeed: Identifiable { let id = UUID(); let draft: ItemDraft }
 
 struct CodeLine: View {
     let totp: TOTP
+    /// On the main card, larger than in a list.
+    var onMain = false
     @Environment(\.isSceneCaptured) private var captured
 
     var body: some View {
@@ -480,14 +461,16 @@ struct CodeLine: View {
             let code = totp.code(at: context.date), left = totp.remaining(at: context.date)
             Button { Shared.copy(code) } label: {
                 HStack {
-                    Unseen(captured ? "••• •••" : totp.steam ? code : code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))
-                        .font(.kwCode).lineLimit(1).minimumScaleFactor(0.6)
+                    Unseen {
+                        Text(verbatim: captured ? "••• •••" : totp.steam ? code : code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))
+                            .font(onMain ? .kwHeroCode : .kwCode).foregroundStyle(onMain ? Theme.mainOn : Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                    }
                     Spacer()
-                    Text(verbatim: "\(Int(left.rounded(.up)))").font(.footnote.weight(.semibold)).monospacedDigit()
+                    Text(Int(left.rounded(.up)), format: .number).font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(ring(left)).padding(5)
                         .frame(width: 34, height: 34)
                         .background {
-                            Circle().stroke(Color(.tertiarySystemFill), lineWidth: 3)
-                            Circle().trim(from: 0, to: left / Double(totp.period)).stroke(left <= 5 ? .red : Theme.accent, style: .init(lineWidth: 3, lineCap: .round))
+                            Circle().stroke(onMain ? Theme.mainInner : Theme.fill, lineWidth: 3)
+                            Circle().trim(from: 0, to: left / Double(totp.period)).stroke(ring(left), style: .init(lineWidth: 3, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                         }
                 }
@@ -495,5 +478,10 @@ struct CodeLine: View {
             }
             .buttonStyle(Press()).accessibilityLabel(Text("Copy code")).accessibilityValue(Text(verbatim: code))
         }
+    }
+
+    private func ring(_ left: Double) -> Color {
+        if onMain { return left <= 5 ? Theme.mainRose : Theme.warm }
+        return left <= 5 ? Theme.rose : Theme.accent
     }
 }

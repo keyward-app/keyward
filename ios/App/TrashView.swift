@@ -11,7 +11,7 @@ struct TrashView: View {
 
     var body: some View {
         let items = model.trash.filter { query.isEmpty || $0.matches(query) }, own = items.filter(\.canEdit)
-        List {
+        Panels {
             ForEach(items) { item in
                 Group {
                     if let selected {
@@ -27,14 +27,14 @@ struct TrashView: View {
                     } else { ItemRowLink(item: item) }
                 }
                 .swipeActions(edge: .leading) {
-                    if item.canEdit, selected == nil { Button("Restore", image: .arrowUturnBackward) { model.move(item, .restore) }.tint(.green) }
+                    if item.canEdit, selected == nil { Button("Restore", image: .arrowUturnBackward) { model.move(item, .restore) }.tint(Theme.main) }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if item.canEdit, selected == nil { Button("Delete forever", image: .trash) { asking = [item] }.tint(.red) }
+                    if item.canEdit, selected == nil { Button("Delete forever", image: .trash) { asking = [item] }.tint(Theme.danger) }
                 }
             }
         }
-        .overlay { if items.isEmpty { ContentUnavailableView("Nothing here", image: "trash") } }
+        .overlay { if items.isEmpty { Empty("Nothing here") } }
         .page().navigationTitle("Trash").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(selected != nil)
         .searchable(text: $query, prompt: "Name, login or site")
@@ -60,11 +60,11 @@ struct TrashView: View {
                 let chosen = own.filter { selected.contains($0.id) }
                 HStack {
                     Button { withAnimation { chosen.forEach { model.move($0, .restore) }; self.selected = nil } } label: {
-                        Label("Restore (\(chosen.count))", image: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6)
+                        Label(chosen.isEmpty ? "Restore" : "Restore \(chosen.count)", image: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6)
                     }
                     .glassButton(prominent: true)
                     Spacer(minLength: 40)
-                    Button { asking = chosen } label: { Image("trash").font(.title3).foregroundStyle(chosen.isEmpty ? Color.secondary : .red).frame(width: 44, height: 44) }
+                    Button { asking = chosen } label: { Image("trash").font(.title3).foregroundStyle(chosen.isEmpty ? Theme.dim : Theme.rose).frame(width: 44, height: 44) }
                         .glassButton(circle: true).accessibilityLabel(Text("Delete forever"))
                 }
                 .disabled(chosen.isEmpty).padding(.horizontal, 20).padding(.bottom, 8)

@@ -12,7 +12,7 @@ struct EditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Panels(form: true) {
                 if draft.original == nil, let organization { Section { destination(organization) } }
                 Section {
                     Field(title: "Name", text: $draft.name, boxed: false)
@@ -69,7 +69,7 @@ struct EditorView: View {
 
     private func more(_ title: LocalizedStringKey, _ icon: String, _ count: Int, @ViewBuilder _ form: @escaping () -> some View) -> some View {
         NavigationLink {
-            Form { form() }
+            Panels(form: true) { form() }
                 .page().scrollDismissesKeyboard(.interactively).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
@@ -110,7 +110,7 @@ struct EditorView: View {
     }
 
     private func removal(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
-        Button(role: .destructive, action: action) { Label(title, image: "trash").foregroundStyle(.red) }
+        Button(role: .destructive, action: action) { Label(title, image: "trash").foregroundStyle(Theme.rose) }
     }
 
     private var organization: Snapshot.Named? { model.snapshot?.organizations.first { $0.id == draft.organizationID } }

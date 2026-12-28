@@ -59,7 +59,7 @@ private struct WordGrid<Cell: View>: View {
                     cell(i).font(.body.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 8).frame(minHeight: 44)
-                .background(highlighted(i) ? Theme.accent.opacity(0.15) : Theme.cell, in: .rect(cornerRadius: 8))
+                .background(highlighted(i) ? Theme.fill : Theme.cell, in: .capsule)
             }
         }
         .privacySensitive()
@@ -319,28 +319,27 @@ struct RecoveryGateView: View {
     @State private var sheet: RecoverySheet?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Spacer()
-            BrandMark(size: 48).accessibilityHidden(true)
-            if let state = model.recovery, state.status == .pending {
-                Text("Your recovery phrase is not checked yet").font(.kwTitle)
-                Text(state.id == nil
-                     ? "Type it once from your paper, so that you know it opens your vault."
-                     : "Type the new one once from your paper. Until then the phrase you checked before works too, so keep both papers.")
-                    .foregroundStyle(.secondary)
+        let pending = model.recovery.flatMap { $0.status == .pending ? $0 : nil }
+        Gate(scene: .phrase, title: pending == nil ? "Create your recovery phrase" : "Your recovery phrase is not checked yet") {
+            Group {
+                if let pending {
+                    Text(pending.id == nil
+                         ? "Type it once from your paper, so that you know it opens your vault."
+                         : "Type the new one once from your paper. Until then the phrase you checked before works too, so keep both papers.")
+                } else {
+                    Text("If you forget your master password, these 24 words are the only way back to your vault. Nobody can reset it for you.")
+                }
+            }
+            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            if let pending {
                 PrimaryButton(title: "I have it on paper") { sheet = .check }
-                Button("I do not have it, make a new one") { sheet = .create(replacing: state.pendingId) }.frame(maxWidth: .infinity, minHeight: 44)
+                Button("I do not have it, make a new one") { sheet = .create(replacing: pending.pendingId) }.frame(maxWidth: .infinity, minHeight: 44)
             } else {
-                Text("Create your recovery phrase").font(.kwTitle)
-                Text("If you forget your master password, these 24 words are the only way back to your vault. Nobody can reset it for you.")
-                    .foregroundStyle(.secondary)
                 PrimaryButton(title: "Create a phrase") { sheet = .create(replacing: nil) }
             }
-            Spacer()
             Button("Open the vault for now") { model.showsRecoveryGate = false }.foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
         }
-        .padding(.horizontal, 20).frame(maxWidth: 480).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .page()
         .recovery($sheet, model: model)
     }
 }

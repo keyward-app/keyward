@@ -11,15 +11,15 @@ struct WipeButton: View {
 
     var body: some View {
         Label(holding ? "Keep holding…" : "Hold to erase everything", image: "flame")
-            .fontWeight(.semibold).foregroundStyle(.red)
+            .fontWeight(.semibold).foregroundStyle(Theme.rose)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(alignment: .leading) {
                 GeometryReader { box in
-                    Color.red.opacity(0.22).frame(width: holding ? box.size.width : 0)
+                    Theme.rose.opacity(0.26).frame(width: holding ? box.size.width : 0)
                         .animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.15), value: holding)
                 }
             }
-            .background(Color.red.opacity(0.10)).clipShape(.rect(cornerRadius: 14)).contentShape(.rect)
+            .background(Theme.wrong).clipShape(.capsule).contentShape(.capsule)
             .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60) { Task { await model.wipe() } } onPressingChanged: { holding = $0 }
             .sensoryFeedback(.warning, trigger: holding) { _, now in now }
             .accessibilityElement(children: .ignore).accessibilityLabel(Text("Erase everything")).accessibilityAddTraits(.isButton)
@@ -43,7 +43,7 @@ struct TrapSettings: View {
     private enum Step { case fill, copy }
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 Toggle(isOn: Binding { trap && !model.inDecoy } set: { if $0 { settingUp = true } else { trap = false; model.dropDecoy() } }) { Label("Trap mode", image: "theatermasks") }.disabled(model.inDecoy)
             } footer: { Text("For a phone in the wrong hands: whoever tries to get in erases everything without knowing it.") }
@@ -96,7 +96,7 @@ private struct CopyToFalse: View {
     @State private var busy = false
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 ForEach(items) { item in
                     Button { if chosen.remove(item.id) == nil { chosen.insert(item.id) } } label: {
@@ -202,7 +202,7 @@ private struct TrapSetup: View {
     @State private var failure: Failure?
 
     var body: some View {
-        List {
+        Panels {
             Section {
                 if trap { SecureField("Current erase code", text: $old).textContentType(.oneTimeCode) }
                 SecureField(trap ? "New erase code" : "Erase code", text: $code).textContentType(.oneTimeCode)
@@ -217,7 +217,7 @@ private struct TrapSetup: View {
                 Section {
                     HStack {
                         Text(verbatim: way.isEmpty ? " " : way.map { $0 == "." ? "●" : "▬" }.joined(separator: " ")).font(.title3).lineLimit(1).minimumScaleFactor(0.4)
-                            .frame(maxWidth: .infinity, minHeight: 72).background(Theme.accent.opacity(0.12), in: .rect(cornerRadius: 14)).contentShape(.rect)
+                            .frame(maxWidth: .infinity, minHeight: 72).background(Theme.fill, in: .rect(cornerRadius: Theme.control)).contentShape(.rect)
                             .modifier(Beats { if way.count < 12 { way += $0 } })
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text("Taps and holds")).accessibilityValue(Text(verbatim: "\(way.count)"))
                         Button { way = "" } label: { Image("xmark.circle.fill").frame(width: 44, height: 44) }
