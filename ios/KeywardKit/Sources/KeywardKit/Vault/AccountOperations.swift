@@ -222,6 +222,46 @@ extension Vault {
         }
     }
 
+    // MARK: Change e-mail
+
+    /// The server sends a code to the new address.
+    public func requestEmailChange(to email: String, password: String) async throws {
+        let email = try newAddress(email), hash = try bwPasswordHash(password)
+        _ = try await online {
+            try await $0.call("POST", ["accounts", "email-token"], ["masterPasswordHash": .string(hash), "newEmail": .string(email)], token: $1)
+        }
+    }
+
+    /// The address is the salt of the master key, so the vault's key is wrapped anew. The key itself and the items stay as they are.
+    public func changeEmail(to email: String, code: String, password: String) async throws {
+        let email = try newAddress(email), hash = try bwPasswordHash(password), userKey = try unlocked(key).rawData()
+        let kdf = account.kdf, master = try MasterKey.derive(password: password, email: email, kdf: kdf)
+        let wrapped = try EncString.encrypt(userKey, with: master.stretch()).description
+        // Opened the way the next sign-in will do it: a key that does not open there would lose the vault.
+        let after = Account(id: account.id, email: email, server: account.server, kdf: kdf, protectedKey: wrapped, privateKey: account.privateKey)
+        guard try backend.key(password: password, account: after).rawData() == userKey,
+              try backend.key(password: password, account: account).rawData() == userKey else { throw VaultError.damaged }
+        let body: JSON = ["masterPasswordHash": .string(hash), "newEmail": .string(email), "newMasterPasswordHash": .string(try master.passwordHash(password)),
+                          "token": .string(code.trimmingCharacters(in: .whitespacesAndNewlines)), "key": .string(wrapped)]
+        _ = try await online { try await $0.call("POST", ["accounts", "email"], body, token: $1) }
+        try signOut()
+    }
+
+    /// Keyward's own server has no change of address.
+    private func newAddress(_ email: String) throws -> String {
+        guard account.server.kind == .bitwarden else { throw VaultError.notFound }
+        return email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    // MARK: Purge
+
+    /// Every personal item and folder, past the trash. Organizations stay as they are.
+    public func purge(password: String) async throws {
+        guard account.server.kind == .bitwarden, !local else { throw VaultError.notFound }
+        let hash = try bwPasswordHash(password)
+        try await write { _, call in _ = try await call("POST", ["ciphers", "purge"], ["masterPasswordHash": .string(hash)]) }
+    }
+
     // MARK: Delete account
 
     public func deleteAccount(password: String) async throws {

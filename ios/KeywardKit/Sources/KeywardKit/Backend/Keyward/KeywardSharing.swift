@@ -122,6 +122,17 @@ extension KeywardContents: SharingContents {
 
     /// The first request changes the key and leaves the old one sealed under it at the server; the next ones
     /// carry the contents over, a page at a time. Whoever stops in between can still read everything.
+    /// Its key is sealed to this account only: the others are given access one by one.
+    func createCollection(_ name: String, in organizationID: String, _ call: Call) async throws {
+        let key = SymmetricKey(size: .bits256)
+        _ = try await call("POST", ["orgs", organizationID, "vaults"], [
+            "vault_id": .string(UUID().uuidString.lowercased()), "name_enc": .string(KeywardCrypto.seal(Data(name.utf8), key: key)),
+            "wrapped_vault_key": .string(KeywardCrypto.seal(key, to: keys.agreement.publicKey)),
+        ])
+    }
+
+    func deleteCollection(_ id: String, in organizationID: String, _ call: Call) async throws { _ = try await call("DELETE", ["vaults", id], nil) }
+
     func renewKey(of collectionID: String, for members: [Member], _ call: Call) async throws {
         guard let vault = vaults[collectionID], let version = vault.keyVersion.int else { throw VaultError.noKeyForItem }
         let stored = raw["items"].array.filter { $0["vault_id"].text == collectionID && ($0["key_version"].int ?? 0) < version }
