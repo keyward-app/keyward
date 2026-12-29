@@ -150,6 +150,8 @@ struct FakeRecord: ItemRecord {
     var passkeys: [Passkey] { [] }
     var passwordHistory: [(password: String, date: String)] { [] }
     var attachments: [Attachment] { [] }
+    var passwordChanged: String? { nil }
+    func mergeSource() -> MergeSource? { nil }
     func value(_ field: String) -> String? { values[field] }
 }
 
