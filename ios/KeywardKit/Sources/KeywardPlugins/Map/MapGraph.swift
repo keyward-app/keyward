@@ -107,6 +107,8 @@ public struct MapGraph: Sendable {
     func point(_ id: String, lane: Int) throws -> MapPoint {
         if let item = item(id) { return point(item, lane: lane) }
         if let box = box(id) { return point(box, lane: lane) }
+        // The daemon may still speak of what this vault has no more: one such point does not take the map away.
+        if id.hasPrefix("item:") { return MapPoint(id: id, lane: lane, shape: .login, level: .unknown, label: .app("This item is gone"), sub: .raw("")) }
         guard let p = places[id] else { throw MapFault(description: "the map has no \"\(id)\"") }
         return MapPoint(id: id, lane: lane, shape: p.isCluster ? .cluster : .host, level: p.level, label: p.title, mono: p.mono, sub: p.sub ?? .raw(""),
                         marks: p.level.isLoud || p.level == .unknown ? [MapMark(level: p.level, text: p.word ?? .app("level.\(p.level.rawValue)"))] : [])

@@ -57,10 +57,11 @@ struct MapCanvas: View {
             .onMoveCommand { way in if let scene { step(way, scene) } }
             .onKeyPress(.return) { chosen.flatMap(point).flatMap(opens).map { $0(); return .handled } ?? .ignored }
             .onKeyPress(.escape) { if chosen == nil { return .ignored }; choose(nil); return .handled }
-            .overlay(alignment: .topTrailing) { zooms(scene).padding(12) }
             .accessibilityElement(children: .contain).accessibilityLabel(Text(verbatim: plugins.say(map.title)))
             Line()
-            foot(scene).padding(14).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            // Over the map the buttons would hide the name of its last column.
+            HStack(alignment: .top, spacing: 14) { foot(scene).frame(maxWidth: .infinity, alignment: .topLeading); zooms(scene).fixedSize() }
+                .padding(14).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
         }
         .onAppear { focused = true; if chosen == nil { chosen = map.points.first(where: \.isAnchor)?.id } }
     }
@@ -128,7 +129,7 @@ struct MapCanvas: View {
     private func width(_ point: MapPoint) -> Double {
         let label = MapInk.width(plugins.say(point.label), point.mono ? MapInk.mono : MapInk.label)
         let second = point.marks.first.map { MapInk.width(plugins.say($0.text), MapInk.small) + 18 } ?? MapInk.width(plugins.say(point.sub), MapInk.small)
-        return min(280, max(label, second) + 62)
+        return min(280, max(label, second) + 72)
     }
 
     // MARK: Under it
@@ -168,9 +169,9 @@ struct MapCanvas: View {
 
     private func zooms(_ scene: MapScene?) -> some View {
         HStack(spacing: 6) {
-            Button { zoom(1 / 1.25, scene) } label: { Text(verbatim: "−").font(.kwSub) }.accessibilityLabel(Text("Farther"))
-            Button { zoom(1.25, scene) } label: { Image("plus") }.accessibilityLabel(Text("Nearer"))
-            Button { touched = false; fit(scene) } label: { Text("Whole map") }
+            Button { zoom(1 / 1.25, scene) } label: { Text(verbatim: "−").font(.kwSub).frame(width: 16, height: 16) }.accessibilityLabel(Text("Farther"))
+            Button { zoom(1.25, scene) } label: { Image("plus").frame(width: 16, height: 16) }.accessibilityLabel(Text("Nearer"))
+            Button { touched = false; fit(scene) } label: { Text("Whole map").frame(height: 16) }
         }
         .glassButton().focusable(false)
     }
