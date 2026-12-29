@@ -838,6 +838,9 @@ fn cli_may(req: &Request) -> Admit {
         // ssh's `Match exec` and `keyward status`/`hosts`: routes, never a
         // key.
         Request::Plugin { plugin, action, .. } if plugin == "ssh" && matches!(action.as_str(), "resolve" | "status" | "hosts") => Admit::Yes,
+        // A folder nobody installed is asked about by itself and by name: a
+        // finger given for something else a moment ago was not for it.
+        Request::PluginEnable { id, on: true, .. } if crate::plugins::registry::is_found(id) => Admit::ConfirmThis("touch.macPluginOnFound"),
         Request::PluginInstall { .. } | Request::PluginEnable { .. } | Request::PluginRemove { .. } => Admit::Confirm("touch.cliPlugins"),
         Request::BiometricRemember { .. } | Request::BiometricForget { .. } => Admit::Confirm("touch.cliTouchId"),
         // Writing an item: a script could overwrite what a person relies on,
@@ -2511,6 +2514,12 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             crate::plugins::trust(shared, &publisher, trust).await
         }
         Request::PluginRemove { id } => crate::plugins::remove(&id).await,
+        // Found while the CLI's general prompt was up: that one did not say so.
+        Request::PluginEnable { id, on: true, .. }
+            if matches!(peer, crate::peer::Peer::Socket { trust: crate::peer::Trust::Cli, .. }) && crate::plugins::registry::is_found(&id) =>
+        {
+            Response::error(keyward_core::fault!("err.changedMeanwhile"))
+        }
         Request::PluginEnable { id, on, agreed } => crate::plugins::enable(shared, &id, on, agreed).await,
         Request::PluginWords { id, lang } => crate::plugins::words(&id, &lang),
 

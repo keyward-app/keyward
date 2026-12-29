@@ -517,3 +517,46 @@ async fn a_manifest_edited_for_the_scan_and_put_back_gives_nothing() {
     }
     crate::plugins::remove("hashicorp").await;
 }
+
+#[tokio::test]
+async fn the_cli_switches_a_found_folder_on_only_with_a_finger_for_it() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let given = folder("j", "mac-j", "1.0.0", "dropped");
+    let there = package::root().join("mac-j");
+    std::fs::create_dir_all(&there).unwrap();
+    for file in ["plugin.json", "run.sh"] {
+        std::fs::copy(given.join(file), there.join(file)).unwrap();
+    }
+    registry::rescan();
+    let cli = Peer::Socket { pid: 45, path: None, trust: crate::peer::Trust::Cli };
+    let enable = |on| Request::PluginEnable { id: "mac-j".into(), on, agreed: None };
+    assert_eq!(admit(&cli, &enable(true)), Admit::ConfirmThis("touch.macPluginOnFound"));
+    assert_eq!(admit(&cli, &enable(false)), Admit::Confirm("touch.cliPlugins"));
+
+    // Both windows are open, the finger's and the password's, and it still
+    // comes to a prompt: that is what is taken here.
+    remember_cli_confirmed();
+    password_gate().succeed(std::time::Instant::now());
+    let busy = crate::passkeys::PromptSlot::take().unwrap();
+    let answer = handle(enable(true), &shared, &cli).await;
+    drop(busy);
+    *CLI_CONFIRMED.lock().unwrap() = None;
+    *password_gate() = PasswordGate::new();
+    assert_eq!(refusal(&answer), "err.passkeyBusy");
+    assert!(registry::is_found("mac-j"));
+
+    let shown = Std::new(String::new());
+    let answer = confirmed(&shared, enable(true), "touch.macPluginOnFound", |prompt| {
+        *shown.lock().unwrap() = prompt;
+        async { Ok(()) }
+    })
+    .await;
+    assert!(matches!(answer, Response::Plugins { .. }), "{answer:?}");
+    let shown = shown.into_inner().unwrap();
+    assert!(shown.contains("mac-j") && (shown.contains("found") || shown.contains("найден")), "{shown}");
+    assert!(!cli_confirmed_lately(), "it covers nothing else");
+    // Put in through keyward now: like any other.
+    assert_eq!(admit(&cli, &enable(true)), Admit::Confirm("touch.cliPlugins"));
+    crate::plugins::remove("mac-j").await;
+}
