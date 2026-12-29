@@ -49,6 +49,9 @@ struct KeywardRecord: ItemRecord {
         payload()?["password_history"].array.compactMap { entry in entry["password"].text.map { ($0, entry["replaced_at"].text ?? "") } } ?? []
     }
 
+    /// The server keeps no such date, and like the desktop none is guessed from the history.
+    var passwordChanged: String? { nil }
+
     var attachments: [Attachment] {
         guard let list = payload()?["attachments"].array, !list.isEmpty else { return [] }
         return list.compactMap { entry in

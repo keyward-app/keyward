@@ -42,6 +42,8 @@ protocol ItemRecord: Sendable {
     var passkeys: [Passkey] { get }
     var passwordHistory: [(password: String, date: String)] { get }
     var attachments: [Attachment] { get }
+    /// ISO 8601.
+    var passwordChanged: String? { get }
 }
 
 /// An item: what lists and search need is open, secrets are opened when asked for.

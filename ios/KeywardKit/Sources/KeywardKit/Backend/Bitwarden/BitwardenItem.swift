@@ -30,6 +30,8 @@ struct BitwardenRecord: ItemRecord {
         }
     }
 
+    var passwordChanged: String? { raw["login"]["passwordRevisionDate"].text }
+
     var attachments: [Attachment] {
         raw["attachments"].array.compactMap { a in
             guard let id = a["id"].text,
