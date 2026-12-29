@@ -3,7 +3,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -67,12 +67,14 @@ extension Demo {
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
                 if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name == name }?.id }
+                if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
             }
         }
         if let path = asked.string(forKey: "demoShot") {
             try? await Task.sleep(for: .seconds(2))
             picture(to: URL(fileURLWithPath: path))
-            NSApp.terminate(nil)
+            // An open sheet would hold up the usual way out.
+            exit(0)
         }
     }
 

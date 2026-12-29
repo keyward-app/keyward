@@ -80,40 +80,40 @@ struct ItemView: View {
             $0 != .sites && $0.count(in: item) > 0 || ($0 == .attachments && item.canEdit && !item.isTrashed)
         }
         return ScrollView {
-        VStack(spacing: 16) {
-            hero(item)
-            if item.hasTOTP, item.totp == nil { Rows { wrongCode(item) } }
-            if !names.isEmpty {
-                Rows {
-                    ForEach(names, id: \.self) { name in
-                        ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name),
-                                 visible: name != "password" || item.canViewPassword, value: item.value(name) ?? "") { guarded(item, $0) }
+            VStack(spacing: 16) {
+                hero(item)
+                if item.hasTOTP, item.totp == nil { Rows { wrongCode(item) } }
+                if !names.isEmpty {
+                    Rows {
+                        ForEach(names, id: \.self) { name in
+                            ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name),
+                                     visible: name != "password" || item.canViewPassword, value: item.value(name) ?? "") { guarded(item, $0) }
+                        }
                     }
                 }
-            }
-            if item.kind == .note, let notes = item.notes, !notes.isEmpty {
-                Rows { ValueRow(title: Text("Note"), secret: item.needsReprompt, unseen: true, value: notes) { guarded(item, $0) } }
-            }
-            if !item.sites.isEmpty {
-                Rows {
-                    ForEach(Array(item.sites.prefix(allSites ? .max : Self.maxSites).enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
-                    if !allSites, item.sites.count > Self.maxSites { Button("Show all \(item.sites.count)") { allSites = true }.foregroundStyle(Theme.accent) }
+                if item.kind == .note, let notes = item.notes, !notes.isEmpty {
+                    Rows { ValueRow(title: Text("Note"), secret: item.needsReprompt, unseen: true, value: notes) { guarded(item, $0) } }
                 }
-            }
-            if item.needsReprompt, !confirmed, !groups.isEmpty {
-                Rows { Button { guarded(item) {} } label: { Label("Show the rest", image: "eye") } }
-            } else {
-                ForEach(groups, id: \.self) { group in
-                    VStack(alignment: .leading, spacing: 6) {
-                        // Files and old passwords open on a screen of their own.
-                        if group.isInline { Text(group.title).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).accessibilityAddTraits(.isHeader) }
-                        Rows { if group.isInline { ItemGroupRows(item: item, group: group) { guarded(item, $0) } } else { line(group, item) } }
+                if !item.sites.isEmpty {
+                    Rows {
+                        ForEach(Array(item.sites.prefix(allSites ? .max : Self.maxSites).enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
+                        if !allSites, item.sites.count > Self.maxSites { Button("Show all \(item.sites.count)") { allSites = true }.foregroundStyle(Theme.accent) }
                     }
                 }
+                if item.needsReprompt, !confirmed, !groups.isEmpty {
+                    Rows { Button { guarded(item) {} } label: { Label("Show the rest", image: "eye") } }
+                } else {
+                    ForEach(groups, id: \.self) { group in
+                        VStack(alignment: .leading, spacing: 6) {
+                            // Files and old passwords open on a screen of their own.
+                            if group.isInline { Text(group.title).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).accessibilityAddTraits(.isHeader) }
+                            Rows { if group.isInline { ItemGroupRows(item: item, group: group) { guarded(item, $0) } } else { line(group, item) } }
+                        }
+                    }
+                }
+                Text(facts(item)).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(facts(item)).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: Panels<EmptyView>.width).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 20).frame(maxWidth: .infinity)
+            .frame(maxWidth: Panels<EmptyView>.width).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 20).frame(maxWidth: .infinity)
         }
     }
 

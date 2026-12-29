@@ -38,7 +38,7 @@ struct Panels<Content: View>: View {
             }
             .frame(maxWidth: Self.width).frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 20)
         }
-        .toggleStyle(RowToggle()).labeledContentStyle(RowContent())
+        .buttonStyle(RowButton()).toggleStyle(RowToggle()).labeledContentStyle(RowContent())
     }
 }
 
@@ -50,12 +50,13 @@ struct Rows<Content: View>: View {
         VStack(spacing: 0) {
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
-                    row.buttonStyle(RowButton()).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 8)
+                    row.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 8)
                     if row.id != rows.last?.id { Rectangle().fill(Theme.panel).frame(height: 1).padding(.leading, 18) }
                 }
             }
         }
-        .background(Theme.group).clipShape(.rect(cornerRadius: Theme.control, style: .continuous))
+        // On the whole, not on each row: a style given to a taken-apart view does not reach the button in it.
+        .buttonStyle(RowButton()).background(Theme.group).clipShape(.rect(cornerRadius: Theme.control, style: .continuous))
     }
 }
 
