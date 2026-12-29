@@ -59,16 +59,14 @@ extension View {
     func barTitle(_ title: Text) -> some View { modifier(BarTitle(title: title)) }
     func barTitle(_ title: LocalizedStringKey) -> some View { barTitle(Text(title)) }
     @_disfavoredOverload func barTitle(_ title: String) -> some View { barTitle(Text(verbatim: title)) }
+    /// A title of two lines. A long name is shortened in the middle.
+    func barTitle(name: String, note: LocalizedStringKey) -> some View { modifier(BarTitle(title: Text(verbatim: name), note: Text(note))) }
 
     /// Said after `barTitle`, whose bar shows the field in a sheet.
     func searchable(text: Binding<String>, prompt: LocalizedStringKey = "Search") -> some View { modifier(Searching(text: text, prompt: prompt)) }
 
-    /// For a screen without a title.
-    func alwaysSearchable(_ text: Binding<String>) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
-            SearchField(text: text, prompt: "Search").padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: SheetBar.width).frame(maxWidth: .infinity)
-        }
-    }
+    /// Here every search field is always in sight. Said after `barTitle`, as the other one.
+    func alwaysSearchable(_ text: Binding<String>) -> some View { searchable(text: text) }
 }
 
 private extension View {
@@ -99,6 +97,7 @@ private struct Bar<Items: View>: ViewModifier {
 
 private struct BarTitle: ViewModifier {
     let title: Text
+    var note: Text?
     @Environment(\.isSheet) private var sheet
     @Environment(\.isPresented) private var presented
     @Environment(\.isPushed) private var pushed
@@ -113,7 +112,11 @@ private struct BarTitle: ViewModifier {
                         if presented, pushed {
                             Button { dismiss() } label: { Image("chevron.left") }.glassButton(circle: true).controlSize(.large).accessibilityLabel(Text("Back")).keyboardShortcut("[")
                         }
-                        title.font(.kwSub.weight(.semibold)).lineLimit(1).truncationMode(.middle).accessibilityAddTraits(.isHeader)
+                        VStack(alignment: .leading, spacing: 0) {
+                            title.font(.kwSub.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                            note?.font(.kwSmall).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
                     }
                     // The buttons of the bar lie over its other end.

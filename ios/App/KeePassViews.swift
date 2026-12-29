@@ -269,20 +269,12 @@ private struct KeePassList: View {
             if !listing.trash.isEmpty { Section("Recycle bin") { rows(listing.trash) } }
         }
         .listSectionSpacing(.compact).page().navigationBarTitleDisplayMode(.inline)
-        .alwaysSearchable($query)
+        .barTitle(name: name, note: "Read only").alwaysSearchable($query)
         .overlay {
             if file.entries.isEmpty {
                 Empty("This file has no entries")
             } else if listing.sections.isEmpty, listing.trash.isEmpty {
                 Empty("Nothing found for “\(query)”", scene: .nothing)
-            }
-        }
-        .bar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(verbatim: name).font(.kwHeading).lineLimit(1).truncationMode(.middle)
-                    Text("Read only").font(.kwTiny).foregroundStyle(.secondary)
-                }
             }
         }
         .navigationDestination(for: KdbxEntry.self) { KeePassEntryView(file: file, entry: $0) }

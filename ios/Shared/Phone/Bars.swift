@@ -9,6 +9,18 @@ extension View {
     func barTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(title) }
     @_disfavoredOverload func barTitle(_ title: String) -> some View { navigationTitle(title) }
 
+    /// A title of two lines. A long name is shortened in the middle.
+    func barTitle(name: String, note: LocalizedStringKey) -> some View {
+        toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(verbatim: name).font(.kwHeading).lineLimit(1).truncationMode(.middle)
+                    Text(note).font(.kwTiny).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     /// What a row can do besides opening. With a mouse these are in the menu of a right click.
     func rowActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
         swipeActions(edge: edge, allowsFullSwipe: allowsFullSwipe, content: content)
