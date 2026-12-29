@@ -16,7 +16,7 @@ struct PlaceColumn: View {
         let hub = plugins.hub, trail = plugins.trail(plugin)
         Panels {
             if let places = hub.places[plugin], let here = places.place(trail.column) {
-                if let why = hub.refusals[plugin] { Section { Label { Text(verbatim: hub.say(why, of: plugin)) } icon: { Image("exclamationmark.circle.fill") }.foregroundStyle(Theme.rose) } }
+                if let why = hub.refusals[plugin] { Section { Label { Text(verbatim: hub.say(why, of: plugin)) } icon: { Image("exclamationmark.circle.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) } }
                 Section { row(here, sub: here.subtitle, trail) }
                 ForEach(groups(places.rows(under: here.id))) { group in
                     Section { ForEach(Array(group.rows.enumerated()), id: \.offset) { _, one in line(one, trail) } } header: {
@@ -35,15 +35,22 @@ struct PlaceColumn: View {
             } else { Section { HStack { ProgressView().controlSize(.small); Text("Asking the plugin…").foregroundStyle(Theme.dim) } } }
             // There too when the plugin does not answer.
             if !trail.canGoUp, let info = hub.plugin(plugin) {
-                Section { Button(role: .destructive) { turningOff = info } label: { Label("Turn off…", image: "xmark").foregroundStyle(Theme.rose) }.disabled(hub.isBusy) }
+                Section { Button(role: .destructive) { turningOff = info } label: {
+                    // As wide as the pictures of the places over it.
+                    HStack(spacing: 10) { Image(decorative: "xmark").frame(width: 28); Text("Turn off…") }.foregroundStyle(Theme.rose)
+                }.disabled(hub.isBusy) }
             }
         }
         .page()
         .turnsOff($turningOff)
         .barTitle(title(trail))
-        .bar {
-            if trail.canGoUp { Button { plugins.up(plugin) } label: { Image("chevron.left") }.help(Text("Back")).accessibilityLabel(Text("Back")).keyboardShortcut(.upArrow, modifiers: .command) }
-        }
+        .backBar(trail.canGoUp && !isUnderScreen(trail), shortcut: KeyboardShortcut(.upArrow, modifiers: .command)) { plugins.up(plugin) }
+    }
+
+    /// A screen that stands over its place brings a way back of its own, and that one comes first: two arrows side by side tell nobody which is which.
+    private func isUnderScreen(_ trail: PlaceTrail) -> Bool {
+        guard case .place(let id) = trail.open, let store = plugins.hub.store(plugin, id) else { return false }
+        return store.route != nil && !store.isDirect
     }
 
     private func title(_ trail: PlaceTrail) -> String {

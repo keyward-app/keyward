@@ -5,10 +5,12 @@ import SwiftUI
 /// The last column in a plugin: an item of the vault, the plugin's map, a place's own page, or the screen it opens.
 struct PluginDetail: View {
     let plugin: String
+    /// Told from outside: a screen on its way out would read here where the way leads now, and close the screen that came instead of itself.
+    let open: PlaceTarget
     @Environment(PluginDesk.self) private var plugins
 
     var body: some View {
-        switch plugins.trail(plugin).open {
+        switch open {
         case .item(let id): ItemView(id: id)
         case .place(let id):
             if plugins.hub.places[plugin]?.place(id)?.map == true { TopologyScreen(plugin: plugin) }
@@ -94,7 +96,7 @@ private struct PlacePage: View {
                         }
                     }
                 }
-                if let note = doc?.note { Say(note).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16) }
+                if let note = doc?.note, !isSaid(note, doc) { Say(note).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16) }
             }
             .frame(maxWidth: Panels<EmptyView>.width).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 20).frame(maxWidth: .infinity)
         }
@@ -106,6 +108,11 @@ private struct PlacePage: View {
             if let route = store.places.settings { Button { store.open(route) } label: { Image("gearshape") }.help(Text("Settings of the plugin")).accessibilityLabel(Text("Settings of the plugin")) }
         }
         .sheet(item: $asked) { VerbSheet(target: $0) }
+    }
+
+    /// Under the door to the map the same words may stand already.
+    private func isSaid(_ note: PluginText, _ doc: PlaceDoc?) -> Bool {
+        (doc?.sections ?? []).flatMap(\.blocks).contains { if case .mapDoor(_, let sub) = $0 { sub == note } else { false } }
     }
 
     private func head(_ doc: PlaceDoc?, _ first: TargetVerb?) -> some View {

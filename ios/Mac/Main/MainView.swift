@@ -39,7 +39,7 @@ struct MainView: View {
     }
 
     @ViewBuilder private var nothing: some View {
-        if desk.section == .settings { BrandScene(name: .locked) } else { Empty("Choose an item", scene: .locked) }
+        if [.settings, .plugins].contains(desk.section) || desk.section.plugin != nil { BrandScene(name: .locked) } else { Empty("Choose an item", scene: .locked) }
     }
 
     /// What the last column shows: another value is another screen.
@@ -53,11 +53,11 @@ struct MainView: View {
             SwiftUI.NavigationStack {
                 Group {
                     if let id = desk.item { ItemView(id: id) }
-                    else if let plugin = desk.section.plugin, desk.plugins.hub.places[plugin] != nil { PluginDetail(plugin: plugin) }
+                    else if let plugin = desk.section.plugin, desk.plugins.hub.places[plugin] != nil { PluginDetail(plugin: plugin, open: desk.plugins.trail(plugin).open) }
                     else if let beside = desk.beside { beside.screen }
                     else {
                         // The toolbar keeps the buttons of the middle column over it only while the last one has something there.
-                        nothing.page().toolbar { SwiftUI.ToolbarItem(placement: .primaryAction) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }.bareItem() }
+                        nothing.page().withoutBand().toolbar { SwiftUI.ToolbarItem(placement: .primaryAction) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }.bareItem() }
                     }
                 }
             }

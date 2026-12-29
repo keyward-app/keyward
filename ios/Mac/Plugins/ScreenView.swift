@@ -14,7 +14,10 @@ struct ScreenView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let page = store.page {
-                if fills { VStack(alignment: .leading, spacing: 10) { head(page); NodeList(nodes: page.body, fills: true) }.padding(.horizontal, 14).padding(.bottom, 14) }
+                if fills {
+                    // Laid over nothing, it asks the window for no height of its own: long names at no width would push the whole window out of its frame.
+                    Color.clear.overlay(alignment: .top) { VStack(alignment: .leading, spacing: 10) { head(page); NodeList(nodes: page.body, fills: true) }.padding(.horizontal, 14).padding(.bottom, 14) }
+                }
                 else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) { head(page); NodeList(nodes: page.body) }
@@ -31,9 +34,11 @@ struct ScreenView: View {
             } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text("Asking the plugin…")) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .page().barTitle(store.page?.title.map(say) ?? store.places.place(store.place).map { say($0.title) } ?? "")
+        .page().withoutBand(fills || store.page == nil)
+        .backBar(!store.isDirect, shortcut: KeyboardShortcut("[")) { store.close() }
+        .toolbar { if #available(macOS 26, *), fills { ToolbarSpacer(.flexible) } }
+        .barTitle(store.page?.title.map(say) ?? store.places.place(store.place).map { say($0.title) } ?? "")
         .bar {
-            if !store.isDirect { Button { store.close() } label: { Image("chevron.left") }.help(Text("Back")).accessibilityLabel(Text("Back")).keyboardShortcut("[") }
             ForEach(Array((store.page?.buttons ?? []).enumerated()), id: \.offset) { _, button in ActionButton(button: button, inBar: true) }
         }
     }
@@ -48,6 +53,8 @@ struct ScreenView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 10).background { RoundedRectangle(cornerRadius: Theme.control, style: .continuous).fill(Theme.wrong) }
         }
+        // The window's own title is that of the middle column.
+        if !store.isDirect, let title = page.title { Say(title).font(.kwLead.weight(.bold)).textSelection(.enabled).padding(.horizontal, 6).accessibilityAddTraits(.isHeader) }
         PageHead(page: page)
     }
 
@@ -115,12 +122,14 @@ struct PageSheet: View {
 /// Things that go on in the next line where there is no room.
 struct Flow: Layout {
     var spacing: CGFloat = 8
+    /// Between the lines, where it is not the same.
+    var line: CGFloat?
 
     private func rows(_ width: CGFloat, _ views: Subviews) -> (at: [CGPoint], size: CGSize) {
         var at: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, tall: CGFloat = 0, widest: CGFloat = 0
         for view in views {
             let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if x > 0, x + size.width > width { (x, y, tall) = (0, y + tall + spacing, 0) }
+            if x > 0, x + size.width > width { (x, y, tall) = (0, y + tall + (line ?? spacing), 0) }
             at.append(CGPoint(x: x, y: y))
             x += size.width + spacing
             (tall, widest) = (max(tall, size.height), max(widest, x - spacing))

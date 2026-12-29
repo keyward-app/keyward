@@ -42,6 +42,20 @@ struct ToolbarItemGroup<Content: View>: View {
 extension View {
     func bar(@ViewBuilder _ content: () -> some View) -> some View { modifier(Bar(items: content())) }
 
+    /// The way back stands before the title and apart from what is done on the screen. Only for the window.
+    func backBar(_ shown: Bool, shortcut: KeyboardShortcut, _ back: @escaping () -> Void) -> some View {
+        toolbar {
+            if shown {
+                SwiftUI.ToolbarItem(placement: .navigation) {
+                    Button(action: back) { Image("chevron.left") }.help(Text("Back")).accessibilityLabel(Text("Back")).keyboardShortcut(shortcut)
+                }
+            }
+        }
+    }
+
+    /// Over a screen that does not scroll the system draws a band of its own grey, which is of no palette.
+    @ViewBuilder func withoutBand(_ on: Bool = true) -> some View { toolbarBackgroundVisibility(on ? .hidden : .automatic, for: .windowToolbar) }
+
     func barTitle(_ title: Text) -> some View { modifier(BarTitle(title: title)) }
     func barTitle(_ title: LocalizedStringKey) -> some View { barTitle(Text(title)) }
     @_disfavoredOverload func barTitle(_ title: String) -> some View { barTitle(Text(verbatim: title)) }
