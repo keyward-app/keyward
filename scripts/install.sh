@@ -54,7 +54,9 @@ do_build() {
 # installs a local package only fresh, so an installed one is removed first;
 # its settings and whatever files of its own it keeps are put back, and it is
 # switched on again if it was on. A plugin whose program has not changed is
-# left alone.
+# left alone. A folder that was found there and never put in through the daemon
+# is anybody's: nothing of it is carried over, and the new one waits switched
+# off like any other new one.
 do_plugins() {
   say "The plugins"
   local dir="$HOME/.keyward/plugins"
@@ -88,11 +90,16 @@ do_plugins() {
     if ! answer="$("$BIN_DIR/keyward" plugin install "$PWD/$archive" 2>&1)"; then
       note "$id: $answer"; note "the old files are kept in $keep"; exit 1
     fi
+    if [ "$was_on" = "found" ]; then
+      note "$id: it lay there and was not installed through keyward; installed anew, off — switch it on in Settings → Plugins"
+      note "$id: the former files are not used; they are kept in $keep"
+      continue
+    fi
     [ -f "$keep/settings.json" ] && cp -p "$keep/settings.json" "$dir/$id.json"
     # The plugin's own files — state it keeps next to its program — come back;
     # the package's own files are the new ones.
     [ -d "$keep/own" ] && rsync -a --ignore-existing "$keep/own/" "$dir/$id/"
-    if [ "$was_on" = "on" ] || [ "$was_on" = "found" ]; then
+    if [ "$was_on" = "on" ]; then
       "$BIN_DIR/keyward" plugin enable "$id" || { note "$id: it would not switch on"; exit 1; }
       note "$id: updated, on"
     else
