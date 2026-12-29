@@ -65,15 +65,19 @@ public struct SSHKey: Equatable, Sendable {
     // MARK: RSA
 
     private static func rsa(_ key: RSAPrivateKey, comment: String = "") throws -> SSHKey {
-        // Numbers that are not one key would give a public half nobody can sign for.
-        let probe = try Random.bytes(16)
-        guard try key.decrypt(key.encrypt(probe), sha256: false) == probe else { throw Problem.damaged }
+        try tryOut(key)
         var outer = DERReader(try key.pkcs1())
         var body = DERReader(try outer.read(0x30))
         _ = try body.read(0x02)
         // n, e, d, p, q, dp, dq, q⁻¹ mod p. The integers of DER and of SSH are written alike.
         let n = try (0..<8).map { _ in try body.read(0x02) }
         return try SSHKey(name: "ssh-rsa", open: [n[1], n[0]], closed: [n[0], n[1], n[2], n[7], n[3], n[4]], comment: comment)
+    }
+
+    /// Numbers that are not one key would give a public half nobody can sign for.
+    private static func tryOut(_ key: RSAPrivateKey) throws {
+        let probe = try Random.bytes(16)
+        guard try key.decrypt(key.encrypt(probe), sha256: false) == probe else { throw Problem.damaged }
     }
 
     // MARK: OpenSSH's format
@@ -122,6 +126,7 @@ public struct SSHKey: Equatable, Sendable {
         case "ssh-rsa":
             closed = try (0..<6).map { _ in try inside.string() }
             open = [closed[1], closed[0]]
+            try tryOut(RSAPrivateKey(n: closed[0], e: closed[1], d: closed[2], p: closed[4], q: closed[5], inverse: closed[3]))
         case "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521":
             closed = [try inside.string(), try inside.string(), try inside.string()]
             open = [closed[0], try point(name, closed[2])]

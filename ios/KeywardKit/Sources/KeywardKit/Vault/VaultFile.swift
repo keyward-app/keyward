@@ -55,9 +55,10 @@ public enum VaultFile {
         return Data((head + lines.map { $0.map(cell).joined(separator: ",") + "\n" }.joined()).utf8)
     }
 
-    /// Quoted where it would break the table, or where a spreadsheet would take it for a formula.
+    /// Quoted where the reader would split it, and where the old client does. The quotes do not stop a spreadsheet from
+    /// taking a value for a formula, and another value would no longer be the password: the screen warns instead.
     private static func cell(_ text: String) -> String {
-        guard text.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) }) || text.unicodeScalars.first.map("=+-@\t".unicodeScalars.contains) == true else { return text }
+        guard text.unicodeScalars.contains(where: { $0 == "," || $0 == "\"" || Character($0).isNewline }) || text.unicodeScalars.first.map("=+-@\t".unicodeScalars.contains) == true else { return text }
         return "\"" + text.replacing("\"", with: "\"\"") + "\""
     }
 
@@ -153,8 +154,10 @@ public enum VaultFile {
         return lines.compactMap { line in
             func cell(_ name: String) -> String { (at[name] ?? nil).flatMap { $0 < line.count ? line[$0] : nil } ?? "" }
             guard line.contains(where: { !$0.isEmpty }) else { return nil }
-            let isNote = cell("type") == "note" || cell("uri") == "http://sn"
-            var draft = ItemDraft(new: isNote ? .note : cell("type") == "card" ? .card : cell("type") == "identity" ? .identity : .login)
+            // Of another program: a card with a password in it is a login here, or the password would be lost.
+            let signsIn = ["uri", "username", "password", "totp"].contains { !cell($0).isEmpty }
+            let isNote = cell("type") == "note" && !signsIn || cell("uri") == "http://sn"
+            var draft = ItemDraft(new: isNote ? .note : signsIn ? .login : cell("type") == "card" ? .card : cell("type") == "identity" ? .identity : .login)
             // Bitwarden keeps several addresses in one cell; 1Password too.
             if !isNote {
                 draft.sites = cell("uri").split(whereSeparator: { $0 == "," || $0.isNewline }).map { SavedSite($0.trimmingCharacters(in: .whitespaces)) }
@@ -199,6 +202,8 @@ public enum VaultFile {
             [String(kind.rawValue), name, notes ?? ""] + kind.fieldNames.map { value($0) ?? "" } + uris
         }
         var seen = Set(items(snapshot).map { item in same(item.kind, item.name, item.notes, item.uris, item.value) })
+        // A table carries only the name and the notes of these.
+        for item in items(snapshot) where [.card, .identity].contains(item.kind) { seen.insert(same(item.kind, item.name, item.notes, []) { _ in nil }) }
         return entries.filter { seen.insert(same($0.draft.kind, $0.draft.name, $0.draft.notes, $0.draft.sites.map(\.text), $0.draft.values.lookup)).inserted }
     }
 }

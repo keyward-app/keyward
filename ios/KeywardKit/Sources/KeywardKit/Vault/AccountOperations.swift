@@ -244,7 +244,8 @@ extension Vault {
         let body: JSON = ["masterPasswordHash": .string(hash), "newEmail": .string(email), "newMasterPasswordHash": .string(try master.passwordHash(password)),
                           "token": .string(code.trimmingCharacters(in: .whitespacesAndNewlines)), "key": .string(wrapped)]
         _ = try await online { try await $0.call("POST", ["accounts", "email"], body, token: $1) }
-        try signOut()
+        // The server has accepted: what fails from here on must not read as if it had not.
+        try? signOut()
     }
 
     /// Keyward's own server has no change of address.
@@ -257,8 +258,10 @@ extension Vault {
 
     /// Every personal item and folder, past the trash. Organizations stay as they are.
     public func purge(password: String) async throws {
-        guard account.server.kind == .bitwarden, !local else { throw VaultError.notFound }
+        guard account.server.kind == .bitwarden else { throw VaultError.notFound }
         let hash = try bwPasswordHash(password)
+        // The false vault answers as all the rest of it does: a server out of reach.
+        if local { throw APIError.unreachable("") }
         try await write { _, call in _ = try await call("POST", ["ciphers", "purge"], ["masterPasswordHash": .string(hash)]) }
     }
 

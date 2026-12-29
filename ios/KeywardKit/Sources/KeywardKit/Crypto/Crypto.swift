@@ -275,6 +275,38 @@ public struct RSAPrivateKey: @unchecked Sendable {
         self.key = key
     }
 
+    /// From the numbers of an OpenSSH file, which leaves out the two that Security wants beside them.
+    init(n: Data, e: Data, d: Data, p: Data, q: Data, inverse: Data) throws {
+        guard n.count <= 2049, [e, d, p, q, inverse].allSatisfy({ !$0.isEmpty && $0.count <= n.count }) else { throw CryptoError.rsa }
+        let numbers = try [Data([0]), n, e, d, p, q, Self.remainder(d, by: p), Self.remainder(d, by: q), inverse]
+        try self.init(pkcs1: Self.der(0x30, numbers.reduce(Data()) { $0 + Self.der(0x02, $1) }))
+    }
+
+    /// `number` mod `prime` − 1, bit by bit.
+    private static func remainder(_ number: Data, by prime: Data) throws -> Data {
+        var limit = [UInt8](prime.drop { $0 == 0 })
+        guard let last = limit.last, last & 1 == 1, limit.count > 1 else { throw CryptoError.rsa }
+        limit[limit.count - 1] = last - 1
+        limit.insert(0, at: 0)
+        var rest = [UInt8](repeating: 0, count: limit.count)
+        for byte in number {
+            for shift in (0..<8).reversed() {
+                var carry = byte >> UInt8(shift) & 1
+                for at in rest.indices.reversed() { (rest[at], carry) = (rest[at] << 1 | carry, rest[at] >> 7) }
+                guard !rest.lexicographicallyPrecedes(limit) else { continue }
+                var borrow = 0
+                for at in rest.indices.reversed() {
+                    let left = Int(rest[at]) - Int(limit[at]) - borrow
+                    borrow = left < 0 ? 1 : 0
+                    rest[at] = UInt8(truncatingIfNeeded: left)
+                }
+            }
+        }
+        // As DER writes a number: no idle zeros, and one where the first bit would make it negative.
+        let short = Data(rest.drop { $0 == 0 })
+        return short.first.map { $0 & 0x80 == 0 } == true ? short : Data([0]) + short
+    }
+
     /// Whether a PKCS#8 file says it holds an RSA key, and not one of a curve.
     static func isRSA(pkcs8 der: Data) -> Bool {
         var outer = DERReader(der)

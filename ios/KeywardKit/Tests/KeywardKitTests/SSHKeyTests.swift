@@ -48,6 +48,19 @@ import Testing
         #expect(throws: SSHKey.Problem.damaged) { try SSHKey.read("-----BEGIN OPENSSH PRIVATE KEY-----\(file.base64EncodedString())-----END OPENSSH PRIVATE KEY-----") }
     }
 
+    /// The private numbers of RSA stand between the public ones and the comment, 648 bytes of them in a key of 2048 bits.
+    @Test func aDamagedNumberOfRSAIsFound() throws {
+        let key = try SSHKey.read(fixture("rsa_pkcs1"))
+        let whole = Data(base64Encoded: key.privateKey.components(separatedBy: "\n").dropFirst().dropLast(2).joined())!
+        func read(_ file: Data) throws -> SSHKey { try SSHKey.read("-----BEGIN OPENSSH PRIVATE KEY-----\(file.base64EncodedString())-----END OPENSSH PRIVATE KEY-----") }
+        #expect(try read(whole).publicKey == key.publicKey)
+        for back in stride(from: 40, to: 640, by: 53) {
+            var file = whole
+            file[file.count - back] ^= 0x10
+            #expect(throws: SSHKey.Problem.damaged, "\(back) from the end") { try read(file) }
+        }
+    }
+
     #if os(macOS)
     private func keygen(_ arguments: String..., input: Data = Data()) throws -> String {
         let run = Process(), out = Pipe(), into = Pipe()

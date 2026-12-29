@@ -68,6 +68,29 @@ import Testing
         #expect(read[0].values["password"] == "p,w\"d" && read[3].values["password"] == "=\"\u{301}")
     }
 
+    @Test func ownTableReadAgainAddsNothing() throws {
+        let vault = try snapshot()
+        #expect(try VaultFile.new(VaultFile.read(VaultFile.writeTable(vault)), in: vault).isEmpty)
+    }
+
+    @Test(arguments: ["\u{2028}", "\u{2029}", "\u{85}", "\u{0b}", "\u{0c}", "\r", "\n", "\r\n"]) func everyLineBreakStaysInItsCell(sign: String) throws {
+        let ring = KeyRing(user: try .generate(), profile: [:])
+        var draft = ItemDraft(new: .login)
+        draft.name = "a\(sign)b"
+        draft.values = ["username": "me", "password": "p\(sign)w"]
+        var raw = try draft.body(ring: ring, ownKey: true)
+        raw["id"] = "i"
+        let vault = Snapshot(items: [try #require(Item(raw: raw, ring: ring))], folders: [], collections: [], organizations: [], unreadable: 0, foldersAreShared: false)
+        let read = try VaultFile.read(VaultFile.writeTable(vault))
+        #expect(read.count == 1 && read.first?.draft.name == "a\(sign)b" && read.first?.draft.values["password"] == "p\(sign)w")
+    }
+
+    @Test(arguments: ["card", "identity", "note"]) func aPasswordUnderAnyTypeIsKept(type: String) throws {
+        let read = try VaultFile.read(Data("type,name,username,password,totp\n\(type),x,me,secret,ABC\n\(type),y,,,\n".utf8)).map(\.draft)
+        #expect(read.first?.kind == .login && read.first?.values == ["username": "me", "password": "secret", "totp": "ABC"])
+        #expect(read.last?.kind != .login)
+    }
+
     @Test func aLockedFileSaysWhatItNeeds() throws {
         let data = try VaultFile.write(snapshot(), password: "right")
         #expect(throws: VaultFile.Problem.needsPassword) { try VaultFile.read(data) }

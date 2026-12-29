@@ -52,14 +52,14 @@ private struct AccountBackend: Backend {
 @Suite struct EmailChangeTests {
     private static let password = "correct horse battery"
 
-    private func open(_ kdf: Kdf = .pbkdf2(iterations: 100_000), _ work: (Vault, AccountServer, SymmetricKeyPair) async throws -> Void) async throws {
+    private func open(_ kdf: Kdf = .pbkdf2(iterations: 100_000), in directory: URL = .temporaryDirectory.appending(path: UUID().uuidString), _ work: (Vault, AccountServer, SymmetricKeyPair) async throws -> Void) async throws {
         let key = try SymmetricKeyPair.generate(), master = try MasterKey.derive(password: Self.password, email: "Old@x.y", kdf: kdf)
         let wrapped = try EncString.encrypt(key.rawData(), with: master.stretch()).description
         func cipher(_ id: String, _ organization: JSON) throws -> JSON {
             ["id": .string(id), "type": 1, "organizationId": organization, "name": .string(try key.seal(id)), "login": ["password": .string(try key.seal("secret"))]]
         }
         let server = AccountServer(email: "Old@x.y", hash: try master.passwordHash(Self.password), key: wrapped, ciphers: [try cipher("mine", nil), try cipher("theirs", "o")])
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), keychain: .inMemory())
+        let storage = VaultStorage(directory: directory, keychain: .inMemory())
         defer { try? storage.forget() }
         let expiry = Data(#"{"exp":4102444800}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         try storage.keychain.set(JSONEncoder().encode(Tokens(access: "a.\(expiry).c", refresh: "r")), for: "tokens")
@@ -112,6 +112,20 @@ private struct AccountBackend: Backend {
             await server.fallSilent()
             await #expect(throws: APIError.unreachable("cut")) { try await vault.changeEmail(to: "new@x.y", code: "123456", password: Self.password) }
             #expect(try await opened(server, as: "new@x.y", .pbkdf2(iterations: 100_000)).rawData() == key.rawData())
+        }
+    }
+
+    /// The server has accepted: that the copy here does not go away is not a refusal.
+    @Test func aCopyThatStaysDoesNotUndoTheChange() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try await open(in: directory) { vault, server, _ in
+            try await vault.requestEmailChange(to: "new@x.y", password: Self.password)
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+            try await vault.changeEmail(to: "new@x.y", code: "123456", password: Self.password)
+            #expect(await server.email == "new@x.y")
+            #expect(await !vault.isUnlocked)
+            #expect(FileManager.default.fileExists(atPath: directory.path), "it did stay")
         }
     }
 
