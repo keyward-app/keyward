@@ -116,12 +116,14 @@ impl Link {
         let mine = EphemeralSecret::random(&mut rand_core::OsRng);
         let plugin = mine.public_key().to_encoded_point(false).as_bytes().to_vec();
         let shared = mine.diffie_hellman(&theirs);
-        let secret = shared.raw_secret_bytes();
-        let link = Self {
-            input: lane_keys(secret, Lane::Input, &page, &plugin)?,
-            output: lane_keys(secret, Lane::Output, &page, &plugin)?,
-        };
-        Ok((link, b64().encode(&plugin)))
+        Ok((Self::from_shared(shared.raw_secret_bytes(), &page, &plugin)?, b64().encode(&plugin)))
+    }
+
+    fn from_shared(secret: &[u8], page: &[u8], plugin: &[u8]) -> anyhow::Result<Self> {
+        Ok(Self {
+            input: lane_keys(secret, Lane::Input, page, plugin)?,
+            output: lane_keys(secret, Lane::Output, page, plugin)?,
+        })
     }
 
     fn lane(&mut self, lane: Lane) -> &mut LaneKeys {
@@ -250,6 +252,28 @@ mod tests {
         // zero whatever input has done.
         let poll = output.seal(b"read");
         assert_eq!(&link.open(Lane::Output, &poll).unwrap()[..], b"read");
+    }
+
+    /// The same file the Swift half is tested against, worked out by a third
+    /// program (`Tools/link_vectors.py`): the two halves cannot drift apart.
+    #[test]
+    fn the_sealed_bytes_are_those_the_swift_page_is_tested_against() {
+        let v: serde_json::Value =
+            serde_json::from_str(include_str!("../../../ios/KeywardKit/Tests/KeywardPluginsTests/Fixtures/link.json")).unwrap();
+        let bytes = |v: &serde_json::Value| b64().decode(v.as_str().unwrap()).unwrap();
+        let secret = p256::SecretKey::from_slice(&bytes(&v["pluginSecret"])).unwrap();
+        let (page, plugin) = (bytes(&v["pagePublic"]), bytes(&v["pluginPublic"]));
+        assert_eq!(secret.public_key().to_encoded_point(false).as_bytes(), plugin);
+        let theirs = p256::PublicKey::from_sec1_bytes(&page).unwrap();
+        let shared = p256::ecdh::diffie_hellman(secret.to_nonzero_scalar(), theirs.as_affine());
+        let mut link = Link::from_shared(shared.raw_secret_bytes(), &page, &plugin).unwrap();
+        let exchanges = v["exchanges"].as_array().unwrap();
+        assert_eq!(exchanges.len(), 6);
+        for e in exchanges {
+            let lane: Lane = serde_json::from_value(e["lane"].clone()).unwrap();
+            assert_eq!(&link.open(lane, e["sealedRequest"].as_str().unwrap()).unwrap()[..], e["request"].as_str().unwrap().as_bytes());
+            assert_eq!(link.seal(lane, e["answer"].as_str().unwrap().as_bytes()).unwrap(), e["sealedAnswer"].as_str().unwrap());
+        }
     }
 
     #[test]

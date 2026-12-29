@@ -61,6 +61,10 @@ fn new_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+fn not_opened() -> anyhow::Error {
+    keyward_core::fault!("err.linkNotOpened")
+}
+
 impl Links {
     /// Makes a link for a page.
     pub fn accept(&self, hello: &Hello) -> anyhow::Result<Linked> {
@@ -77,11 +81,14 @@ impl Links {
     }
 
     /// Opens a request. One that does not open is refused in the clear: there
-    /// is no key to seal an answer with that the page could trust.
+    /// is no key to seal an answer with that the page could trust. The refusal
+    /// is of a code of its own: it alone says that the request was surely not
+    /// carried out, so the page may ask again on a new link. `err.linkGone`
+    /// does not say so — `seal` answers it after the work is done.
     pub fn open(&self, a: &Sealed) -> anyhow::Result<Zeroizing<Vec<u8>>> {
         let mut slots = self.slots.lock().map_err(|_| broken())?;
-        let slot = slots.get_mut(&a.link).ok_or_else(|| keyward_core::fault!("err.linkGone"))?;
-        let plain = slot.link.open(a.lane, &a.sealed)?;
+        let slot = slots.get_mut(&a.link).ok_or_else(not_opened)?;
+        let plain = slot.link.open(a.lane, &a.sealed).map_err(|_| not_opened())?;
         slot.used = Instant::now();
         Ok(plain)
     }
@@ -125,6 +132,24 @@ mod tests {
         assert_eq!(input.open(answer["sealed"].as_str().unwrap()), b"{\"ok\":1}");
 
         links.clear();
-        assert!(links.open(&Sealed { link: linked.link, lane: Lane::Input, sealed: input.seal(b"{}") }).is_err());
+        let e = links.open(&Sealed { link: linked.link, lane: Lane::Input, sealed: input.seal(b"{}") }).unwrap_err();
+        assert_eq!(e.to_string(), "err.linkNotOpened");
+    }
+
+    #[test]
+    fn a_request_not_opened_is_told_from_one_whose_answer_was_lost() {
+        let links = Links::default();
+        let page = Page::new();
+        let linked = links.accept(&Hello { public: page.hello.clone() }).unwrap();
+        let (mut input, _) = page.finish(&linked.public);
+        let bad = Sealed { link: linked.link.clone(), lane: Lane::Input, sealed: "AAAA".into() };
+        assert_eq!(links.open(&bad).unwrap_err().to_string(), "err.linkNotOpened");
+
+        // Opened, at work, and the vault is locked under it: not the same word.
+        let req = Sealed { link: linked.link, lane: Lane::Input, sealed: input.seal(b"{}") };
+        links.open(&req).unwrap();
+        links.clear();
+        assert_eq!(links.seal(&req, &1).unwrap_err().to_string(), "err.linkGone");
+        assert_eq!(links.seal_error(&req, &anyhow::anyhow!("no")).unwrap_err().to_string(), "err.linkGone");
     }
 }
