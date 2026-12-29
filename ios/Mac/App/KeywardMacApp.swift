@@ -24,10 +24,14 @@ struct KeywardMacApp: App {
         let session = DaemonSession(defaults: Shared.defaults)
         #if DEBUG
         let source: any PluginSource = Demo.isOn ? DemoDaemon() : DaemonPlugins(session)
+        let admin = Demo.isOn ? DaemonAdmin(DemoAdmin()) : DaemonAdmin()
+        let service = Demo.isOn ? DemoMac.service() : ServiceInstaller()
         #else
-        let source = DaemonPlugins(session)
+        let (source, admin, service) = (DaemonPlugins(session), DaemonAdmin(), ServiceInstaller())
         #endif
-        let desk = Desk(plugins: PluginDesk(source, session))
+        // A change of the service that the power broke off is set right before anybody needs it.
+        Task.detached { try? service.recover() }
+        let desk = Desk(plugins: PluginDesk(source, session, admin: admin, service: service))
         _model = State(initialValue: model)
         _desk = State(initialValue: desk)
         _filler = State(initialValue: Filler(model))

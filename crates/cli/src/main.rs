@@ -299,7 +299,7 @@ async fn run() -> anyhow::Result<()> {
                     let state = plugins
                         .iter()
                         .find(|m| m.get("id").and_then(|v| v.as_str()) == Some(id.as_str()))
-                        .map(|m| if m.get("enabled").and_then(serde_json::Value::as_bool) == Some(true) { "on" } else { "off" })
+                        .map(|m| if m.get("found").and_then(serde_json::Value::as_bool) == Some(true) { "found" } else if m.get("enabled").and_then(serde_json::Value::as_bool) == Some(true) { "on" } else { "off" })
                         .unwrap_or("absent");
                     println!("{state}");
                 }

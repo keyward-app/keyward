@@ -146,6 +146,7 @@
   "err.vaultAddrScheme": "Адрес Vault должен начинаться с http:// или https://",
   "err.addrChangedNeedsCredentials": "Этот адрес ведёт на другой сервер, а сохранённый secret_id — от прежнего: введи role_id и secret_id заново",
   "err.sharesOfAnotherConnection": "Части ключа взяты из записи другого подключения, поэтому не отправлены: открой подключение заново",
+  "err.sharesFromNowhere": "keyward не сказал, из какой записи взяты части ключа, поэтому они не отправлены: обнови keyward",
   "err.shareFieldReserved": "Поле {name} — служебное поле keyward, часть ключа в нём хранить нельзя: положи её в поле с другим именем",
   "err.vaultLockedUnlockIt": "Волт заперт — разблокируй его",
   "err.versionTtlFormat": "Срок жизни версий пишется как 30m, 24h или 768h",

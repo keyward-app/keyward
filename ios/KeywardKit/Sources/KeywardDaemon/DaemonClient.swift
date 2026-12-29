@@ -55,6 +55,9 @@ public struct DaemonClient: DaemonCalling {
         do { return try JSON.parse(answer) } catch { throw DaemonFault.unreadable }
     }
 
+    /// For whoever is on a thread of their own already.
+    static func now(_ request: JSON) throws -> JSON { try JSON.parse(blocking(request.data())) }
+
     private static func exchange(_ body: Data) async throws -> Data {
         try await withCheckedThrowingContinuation { done in
             queue.async { done.resume(with: Result { try blocking(body) }) }

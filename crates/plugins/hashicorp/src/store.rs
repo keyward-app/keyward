@@ -396,7 +396,13 @@ pub async fn note_values(host: &dyn Host, entry_id: &str, names: &[String]) -> V
 /// in use may have changed since the screen was made, and the caller names the
 /// item itself: without this the shares of one Vault went to another.
 pub async fn check_source(host: &dyn Host, op: &str, payload: &Value) -> Result<()> {
-    let Some(from) = payload.get("filled_from") else { return Ok(()) };
+    let Some(from) = payload.get("filled_from") else {
+        // A screen asks the daemon to fill the shares in. If they came and it
+        // does not say from where, it is a daemon of before this rule.
+        let given = payload.get("shares").and_then(Value::as_array).is_some_and(|s| !s.is_empty());
+        anyhow::ensure!(!(op.starts_with("ui_") && given), "err.sharesFromNowhere");
+        return Ok(());
+    };
     let link = match op {
         "generate_root" | "ui_generate_root" => {
             let id = payload.get("entry_id").and_then(Value::as_str);
@@ -985,6 +991,8 @@ mod tests {
                 let e = plugin.call(&host, op, payload).await.unwrap_err().to_string();
                 assert_eq!(e == "err.sharesOfAnotherConnection", !theirs, "{op} {source}: {e}");
             }
+            let e = plugin.call(&host, op, json!({ "entry_id": "b", "fields": ["share 1"], "shares": ["s1"] })).await.unwrap_err().to_string();
+            assert_eq!(e == "err.sharesFromNowhere", op.starts_with("ui_"), "{op}: {e}");
         }
     }
 }

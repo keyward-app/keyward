@@ -119,6 +119,8 @@ sign "$swift_bin" "$b/client-debuggable" "$ours" app.keyward.mac --entitlements 
 sign "$swift_bin" "$b/client-foreign" "$foreign" app.keyward.mac
 sign "$swift_bin" "$b/client-other-id" "$ours" app.keyward.other
 cp "$swift_bin" "$b/client-unsigned"
+cp "$swift_bin" "$b/client-soft"
+codesign --force --sign "$ours" --keychain "$keychain" --identifier app.keyward.mac --timestamp=none "$b/client-soft" 2>/dev/null
 
 say "an invented server and account"
 ssh-keygen -q -t ed25519 -N '' -C stand -f "$run/key"
@@ -181,6 +183,8 @@ start_daemon "$b/keyward" vault
 expect all client
 say "a client open to a debugger"
 expect expect-not-trusted client-debuggable
+say "a client without the hardened runtime"
+expect expect-not-trusted client-soft
 say "a client signed by somebody else"
 expect expect-not-trusted client-foreign
 say "a client of ours under another identifier"

@@ -81,7 +81,7 @@ targets:
       - { path: App, excludes: [Phone, Info.plist, Keyward.entitlements] }
       - { path: Shared, excludes: [Phone] }
       - { path: Resources, excludes: [Fonts, InfoPlist.xcstrings] }
-      - { path: Mac, excludes: [Info.plist, Keyward.entitlements] }
+      - { path: Mac, excludes: [Info.plist, Keyward.entitlements, Service.payload, Service.payload.*] }
     dependencies:
       - package: KeywardKit
       - package: KeywardKit
@@ -99,17 +99,21 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.keyward.mac
-        PRODUCT_NAME: keyward
+        # Not keyward.app: the window of the first app lies in /Applications under that name, and one would replace the other.
+        PRODUCT_NAME: keyward-mac
         PRODUCT_MODULE_NAME: KeywardMac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIconMac
         # No entitlement here needs a provisioning profile, so a certificate alone is enough.
         CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: Apple Development
-        DEVELOPMENT_TEAM: P88VJ36PP7
+        # The service answers only what is signed as it is, and until crates/core/src/peer.rs has a rule for a Developer ID that is
+        # the certificate of our own making: scripts/signing.sh ensure.
+        CODE_SIGN_IDENTITY: keyward-dev
+        DEVELOPMENT_TEAM: ""
         ENABLE_HARDENED_RUNTIME: true
     info:
       path: Mac/Info.plist
       properties:
+        CFBundleName: keyward
         CFBundleDisplayName: keyward
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -122,6 +126,11 @@ targets:
       path: Mac/Keyward.entitlements
       properties:
         com.apple.security.automation.apple-events: true
+    # The service travels in the app when scripts/mac-service-payload.sh has laid it out; it is signed there already, under names of its own.
+    postBuildScripts:
+      - name: The service
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/../scripts/mac-service-embed.sh"'
 schemes:
   Keyward:
     build: { targets: { Keyward: all } }

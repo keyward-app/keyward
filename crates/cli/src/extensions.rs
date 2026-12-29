@@ -242,6 +242,12 @@ pub fn pairing_words(key: &str) -> Option<Vec<String>> {
     map.get(key).map(|a| phrase(&a.salt, key))
 }
 
+/// The browser a key is asking from; empty when it is not known.
+pub fn pairing_browser(key: &str) -> String {
+    let p = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    p.as_ref().and_then(|m| m.get(key)).map(|a| a.browser.clone()).unwrap_or_default()
+}
+
 /// Takes a key off the list to pair from, with the browser it asked from.
 fn take_pending(key: &str) -> Option<String> {
     let mut p = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -14,15 +14,15 @@
 //! The core, for its part, does not know what a plugin actually does: it passes
 //! an envelope along and returns the answer.
 
-mod archive;
 mod catalog;
 mod external;
-mod net;
-mod package;
-mod publishers;
-mod registry;
-mod remote;
-mod sources;
+pub(crate) mod net;
+pub(crate) mod package;
+mod parcel;
+pub(crate) mod publishers;
+pub(crate) mod registry;
+pub(crate) mod remote;
+pub(crate) mod sources;
 mod sshsign;
 
 use std::path::PathBuf;
@@ -62,6 +62,9 @@ pub async fn call(
     let Some(entry) = registry::find(plugin) else {
         return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => plugin));
     };
+    if registry::is_changed(plugin) {
+        return Response::error(keyward_core::fault!("err.pluginChanged", "plugin" => plugin));
+    }
     // One that is off answers with an error rather than silence: the interface
     // has to be able to explain to a person why a section is empty.
     if !registry::is_enabled(plugin) {
@@ -136,7 +139,7 @@ pub async fn install(path: &str) -> Response {
     if remote::is_url(path) {
         return install_url(path).await;
     }
-    let placed = match package::install(std::path::Path::new(path), &registry::taken) {
+    let placed = match parcel::Parcel::read(std::path::Path::new(path)).and_then(|p| package::install(&p, &registry::taken)) {
         Ok(placed) => placed,
         Err(e) => return Response::error(e),
     };
@@ -164,19 +167,15 @@ async fn install_url(url: &str) -> Response {
         Ok(f) => f,
         Err(e) => return Response::error(e),
     };
-    // The showcase's promise — the version and the list of rights — is checked
-    // before anything reaches the disk: a person agreed to what they saw on the
-    // card, not to what turned out to be in the archive.
-    let promised = package::Promise {
-        version: fetched.version.clone(),
-        permissions: fetched.permissions.clone(),
-    };
-    let placed = match package::install_or_update(
-        &fetched.file,
-        &registry::is_builtin,
-        &registry::taken,
-        Some(&promised),
-    ) {
+    // The showcase's promise — the plugin, the version and the list of rights —
+    // is checked before anything reaches the disk: a person agreed to what they
+    // saw on the card, not to what turned out to be in the archive.
+    let placed = fetched.open().and_then(|parcel| {
+        let new = package::read_parcel(&parcel)?.manifest;
+        may_take_the_place(&new.id, &new.version, &fetched.publisher, fetched.verified)?;
+        package::install_or_update(&parcel, &registry::is_builtin, &registry::taken, Some(&fetched.promise()))
+    });
+    let placed = match placed {
         Ok(placed) => placed,
         Err(e) => return Response::error(e),
     };
@@ -194,15 +193,303 @@ async fn install_url(url: &str) -> Response {
     settle(placed, rec, &id).await
 }
 
+/// Whether a package may be put over what is installed under its own name.
+/// Asked of the name in the package, not of the one a showcase gives it.
+fn may_take_the_place(id: &str, version: &str, publisher: &str, verified: bool) -> anyhow::Result<()> {
+    if registry::is_builtin(id) {
+        return Err(keyward_core::fault!("err.pluginIdBuiltin", "id" => id));
+    }
+    let Some(have) = registry::installed_versions().remove(id) else { return Ok(()) };
+    // Only what is signed may take an installed plugin's place.
+    if !verified {
+        return Err(keyward_core::fault!("err.pluginAlreadyInstalled", "id" => id));
+    }
+    let was = registry::record(id).unwrap_or_default().publisher;
+    if !was.is_empty() && !publishers::same_name(&was, publisher) {
+        return Err(keyward_core::fault!("err.publisherChanged", "installed" => was, "update" => publisher));
+    }
+    // An old signed version is still signed: a showcase that offers it again
+    // would bring its holes back.
+    if catalog::newer(&have, version) {
+        return Err(keyward_core::fault!("err.packageOlder", "plugin" => id, "installed" => have, "version" => version));
+    }
+    Ok(())
+}
+
+/// The first version of a plugin that this daemon gives an item's values to:
+/// before it the plugin did not look whose they are and sent them to whatever
+/// server was in use.
+const CHECKS_WHOSE: &[(&str, &str)] = &[("hashicorp", "0.2.5")];
+
+pub fn is_outdated(id: &str, version: &str) -> bool {
+    CHECKS_WHOSE.iter().any(|(known, since)| *known == id && catalog::newer(since, version))
+}
+
+/// Asked before anybody is asked for a finger, and before a value is read.
+pub fn may_be_given_values(id: &str) -> anyhow::Result<()> {
+    if registry::is_changed(id) {
+        return Err(keyward_core::fault!("err.pluginChanged", "plugin" => id));
+    }
+    match registry::installed_versions().get(id) {
+        Some(version) if is_outdated(id, version) => {
+            Err(keyward_core::fault!("err.pluginOutdated", "plugin" => id, "version" => version))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Tells of plugins that lie there and were never installed: they are off until
+/// a person switches them on. And of those whose manifest is not the installed
+/// one.
+pub async fn tell_of_found(shared: &Shared) {
+    let changed = registry::newly_changed().into_iter().map(|id| (id, "notice.pluginFilesChanged.body"));
+    let found = registry::newly_found().into_iter().map(|id| (id, "notice.pluginFound.body"));
+    for (id, why) in changed.chain(found) {
+        tracing::warn!(plugin = %id, why, "a plugin that is not as keyward installed it was found; it is off");
+        crate::daemon::push_notice(
+            shared,
+            keyward_core::proto::Notice {
+                title: keyward_core::text::message("notice.pluginOff.title", &[]),
+                body: keyward_core::text::message(why, &[("plugin", &id)]),
+            },
+        )
+        .await;
+    }
+}
+
+/// A package taken in and shown, waiting for the person.
+struct Seen {
+    mark: String,
+    /// The bytes themselves: they are what is installed.
+    parcel: parcel::Parcel,
+    id: String,
+    rec: registry::Record,
+    /// The record of what it is put over.
+    was: Option<registry::Record>,
+    /// The key a package of the showcase was signed with.
+    key: Option<[u8; 32]>,
+    /// The version it is put over; none is a new plugin.
+    over: Option<String>,
+    since: std::time::Instant,
+}
+
+/// One at a time: a person reads one card.
+static SEEN: std::sync::Mutex<Option<Seen>> = std::sync::Mutex::new(None);
+/// Packages are unpacked one at a time, and the one that waited is let go
+/// first: together with `SEEN` that keeps to one unpacked package, however many
+/// are asked for.
+static UNPACKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// How long a card may be read.
+const SEEN_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+fn seen() -> std::sync::MutexGuard<'static, Option<Seen>> {
+    let mut held = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if held.as_ref().is_some_and(|s| s.since.elapsed() > SEEN_FOR) {
+        *held = None;
+    }
+    held
+}
+
+/// Lets a package go that nobody came back for: up to 256 MiB would lie in
+/// memory until the next one.
+async fn let_go(mark: String, after: std::time::Duration) {
+    tokio::time::sleep(after).await;
+    let mut held = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    held.take_if(|s| s.mark == mark && s.since.elapsed() >= after);
+}
+
+/// Take a package in and show what it is. Installing it is `put`, and that
+/// installs these bytes or nothing: neither a file replaced meanwhile nor a
+/// showcase that says something else by then has a part in it.
+pub async fn look(from: &str) -> Response {
+    match look_with(from, &net::Net).await {
+        Ok(payload) => Response::Plugin { payload },
+        Err(e) => Response::error(e),
+    }
+}
+
+pub(crate) async fn look_with(from: &str, fetcher: &dyn net::Fetch) -> anyhow::Result<Value> {
+    *seen() = None;
+    let dir = package::root();
+    let _one;
+    let (parcel, fetched) = if remote::is_url(from) {
+        let f = remote::fetch(&dir, fetcher, &sources::list(), from, catalog::now(), &registry::record).await?;
+        _one = UNPACKING.lock().await;
+        *seen() = None;
+        (f.open()?, Some(f))
+    } else {
+        // Whose directory a relative path would start from is not the
+        // asker's.
+        if !std::path::Path::new(from).is_absolute() {
+            return Err(keyward_core::fault!("err.pathMissing", "path" => from));
+        }
+        _one = UNPACKING.lock().await;
+        *seen() = None;
+        (parcel::Parcel::read(std::path::Path::new(from))?, None)
+    };
+    let pkg = package::read_parcel(&parcel)?;
+    if let Some(f) = &fetched {
+        package::check_promise(&pkg, &f.promise())?;
+    }
+    let id = pkg.manifest.id.clone();
+    let over = registry::installed_versions().get(&id).cloned();
+    let verified = fetched.as_ref().is_some_and(|f| f.verified);
+    let publisher = fetched.as_ref().map(|f| f.publisher.clone()).unwrap_or_default();
+    may_take_the_place(&id, &pkg.manifest.version, &publisher, verified)?;
+    let rec = registry::Record {
+        version: pkg.manifest.version.clone(),
+        publisher: publisher.clone(),
+        package_sha256: fetched.as_ref().map(|f| f.sha256.clone()).unwrap_or_default(),
+        manifest_sha256: parcel.sha(package::MANIFEST)?,
+        exec_sha256: parcel.sha(&pkg.exec)?,
+        permissions: permission_names(&pkg.manifest.permissions),
+        unverified: !verified,
+    };
+    let key = if verified { publishers::trusted(&dir, &publisher).and_then(|p| p.bytes().ok()) } else { None };
+    let mark = remote::digest([parcel.tree().as_str(), from, &publisher, over.as_deref().unwrap_or("")].join("\n").as_bytes());
+
+    let mut card = serde_json::to_value(&pkg.manifest)?;
+    let was = registry::record(&id);
+    let added = was.as_ref().map(|old| consent(Some(old), &rec, true).0).unwrap_or_default();
+    // Somebody else's program under the name of the one that is here.
+    card["replaces"] = (over.is_some() && !publishers::same_name(&was.clone().unwrap_or_default().publisher, &publisher)).into();
+    card["seen"] = mark.clone().into();
+    card["from"] = from.into();
+    card["unverified"] = (!verified).into();
+    card["fingerprint"] = fingerprint_of(&publisher).into();
+    card["publisher"] = publisher.into();
+    card["installed_version"] = over.clone().unwrap_or_default().into();
+    card["added_permissions"] = added.into();
+    *seen() = Some(Seen { mark: mark.clone(), parcel, id, rec, was, key, over, since: std::time::Instant::now() });
+    tokio::spawn(let_go(mark, SEEN_FOR));
+    Ok(card)
+}
+
+/// What the prompt says about the package with this mark.
+pub struct Waiting {
+    pub id: String,
+    pub version: String,
+    pub publisher: String,
+    /// It takes the place of another publisher's, or of one nobody signed.
+    pub replaces: bool,
+}
+
+pub fn waiting(mark: &str) -> Option<Waiting> {
+    let held = seen();
+    let s = held.as_ref().filter(|s| s.mark == mark)?;
+    let (version, publisher) = (s.rec.version.clone(), s.rec.publisher.clone());
+    // One without a record is nobody's.
+    let replaces = s.over.is_some() && !publishers::same_name(&s.was.clone().unwrap_or_default().publisher, &publisher);
+    Some(Waiting { id: s.id.clone(), version, publisher, replaces })
+}
+
+/// Install what was shown.
+pub async fn put(mark: &str) -> Response {
+    let Some(s) = seen().take_if(|s| s.mark == mark) else {
+        return Response::error(keyward_core::fault!("err.packageNotAsShown"));
+    };
+    match put_seen(&s) {
+        Ok(placed) => {
+            let id = placed.pkg.manifest.id.clone();
+            settle(placed, s.rec.clone(), &id).await
+        }
+        Err(e) => Response::error(e),
+    }
+}
+
+fn put_seen(s: &Seen) -> anyhow::Result<package::Placed> {
+    let dir = package::root();
+    let id = &s.id;
+    // While the card was being read: another version put in from elsewhere,
+    // the publisher stripped of trust, the version withdrawn.
+    if registry::installed_versions().get(id) != s.over.as_ref() || registry::record(id) != s.was {
+        return Err(keyward_core::fault!("err.packageNotAsShown"));
+    }
+    may_take_the_place(id, &s.rec.version, &s.rec.publisher, !s.rec.unverified)?;
+    if !s.rec.unverified {
+        if s.key.is_none() || publishers::trusted(&dir, &s.rec.publisher).and_then(|p| p.bytes().ok()) != s.key {
+            return Err(keyward_core::fault!("err.publisherUnknown", "publisher" => &s.rec.publisher, "file" => publishers::PUBLISHERS_FILE));
+        }
+        if let Some(reason) = catalog::revoked_reason(&dir, &sources::list(), id, &s.rec.version) {
+            return Err(keyward_core::fault!("err.pluginVersionRevoked", "version" => &s.rec.version, "plugin" => id, "reason" => reason));
+        }
+    }
+    package::install_or_update(&s.parcel, &registry::is_builtin, &registry::taken, None)
+}
+
+/// The key a person saw the words of, among those the showcases declare for
+/// this publisher.
+pub fn shown_key(publisher: &str, words: &[String]) -> Option<String> {
+    let dir = package::root();
+    sources::list().iter().filter_map(|s| catalog::declared_key(&dir, std::slice::from_ref(s), publisher)).find(|key| {
+        let p = publishers::Publisher { id: publisher.into(), key: key.clone(), added: String::new(), builtin: false };
+        !words.is_empty() && p.words() == words
+    })
+}
+
+pub use publishers::is_name as is_publisher;
+
+/// Whether this name was trusted with another key before.
+pub fn is_another_key(publisher: &str, key: &str) -> bool {
+    publishers::key_changed(&package::root(), publisher, key)
+}
+
+/// One address more or one less.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SourceChange {
+    Add(String),
+    Remove(String),
+}
+
+pub fn sources_are(was: &[String]) -> bool {
+    sources::list() == was
+}
+
+/// The one address a change is about: a prompt can name one, not a list.
+pub fn source_change(was: &[String], set: &[String]) -> anyhow::Result<SourceChange> {
+    let other = || keyward_core::fault!("err.changedMeanwhile");
+    let more: Vec<_> = set.iter().filter(|s| !was.contains(s)).collect();
+    let less: Vec<_> = was.iter().filter(|s| !set.contains(s)).collect();
+    if set.is_empty() || set.len() + less.len() != was.len() + more.len() {
+        return Err(other());
+    }
+    let (change, url) = match (more.as_slice(), less.as_slice()) {
+        ([one], []) => (SourceChange::Add(sources::validate(one)?), *one),
+        ([], [one]) => (SourceChange::Remove((*one).clone()), *one),
+        _ => return Err(other()),
+    };
+    // It stands in the sentence of a prompt: all of it, and with nothing that
+    // could pass for another host. One that is there already may always go.
+    let plain = url.len() <= 200 && url.bytes().all(|b| b.is_ascii_graphic() && b != b'@');
+    match change {
+        SourceChange::Add(_) if !plain => Err(keyward_core::fault!("err.sourceNotPlain")),
+        SourceChange::Remove(url) if !plain => Ok(SourceChange::Remove(url.chars().filter(char::is_ascii_graphic).take(60).chain("…".chars()).collect())),
+        change => Ok(change),
+    }
+}
+
+/// Trust this very key.
+pub async fn trust_key(shared: &Shared, publisher: &str, key: &str) -> Response {
+    if let Err(e) = publishers::add(&package::root(), publisher, key) {
+        return Response::error(e);
+    }
+    catalog(shared, false).await
+}
+
 /// What was added to the rights, and whether the plugin stays on.
 ///
 /// There is one rule and it is about consent: a person agreed to the list they
 /// saw. A wider new list makes the consent void and the plugin waits switched
-/// off. A narrower one, or the same, updates silently.
-fn consent(before: Option<&registry::Record>, now: &[String], was_enabled: bool) -> (Vec<String>, bool) {
+/// off. A narrower one, or the same, updates silently. And they agreed to a
+/// publisher: another one's plugin starts from nothing, a signature where there
+/// was none included.
+fn consent(before: Option<&registry::Record>, now: &registry::Record, was_enabled: bool) -> (Vec<String>, bool) {
     let Some(old) = before else { return (Vec::new(), false) };
+    if !publishers::same_name(&old.publisher, &now.publisher) {
+        return (now.permissions.clone(), false);
+    }
     let added: Vec<String> =
-        now.iter().filter(|p| !old.permissions.contains(p)).cloned().collect();
+        now.permissions.iter().filter(|p| !old.permissions.contains(p)).cloned().collect();
     let keep = was_enabled && added.is_empty();
     (added, keep)
 }
@@ -249,7 +536,7 @@ pub fn words(id: &str, lang: &str) -> Response {
 async fn settle(placed: package::Placed, rec: registry::Record, id: &str) -> Response {
     let before = registry::record(id);
     let was_enabled = placed.updated && registry::is_enabled(id);
-    let (added, keep_enabled) = consent(before.as_ref(), &rec.permissions, was_enabled);
+    let (added, keep_enabled) = consent(before.as_ref(), &rec, was_enabled);
 
     registry::remember(id, rec);
     registry::set_enabled(id, keep_enabled);
@@ -371,7 +658,7 @@ pub async fn trust(shared: &Shared, publisher: &str, on: bool) -> Response {
         }
         for (id, _) in registry::installed_versions() {
             let Some(rec) = registry::record(&id) else { continue };
-            if rec.publisher != publisher || !registry::is_enabled(&id) {
+            if !publishers::same_name(&rec.publisher, publisher) || !registry::is_enabled(&id) {
                 continue;
             }
             registry::set_enabled(&id, false);
@@ -428,16 +715,48 @@ pub async fn remove(id: &str) -> Response {
     Response::Plugins { plugins: registry::cards() }
 }
 
+/// A person agreed to a plugin that nobody installed: what lies there now is
+/// remembered, as an installation would have, and nothing that comes after it.
+async fn record_found(id: &str, agreed: Option<&[String]>) -> anyhow::Result<Entry> {
+    let (pkg, manifest_sha256, exec_sha256) = package::as_it_lies(&package::root().join(id))?;
+    let permissions = permission_names(&pkg.manifest.permissions);
+    if pkg.manifest.id != id || !agreed.is_none_or(|shown| same_rights(shown, &permissions)) {
+        return Err(keyward_core::fault!("err.pluginAsksForOther", "plugin" => id));
+    }
+    pkg.check_protocol()?;
+    let version = pkg.manifest.version.clone();
+    registry::remember(id, registry::Record { version, manifest_sha256, exec_sha256, permissions, unverified: true, ..Default::default() });
+    // The register may still know a former manifest.
+    if let Some(old) = registry::drop_external(id) {
+        old.stop().await;
+    }
+    for gone in registry::rescan() {
+        gone.stop().await;
+    }
+    registry::find(id).ok_or_else(|| keyward_core::fault!("err.noSuchPlugin", "plugin" => id))
+}
+
 /// Switch on or off. A person's consent to the permissions is this.
 pub async fn enable(shared: &Shared, id: &str, on: bool, agreed: Option<Vec<String>>) -> Response {
     let Some(entry) = registry::find(id) else {
         return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => id));
     };
+    if on && registry::is_changed(id) {
+        return Response::error(keyward_core::fault!("err.pluginChanged", "plugin" => id));
+    }
     // Looked at here, after the finger: a new version may have been installed
     // while the person was reading.
-    if on && !agreed.is_none_or(|shown| same_rights(&shown, &rights(&entry))) {
+    if on && !agreed.as_deref().is_none_or(|shown| same_rights(shown, &rights(&entry))) {
         return Response::error(keyward_core::fault!("err.pluginAsksForOther", "plugin" => id));
     }
+    let entry = if on && registry::is_found(id) {
+        match record_found(id, agreed.as_deref()).await {
+            Ok(entry) => entry,
+            Err(e) => return Response::error(e),
+        }
+    } else {
+        entry
+    };
     registry::set_enabled(id, on);
 
     // Switching off is not just a line in the register: a plugin is left
@@ -853,6 +1172,10 @@ mod tests {
         assert!(!keyward_core::paths::plugin_settings("probe").exists(), "the settings stayed");
     }
 
+    fn asks(rights: &[&str]) -> registry::Record {
+        registry::Record { permissions: rights.iter().map(|r| (*r).to_string()).collect(), ..Default::default() }
+    }
+
     #[test]
     fn growing_permissions_take_the_consent_back() {
         let old = registry::Record {
@@ -860,25 +1183,25 @@ mod tests {
             ..registry::Record::default()
         };
         // The same number means a silent update and it stays on.
-        let (added, keep) = consent(Some(&old), &["entries".into(), "notices".into()], true);
+        let (added, keep) = consent(Some(&old), &asks(&["entries", "notices"]), true);
         assert!(added.is_empty());
         assert!(keep, "the same set of rights is no reason to ask again");
 
         // Fewer, all the more so.
-        let (added, keep) = consent(Some(&old), &["entries".into()], true);
+        let (added, keep) = consent(Some(&old), &asks(&["entries"]), true);
         assert!(added.is_empty() && keep);
 
         // More makes the consent void: a person agreed to something else.
-        let (added, keep) = consent(Some(&old), &["entries".into(), "notices".into(), "secrets".into()], true);
+        let (added, keep) = consent(Some(&old), &asks(&["entries", "notices", "secrets"]), true);
         assert_eq!(added, vec!["secrets".to_string()]);
         assert!(!keep, "a plugin that asks for more has to wait switched off");
 
         // One that is off stays off.
-        let (_, keep) = consent(Some(&old), &["entries".into()], false);
+        let (_, keep) = consent(Some(&old), &asks(&["entries"]), false);
         assert!(!keep);
 
         // A new installation is always off: there has been no consent yet.
-        let (added, keep) = consent(None, &["entries".into()], true);
+        let (added, keep) = consent(None, &asks(&["entries"]), true);
         assert!(added.is_empty() && !keep);
     }
 
@@ -889,6 +1212,21 @@ mod tests {
         assert!(!same_rights(&of(&["entries"]), &of(&["entries", "network"])), "one more than shown");
         assert!(!same_rights(&of(&["entries", "network"]), &of(&["entries"])), "the screen was an old one");
         assert!(matches!(words("../../etc", "en"), Response::Error { .. }), "a path is no plugin");
+    }
+
+    #[tokio::test]
+    async fn a_package_nobody_came_back_for_does_not_stay_in_memory() {
+        let offer = |mark: &str| Seen {
+            mark: mark.into(),
+            parcel: parcel::Parcel::read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/probe")).unwrap(),
+            id: "probe".into(), rec: Default::default(), was: None, key: None, over: None, since: std::time::Instant::now(),
+        };
+        let _alone = crate::daemon::mac_tests::ALONE.lock().await;
+        *seen() = Some(offer("let-go"));
+        let_go("another".into(), std::time::Duration::ZERO).await;
+        assert!(SEEN.lock().unwrap().is_some(), "another package's time is not this one's");
+        let_go("let-go".into(), std::time::Duration::from_millis(5)).await;
+        assert!(SEEN.lock().unwrap().is_none());
     }
 
     #[tokio::test]

@@ -43,7 +43,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Framework
         .binaryTarget(name: "daemonffiFFI", path: "Frameworks/Daemonffi.xcframework"),
         .target(name: "KeywardDaemon", dependencies: [
             .target(name: "daemonffiFFI", condition: .when(platforms: [.macOS])), "KeywardKit", "KeywardPlugins",
-        ], linkerSettings: [.linkedFramework("Security", .when(platforms: [.macOS])), .linkedFramework("AppKit", .when(platforms: [.macOS]))]),
+        ], linkerSettings: [.linkedFramework("Security", .when(platforms: [.macOS])), .linkedFramework("AppKit", .when(platforms: [.macOS])), .linkedLibrary("bsm", .when(platforms: [.macOS]))]),
         // KeywardKdbx too: both Rust libraries in one program is what the app links.
         .testTarget(name: "KeywardDaemonTests", dependencies: ["KeywardDaemon", "KeywardKdbx", "KeywardKit", "KeywardPlugins"]),
         // The signed client of scripts/mac-daemon-stand.sh. No product: the app does not carry it.

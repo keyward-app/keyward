@@ -358,6 +358,10 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
     // are taken before the interface manages to rewrite it without those
     // keys.
     crate::plugins::migrate_settings();
+    crate::plugins::tell_of_found(&shared).await;
+    if let Some(notice) = settings_notice() {
+        push_notice(&shared, notice).await;
+    }
     // The first event: without it the table of routes would stay empty until
     // the vault was first opened, and with an open vault ssh would stop working
     // until the first sync.
@@ -480,6 +484,16 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
             }
         });
     }
+}
+
+/// What is said when the settings are there and cannot be read.
+fn settings_notice() -> Option<keyward_core::proto::Notice> {
+    Settings::broken()?;
+    let file = keyward_core::paths::settings_file().display().to_string();
+    Some(keyward_core::proto::Notice {
+        title: keyward_core::text::message("notice.settingsBroken.title", &[]),
+        body: keyward_core::text::message("notice.settingsBroken.body", &[("file", &file)]),
+    })
 }
 
 /// Mode 0700 on the directories and 0600 on the socket.
@@ -824,6 +838,9 @@ fn cli_may(req: &Request) -> Admit {
         // ssh's `Match exec` and `keyward status`/`hosts`: routes, never a
         // key.
         Request::Plugin { plugin, action, .. } if plugin == "ssh" && matches!(action.as_str(), "resolve" | "status" | "hosts") => Admit::Yes,
+        // A folder nobody installed is asked about by itself and by name: a
+        // finger given for something else a moment ago was not for it.
+        Request::PluginEnable { id, on: true, .. } if crate::plugins::registry::is_found(id) => Admit::ConfirmThis("touch.macPluginOnFound"),
         Request::PluginInstall { .. } | Request::PluginEnable { .. } | Request::PluginRemove { .. } => Admit::Confirm("touch.cliPlugins"),
         Request::BiometricRemember { .. } | Request::BiometricForget { .. } => Admit::Confirm("touch.cliTouchId"),
         // Writing an item: a script could overwrite what a person relies on,
@@ -841,10 +858,10 @@ fn cli_may(req: &Request) -> Admit {
 
 /// What the native Mac app may ask for.
 ///
-/// It has a vault of its own and shows the daemon's plugins; an item, its
-/// value, an export, an installation are not among the things it comes for.
-/// The plugins are reached through their declared screens alone: `ui_link` and
-/// `ui`, sealed between the app and the plugin.
+/// It has a vault of its own, shows the daemon's plugins and manages them, the
+/// browsers and the daemon's rules; an item, its value, an export are not among
+/// the things it comes for. The plugins are reached through their declared
+/// screens alone: `ui_link` and `ui`, sealed between the app and the plugin.
 fn mac_may(req: &Request) -> Admit {
     match req {
         Request::Ping
@@ -872,6 +889,25 @@ fn mac_may(req: &Request) -> Admit {
         Request::PluginEnable { id, on, agreed } if keyward_plugin_id(id) && (!on || agreed.is_some()) => {
             Admit::ConfirmThis(if *on { "touch.macPluginOn" } else { "touch.macPluginOff" })
         }
+        // To look at, and nothing of it runs: what is on offer and from where,
+        // a package taken in to be shown, the daemon's settings, the browsers.
+        Request::PluginCatalog { .. }
+        | Request::PluginSources { set: None, .. }
+        | Request::PluginLook { .. }
+        | Request::GetSettings
+        | Request::Extensions => Admit::Yes,
+        // Asks for the finger itself, with the browser and its words.
+        Request::ExtensionPair { .. } => Admit::Yes,
+        // Taking trust back is never held up by a finger that cannot be asked.
+        Request::ExtensionUnpair { .. } | Request::PluginTrust { trust: false, .. } => Admit::Yes,
+        // Each has to say what the person was looking at.
+        Request::PluginPut { .. } => Admit::ConfirmThis("touch.macPluginPut"),
+        Request::PluginRemove { id } if keyward_plugin_id(id) => Admit::ConfirmThis("touch.macPluginRemove"),
+        Request::PluginTrust { publisher, trust: true, words: Some(_) } if crate::plugins::is_publisher(publisher) => {
+            Admit::ConfirmThis("touch.macTrust")
+        }
+        // Which sentence of the family is decided by what changes.
+        Request::PluginSources { set: Some(_), was: Some(_) } | Request::SetRule { .. } => Admit::ConfirmThis("touch.mac"),
         _ => Admit::No(REFUSED_MAC),
     }
 }
@@ -958,6 +994,155 @@ async fn ask_sensor(prompt: String) -> anyhow::Result<()> {
         Ok(Err(e)) => Err(anyhow::anyhow!("{}", keyward_core::text::t("err.notConfirmed", &[("reason", &e.to_string())]))),
         Err(e) => Err(anyhow::anyhow!("the sensor's prompt fell over: {e}")),
     }
+}
+
+/// Carries out a request that a finger was asked for alone. What the prompt
+/// names is what is done: it is held from before the finger, or looked at
+/// again after it.
+async fn confirmed<F, A>(shared: &Shared, req: Request, why: &'static str, ask: F) -> Response
+where
+    F: FnOnce(String) -> A,
+    A: std::future::Future<Output = anyhow::Result<()>>,
+{
+    use crate::plugins;
+    use keyward_core::text::t;
+    let changed = || Response::error(keyward_core::fault!("err.changedMeanwhile"));
+    macro_rules! finger {
+        ($prompt:expr) => {
+            // One prompt at a time, with the passkeys': over another one a
+            // person would read the one and touch for the other.
+            let slot = match crate::passkeys::PromptSlot::take() {
+                Ok(slot) => slot,
+                Err(e) => return Response::error(e),
+            };
+            if let Err(e) = ask($prompt).await {
+                return Response::error(e);
+            }
+            drop(slot);
+        };
+    }
+    match req {
+        Request::PluginEnable { id, on, agreed } => {
+            let found = on && plugins::registry::is_found(&id);
+            finger!(t(if found { "touch.macPluginOnFound" } else { why }, &[("plugin", &id)]));
+            plugins::enable(shared, &id, on, agreed).await
+        }
+        Request::PluginPut { seen } => {
+            let Some(new) = plugins::waiting(&seen) else {
+                return Response::error(keyward_core::fault!("err.packageNotAsShown"));
+            };
+            let args = [("plugin", new.id.as_str()), ("version", new.version.as_str()), ("publisher", new.publisher.as_str())];
+            let why = match () {
+                () if new.replaces => "touch.macPluginReplace",
+                () if new.publisher.is_empty() => "touch.macPluginPutUnsigned",
+                () => why,
+            };
+            finger!(t(why, &args));
+            plugins::put(&seen).await
+        }
+        Request::PluginRemove { id } => {
+            finger!(t(why, &[("plugin", &id)]));
+            plugins::remove(&id).await
+        }
+        Request::PluginTrust { publisher, trust: true, words: Some(words) } => {
+            let Some(key) = plugins::shown_key(&publisher, &words) else { return changed() };
+            let why = if plugins::is_another_key(&publisher, &key) { "touch.macTrustChanged" } else { why };
+            finger!(t(why, &[("publisher", &publisher), ("words", &words.join(" "))]));
+            plugins::trust_key(shared, &publisher, &key).await
+        }
+        Request::PluginSources { set: Some(set), was: Some(was) } => {
+            let one = match plugins::source_change(&was, &set) {
+                Ok(one) => one,
+                Err(e) => return Response::error(e),
+            };
+            if !plugins::sources_are(&was) {
+                return changed();
+            }
+            let (key, url) = match &one {
+                plugins::SourceChange::Add(url) => ("touch.macSourceAdd", url),
+                plugins::SourceChange::Remove(url) => ("touch.macSourceRemove", url),
+            };
+            finger!(t(key, &[("source", url)]));
+            if !plugins::sources_are(&was) {
+                return changed();
+            }
+            plugins::source_list(Some(set))
+        }
+        Request::SetRule { rule } => {
+            let before = shared.lock().await.settings.clone();
+            // Nobody touches for what will be refused.
+            if let Err(e) = with_rule(before.clone(), rule).validate() {
+                return Response::error(e);
+            }
+            // Stricter needs nobody's leave.
+            if let Some((key, value)) = loosens(&before, rule) {
+                finger!(t(key, &[("value", &value)]));
+            }
+            set_rule(shared, rule).await
+        }
+        _ => Response::error(REFUSED_MAC),
+    }
+}
+
+/// Whether a rule would hold less than it does now: the prompt's sentence and
+/// its number.
+fn loosens(now: &keyward_core::settings::Settings, rule: keyward_core::proto::Rule) -> Option<(&'static str, String)> {
+    use keyward_core::proto::Rule;
+    use keyward_core::settings::LockTimeout;
+    // Zero minutes never come: `as_minutes` counts them as no clock at all.
+    let minutes = |t: LockTimeout| t.as_minutes().unwrap_or(u32::MAX);
+    let seconds = |s: u32| if s == 0 { u32::MAX } else { s };
+    match rule {
+        Rule::SshOutlivesLock(true) if !now.ssh_outlives_lock => Some(("touch.macSshOutlives", String::new())),
+        Rule::LockTimeout(t) if minutes(t) > minutes(now.lock_timeout) => Some(match t.as_minutes() {
+            Some(m) => ("touch.macLockAfter", m.to_string()),
+            None => ("touch.macLockNever", String::new()),
+        }),
+        Rule::ClipboardClear(s) if seconds(s) > seconds(now.clipboard_clear_seconds) => {
+            Some(if s == 0 { ("touch.macClipboardNever", String::new()) } else { ("touch.macClipboardAfter", s.to_string()) })
+        }
+        _ => None,
+    }
+}
+
+fn with_rule(mut settings: keyward_core::settings::Settings, rule: keyward_core::proto::Rule) -> keyward_core::settings::Settings {
+    use keyward_core::proto::Rule;
+    match rule {
+        Rule::SshOutlivesLock(on) => settings.ssh_outlives_lock = on,
+        Rule::LockTimeout(t) => settings.lock_timeout = t,
+        Rule::ClipboardClear(s) => settings.clipboard_clear_seconds = s,
+    }
+    settings
+}
+
+/// One rule, put into the settings as they are now: another window may have
+/// saved its own meanwhile.
+async fn set_rule(shared: &Shared, rule: keyward_core::proto::Rule) -> Response {
+    let mut st = shared.lock().await;
+    let settings = with_rule(st.settings.clone(), rule);
+    apply_settings(&mut st, settings)
+}
+
+/// Saves the settings and lives by them at once.
+fn apply_settings(st: &mut State, settings: keyward_core::settings::Settings) -> Response {
+    if let Err(e) = settings.validate() {
+        return Response::error(e);
+    }
+    if let Err(e) = settings.save() {
+        return Response::error(e);
+    }
+    if settings.start_on_login != st.settings.start_on_login {
+        if let Err(e) = crate::autostart::set(settings.start_on_login) {
+            tracing::warn!(error = %e, "start-at-login was not changed");
+        }
+    }
+    speak(&settings);
+    st.settings = settings;
+    if !st.settings.ssh_outlives_lock && !st.held.is_empty() {
+        st.held.clear();
+        st.invalidate();
+    }
+    Response::Settings { settings: st.settings.clone() }
 }
 
 async fn sensor_cannot_ask() -> bool {
@@ -1297,6 +1482,7 @@ fn plugin_event(req: &Request) -> Option<HostEvent> {
         | Request::RestoreTotp { .. }
         | Request::RegeneratePassword { .. }
         | Request::SetSettings { .. }
+        | Request::SetRule { .. }
         | Request::PasskeyRegister { .. } => Some(HostEvent::EntriesChanged),
         _ => None,
     }
@@ -1396,14 +1582,8 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             return Response::error(text);
         }
         Admit::ConfirmThis(why) => {
-            let plugin = match &req {
-                Request::PluginEnable { id, .. } => id.clone(),
-                _ => String::new(),
-            };
-            let prompt = keyward_core::text::t(why, &[("plugin", &plugin)]);
-            if let Err(e) = ask_sensor(prompt).await {
-                return Response::error(e);
-            }
+            shared.lock().await.last_activity = std::time::Instant::now();
+            return confirmed(shared, req, why, ask_sensor).await;
         }
         Admit::Confirm(why) if cli_confirmed_lately() => {
             tracing::debug!(why, "the CLI's confirmation still holds");
@@ -2258,26 +2438,11 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
 
         Request::SetSettings { settings } => {
-            if let Err(e) = settings.validate() {
-                return Response::error(e);
-            }
             let mut st = shared.lock().await;
-            if let Err(e) = settings.save() {
-                return Response::error(e);
-            }
-            if settings.start_on_login != st.settings.start_on_login {
-                if let Err(e) = crate::autostart::set(settings.start_on_login) {
-                    tracing::warn!(error = %e, "start-at-login was not changed");
-                }
-            }
-            speak(&settings);
-            st.settings = settings;
-            if !st.settings.ssh_outlives_lock && !st.held.is_empty() {
-                st.held.clear();
-                st.invalidate();
-            }
-            Response::Settings { settings: st.settings.clone() }
+            apply_settings(&mut st, settings)
         }
+
+        Request::SetRule { rule } => set_rule(shared, rule).await,
 
         Request::Plugins => Response::Plugins { plugins: crate::plugins::manifests() },
 
@@ -2289,6 +2454,9 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
 
         Request::PluginWithFields { plugin, action, mut payload, entry_id, fields, into } => {
+            if let Err(e) = crate::plugins::may_be_given_values(&plugin) {
+                return Response::error(e);
+            }
             let (vault, grace, always_ask) = {
                 let st = shared.lock().await;
                 match st.active() {
@@ -2332,11 +2500,26 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         // else's json are all inside `plugins`, and the daemon only passes the
         // question along.
         Request::PluginCatalog { refresh } => crate::plugins::catalog(shared, refresh).await,
-        Request::PluginSources { set } => crate::plugins::source_list(set),
-        Request::PluginTrust { publisher, trust } => {
+        Request::PluginLook { from } => crate::plugins::look(&from).await,
+        Request::PluginPut { seen } => crate::plugins::put(&seen).await,
+        Request::PluginSources { set: Some(_), was: Some(was) } if !crate::plugins::sources_are(&was) => {
+            Response::error(keyward_core::fault!("err.changedMeanwhile"))
+        }
+        Request::PluginSources { set, .. } => crate::plugins::source_list(set),
+        Request::PluginTrust { publisher, trust: true, words: Some(words) } => match crate::plugins::shown_key(&publisher, &words) {
+            Some(key) => crate::plugins::trust_key(shared, &publisher, &key).await,
+            None => Response::error(keyward_core::fault!("err.changedMeanwhile")),
+        },
+        Request::PluginTrust { publisher, trust, .. } => {
             crate::plugins::trust(shared, &publisher, trust).await
         }
         Request::PluginRemove { id } => crate::plugins::remove(&id).await,
+        // Found while the CLI's general prompt was up: that one did not say so.
+        Request::PluginEnable { id, on: true, .. }
+            if matches!(peer, crate::peer::Peer::Socket { trust: crate::peer::Trust::Cli, .. }) && crate::plugins::registry::is_found(&id) =>
+        {
+            Response::error(keyward_core::fault!("err.changedMeanwhile"))
+        }
         Request::PluginEnable { id, on, agreed } => crate::plugins::enable(shared, &id, on, agreed).await,
         Request::PluginWords { id, lang } => crate::plugins::words(&id, &lang),
 
@@ -2365,12 +2548,22 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             let Some(words) = crate::extensions::pairing_words(&key).map(|w| w.join(" ")) else {
                 return Response::error(keyward_core::fault!("err.extensionNotAsking"));
             };
-            let prompt = keyward_core::text::t("touch.pairExtension", &[("words", &words)]);
+            let browser = crate::extensions::pairing_browser(&key);
+            let prompt = if browser.is_empty() {
+                keyward_core::text::t("touch.pairExtension", &[("words", &words)])
+            } else {
+                keyward_core::text::t("touch.pairExtensionIn", &[("words", &words), ("browser", &browser)])
+            };
             match tokio::task::spawn_blocking(move || keyward_vault::biometric::confirm(&prompt)).await {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => return Response::error(anyhow::anyhow!("{}", keyward_core::text::t("err.notConfirmed", &[("reason", &e.to_string())]))),
                 Err(e) => return Response::error(anyhow::anyhow!("the sensor's prompt fell over: {e}")),
             }
+            // The vault the pairing is written to is the one that is open now.
+            let vault = match vault_after_touch(shared, &vault.account().id).await {
+                Ok(v) => v,
+                Err(e) => return Response::error(e),
+            };
             if let Err(e) = crate::extensions::pair(&vault, &key).await {
                 return Response::error(e);
             }
@@ -3032,6 +3225,7 @@ mod tests {
                 "origin": "https://x.test", "challenge": "AAAA", "entry_id": "e", "credential_id": "c", "user_id": "AAAA",
                 "kind": "pbkdf2", "iterations": 600000,
             }),
+            json!({ "name": "ssh_outlives_lock", "value": true }),
             json!({ "origin": "https://x.test", "challenge": "AAAA", "user_id": "AAAA", "target": { "kind": "existing", "entry_id": "e" } }),
             serde_json::to_value(keyward_core::settings::Settings::default()).unwrap(),
         ];
@@ -3068,19 +3262,30 @@ mod tests {
     fn the_mac_app_gets_the_plugins_and_the_lock_and_nothing_else() {
         let yes = [
             "ping", "status", "accounts", "active", "plugins", "plugin_words", "take_notices", "unlock", "biometric_unlock", "pin_unlock", "lock", "switch_account",
+            "plugin_catalog", "plugin_sources", "plugin_look", "get_settings", "extensions", "extension_pair", "extension_unpair",
         ];
+        // With a finger for this very request.
+        let asks = ["plugin_put", "plugin_remove", "set_rule"];
         let mut seen = 0;
         for (name, req) in every_request() {
             let want = if yes.contains(&name.as_str()) {
                 seen += 1;
                 Admit::Yes
+            } else if asks.contains(&name.as_str()) {
+                assert!(matches!(admit(&mac(), &req), Admit::ConfirmThis(_)), "{name}");
+                continue;
             } else {
-                // `plugin_enable` too: the table's says nothing of the rights shown.
+                // `plugin_enable` and `plugin_trust` too: the table's do not
+                // say what the person was shown.
                 Admit::No(REFUSED_MAC)
             };
             assert_eq!(admit(&mac(), &req), want, "{name}");
         }
         assert_eq!(seen, yes.len());
+        // The table's only reads the sources. A change says what it changes.
+        let set = |was: Option<Vec<String>>| Request::PluginSources { set: Some(vec!["https://a.test".into()]), was };
+        assert_eq!(admit(&mac(), &set(None)), Admit::No(REFUSED_MAC));
+        assert!(matches!(admit(&mac(), &set(Some(Vec::new()))), Admit::ConfirmThis(_)));
     }
 
     #[test]
@@ -3456,3 +3661,7 @@ mod tests {
         assert!(fill(&mut json!([]), "shares".into(), vec![], "a", &[]).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "mac_tests.rs"]
+pub(crate) mod mac_tests;
