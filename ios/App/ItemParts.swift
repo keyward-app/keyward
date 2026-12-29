@@ -22,7 +22,7 @@ private struct AsksPassword: ViewModifier {
                 let next = asking, typed = password
                 password = ""
                 Task {
-                    do { try await model.vault?.check(password: typed); confirmed(); next?() } catch { model.problem = describe(error) }
+                    do { try await model.vault?.check(password: typed); confirmed(); model.withoutAsking { next?() } } catch { model.problem = describe(error) }
                 }
             }
             Button("Cancel", role: .cancel) { password = "" }

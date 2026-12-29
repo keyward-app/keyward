@@ -155,7 +155,7 @@ struct AttachmentsScreen: View {
         if let selected {
             let picked = all.filter { selected.contains($0.id) }, gone = picked.filter(free)
             HStack {
-                Button { allow { share(picked, owners) } } label: {
+                Button { allow { model.secret { share(picked, owners) } } } label: {
                     Group { if preparing { ProgressView() } else { Label(picked.isEmpty ? "Share" : "Share \(picked.count)", image: "square.and.arrow.up").font(.kwBody.weight(.semibold)) } }
                         .frame(minHeight: 44).padding(.horizontal, 6)
                 }
@@ -201,7 +201,7 @@ struct AttachmentsScreen: View {
             if locked { return }
             if selected?.remove(file.id) == nil { selected?.insert(file.id) }
         } else if locked { visited = Visited(id: owner.id) }
-        else { allow { if file.isPhoto { shown = file } else { open(file, of: owner) } } }
+        else { allow { model.secret { if file.isPhoto { shown = file } else { open(file, of: owner) } } } }
     }
 
     private func open(_ attachment: Attachment, of item: Item) {

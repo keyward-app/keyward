@@ -314,6 +314,7 @@ private struct KeePassList: View {
 private struct KeePassEntryView: View {
     let file: KdbxFile
     let entry: KdbxEntry
+    @Environment(AppModel.self) private var model
     @State private var totp: TOTP?
     @State private var totpBroken = false
     @State private var notes: String?
@@ -404,7 +405,7 @@ private struct KeePassEntryView: View {
         VStack(spacing: 10) {
             Card {
                 ForEach(entry.attachments, id: \.name) { attachment in
-                    Button { open(attachment) } label: {
+                    Button { model.secret { open(attachment) } } label: {
                         HStack(spacing: 12) {
                             Image(decorative: fileIcon(attachment.name)).font(.kwSub).foregroundStyle(Theme.accent).frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
@@ -457,12 +458,13 @@ private struct KeePassValue: View {
     var secret = false
     let fetch: () throws -> Data?
     @State private var shown: String?
+    @Environment(AppModel.self) private var model
     @Environment(\.isSceneCaptured) private var captured
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { if let value = try? fetch() { Shared.copy(String(decoding: value, as: UTF8.self)) } } label: {
+            Button(action: copy) {
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.kwSmall).foregroundStyle(.secondary)
                     Group {
@@ -475,14 +477,21 @@ private struct KeePassValue: View {
             }
             .buttonStyle(.plain).accessibilityHint(Text("Copies the value"))
             if secret, !captured {
-                Button { shown = shown == nil ? (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } : nil } label: {
+                Button { if shown == nil { model.secret(show) } else { shown = nil } } label: {
                     Image(decorative: shown == nil ? "eye" : "eye.slash").foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(shown == nil ? "Show" : "Hide"))
             }
         }
-        .task { if !secret { shown = (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } } }
+        .task { if !secret { show() } }
         .onChange(of: scene) { _, now in if secret, now != .active { shown = nil } }
         .onDisappear { shown = nil }
+    }
+
+    private func show() { shown = (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } }
+
+    private func copy() {
+        let work = { if let value = try? fetch() { Shared.copy(String(decoding: value, as: UTF8.self)) } }
+        if secret { model.secret(work) } else { work() }
     }
 }

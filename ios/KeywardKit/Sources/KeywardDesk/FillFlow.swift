@@ -9,7 +9,7 @@ public struct FillFlow: Sendable {
         public let name: String
         public let mode: FillMode
         /// It asks for the master password.
-        let isGuarded: Bool
+        public let isGuarded: Bool
     }
 
     public enum Vault: Sendable { case signedOut, locked, open }
@@ -112,6 +112,9 @@ public struct FillFlow: Sendable {
         default: close()
         }
     }
+
+    /// The person would not confirm: back to the list, with nothing to say about it.
+    public mutating func declined() { if case .typing(_, hidden: false) = phase { phase = .picking } }
 
     /// The person went elsewhere. What is being typed goes on, or stops by itself.
     public mutating func close() {

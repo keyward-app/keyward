@@ -23,7 +23,7 @@ import AppKit
             Task { @MainActor in await model.phoneLocked() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
-            Task { @MainActor in await model.left() }
+            Task { @MainActor in if !SecretGate.shared.asksFinger { await model.left() } }
         }
     }
 }

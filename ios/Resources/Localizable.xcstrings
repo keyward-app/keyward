@@ -221,6 +221,56 @@
         }
       }
     },
+    "Ask every time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашивать каждый раз"
+          }
+        }
+      }
+    },
+    "Confirm every show and copy": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждать показ и копирование"
+          }
+        }
+      }
+    },
+    "Confirm that it is you": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите, что это вы"
+          }
+        }
+      }
+    },
+    "Do not ask again for": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не спрашивать снова"
+          }
+        }
+      }
+    },
+    "show, copy or fill in a secret": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "показать, скопировать или подставить секрет"
+          }
+        }
+      }
+    },
     "Take a photo": {
       "localizations": {
         "ru": {
@@ -667,6 +717,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заглавные буквы"
+          }
+        }
+      }
+    },
+    "Touch ID, or the master password where it cannot be used, before a password, a code, a note or another secret is shown, copied or filled in. The time runs from the last confirmation and ends when the vault locks. A private SSH key is asked about every time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID, а где его нет, мастер-пароль: перед показом, копированием и подстановкой пароля, кода, заметки и любого другого секрета. Время идёт от последнего подтверждения и кончается, когда хранилище запирается. О закрытом ключе SSH спрашивает каждый раз."
+          }
+        }
+      }
+    },
+    "weaken the protection of your secrets": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ослабить защиту секретов"
           }
         }
       }
@@ -5565,6 +5635,16 @@
         }
       }
     },
+    "You asked keyward to confirm every show and copy of a secret.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы просили подтверждать каждый показ и каждое копирование секрета."
+          }
+        }
+      }
+    },
     "You were not recognised. Use your password or PIN.": {
       "localizations": {
         "ru": {
@@ -5581,6 +5661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Аккаунт будет защищён слабее."
+          }
+        }
+      }
+    },
+    "Your secrets will be protected less than now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Секреты будут защищены слабее, чем сейчас."
           }
         }
       }

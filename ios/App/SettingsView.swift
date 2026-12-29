@@ -132,6 +132,9 @@ struct UnlockingSettings: View {
                     Label("PIN", image: "circle.grid.3x3")
                 }
             }
+            #if os(macOS)
+            SecretRows()
+            #endif
             Section {
                 Picker(selection: $lockSeconds) {
                     Text("At once").tag(0.0)

@@ -128,8 +128,8 @@ import SwiftUI
     func confirmStranger() { carryOut(flow.strangerConfirmed()) }
 
     func check(password: String) async throws {
-        guard let vault = model.vault else { throw VaultError.locked }
-        try await vault.check(password: password)
+        guard let vault = model.vault, case .password(let pick) = flow.phase else { throw VaultError.locked }
+        try await SecretGate.shared.checkInPanel(opensPause: !pick.isGuarded) { try await vault.check(password: password) }
         carryOut(flow.passwordAccepted())
     }
 
@@ -161,6 +161,15 @@ import SwiftUI
         case .type(let pick, let confirmed):
             guard let context = flow.context, let item = model.items.first(where: { $0.id == pick.itemID }) else { return end(.noSuchField) }
             Task {
+                if !confirmed, pick.mode.isSecret, SecretGate.shared.asks(model) {
+                    let answer = await finger()
+                    if answer == .needsPassword { return end(.needsReprompt) }
+                    guard answer == .yes else {
+                        flow.declined()
+                        // It may have been locked under the question.
+                        return vaultChanged()
+                    }
+                }
                 do throws(FillError) {
                     let values = try FillValues(item, pick.mode, confirmed: confirmed)
                     try await engine.fill(values, into: context) {
@@ -172,6 +181,15 @@ import SwiftUI
                 } catch { end(error) }
             }
         }
+    }
+
+    private func finger() async -> SecretGate.Answer {
+        asksFinger = true
+        defer {
+            asksFinger = false
+            keepKeyboard()
+        }
+        return await SecretGate.shared.askFinger(model)
     }
 
     private func end(_ error: FillError?) {

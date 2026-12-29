@@ -59,6 +59,40 @@ import Testing
         guard case .type(_, confirmed: true) = flow.passwordAccepted() else { Issue.record("it should type"); return }
     }
 
+    /// The pause of the secrets is asked about only where the flow says to type without a confirmation, so it never stands for the password.
+    @Test func aGuardedItemNeverComesToThePause() {
+        var flow = opened()
+        let ok = flow.pick(guarded, .password) == .none
+        guard case .password(let pick) = flow.phase else { Issue.record("no question"); return }
+        #expect(ok && pick.isGuarded)
+    }
+
+    @Test func aSecretThatWasNotConfirmedIsNotTyped() {
+        var flow = opened()
+        _ = flow.pick(own, .password)
+        flow.declined()
+        #expect(flow.phase == .picking && flow.failure == nil)
+        let ok = flow.finished(nil) == .none && flow.phase == .picking
+        #expect(ok)
+    }
+
+    @Test func withoutAFingerThePasswordConfirms() {
+        var flow = opened()
+        _ = flow.pick(own, .password)
+        _ = flow.finished(.needsReprompt)
+        guard case .password(let pick) = flow.phase else { Issue.record("no question"); return }
+        #expect(!pick.isGuarded)
+        guard case .type(_, confirmed: true) = flow.passwordAccepted() else { Issue.record("it should type"); return }
+    }
+
+    @Test func nothingIsDeclinedOnceItIsBeingTyped() {
+        var flow = opened()
+        _ = flow.pick(own, .password)
+        flow.hidden()
+        flow.declined()
+        guard case .typing = flow.phase else { Issue.record("the typing was dropped"); return }
+    }
+
     @Test func theWarningComesBeforeThePassword() {
         var flow = opened()
         _ = flow.pick(both, .password)

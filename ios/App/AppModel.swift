@@ -24,7 +24,7 @@ final class AppModel {
     private(set) var phase = Phase.signedOut {
         didSet {
             guard phase != .unlocked else { return }
-            closeKeePass()
+            leaving()
             files.clear()
         }
     }
@@ -59,6 +59,8 @@ final class AppModel {
     private(set) var vault: Vault?
     /// Told of every opened account, with the master password when it was just typed and nothing when the false vault opens. It is not kept here.
     @ObservationIgnored var onOpen: ((Account?, String?) -> Void)?
+    /// Told whenever the open vault closes or gives way to another.
+    @ObservationIgnored var onLeave: (() -> Void)?
     private var leftAt: Date?
     /// Some account was signed out by time before the first screen.
     private var leftAtLaunch = false
@@ -138,6 +140,11 @@ final class AppModel {
         } catch { problem = describe(error) }
     }
 
+    private func leaving() {
+        onLeave?()
+        closeKeePass()
+    }
+
     func closeKeePass() {
         keepass?.close()
         keepass = nil
@@ -200,6 +207,7 @@ final class AppModel {
     }
 
     private func take(_ profile: Profile) throws {
+        onLeave?()
         let vault = try vaults[profile.slot] ?? Vault(storage: Shared.storage(profile.slot), account: profile.account)
         vaults[profile.slot] = vault
         self.vault = vault
@@ -293,7 +301,7 @@ final class AppModel {
     }
 
     func lock() async {
-        closeKeePass()
+        leaving()
         for vault in vaults.values { await vault.lock() }
         await closeDecoy()
         snapshot = nil
@@ -326,7 +334,7 @@ final class AppModel {
     }
 
     func signOut(anyway: Bool = false) async {
-        closeKeePass()
+        leaving()
         if inDecoy { decoy = nil }
         do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
         await AutoFillIndex.clear()
@@ -428,7 +436,7 @@ final class AppModel {
 
     /// The first screen, as after installing.
     func reset(to next: Phase = .signedOut) async {
-        closeKeePass()
+        leaving()
         decoy = nil
         for vault in vaults.values { await vault.lock() }
         vaults = [:]

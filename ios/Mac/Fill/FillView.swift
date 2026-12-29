@@ -15,7 +15,7 @@ struct FillView: View {
             case .signedOut: signedOut
             case .locked: FillUnlock()
             case .stranger(let pick): stranger(pick)
-            case .password(let pick): FillPassword(name: pick.name)
+            case .password(let pick): FillPassword(pick: pick)
             case .idle, .picking, .typing: if let picker = filler.picker { FillList(picker: picker) }
             }
         }
@@ -47,7 +47,7 @@ struct FillView: View {
 }
 
 /// One question of the panel: a sign, the words and what to do.
-private struct Ask<Actions: View>: View {
+struct Ask<Actions: View>: View {
     let icon: String
     var alarming = false
     let title: Text
@@ -70,7 +70,7 @@ private struct Ask<Actions: View>: View {
 }
 
 private struct FillPassword: View {
-    let name: String
+    let pick: FillFlow.Pick
     @Environment(Filler.self) private var filler
     @State private var typed = ""
     @State private var busy = false
@@ -78,7 +78,7 @@ private struct FillPassword: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        Ask(icon: "lock", title: Text(verbatim: name), words: Text("This item asks for the password again.")) {
+        Ask(icon: "lock", title: Text(verbatim: pick.name), words: pick.isGuarded ? Text("This item asks for the password again.") : Text("You asked keyward to confirm every show and copy of a secret.")) {
             SecretLine(title: "Master password", text: $typed, wrong: failure != nil, focused: $focused, submit: check)
             ErrorLine(text: failure)
             PrimaryButton(title: "Fill", busy: busy, action: check).disabled(typed.isEmpty)
@@ -158,7 +158,7 @@ private struct FillUnlock: View {
 }
 
 /// A secret in one line. The ground tells of the focus.
-private struct SecretLine: View {
+struct SecretLine: View {
     let title: LocalizedStringKey
     @Binding var text: String
     let wrong: Bool

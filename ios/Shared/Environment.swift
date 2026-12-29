@@ -41,7 +41,7 @@ enum Shared {
 
     static func forget(_ slot: String) throws {
         try storage(slot).forget()
-        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations", "signsOut", "usedAt"] { defaults.removeObject(forKey: key(name, slot)) }
+        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations", "signsOut", "usedAt", "secretRule"] { defaults.removeObject(forKey: key(name, slot)) }
     }
 
     /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.
@@ -73,6 +73,8 @@ enum Shared {
         let email: String
         let server: Server
         let lockSeconds: Double
+        /// Of the Mac alone: an account that left by time does not come back less protected.
+        let secretRule: Data?
     }
 
     static var returning: [Returning] {
@@ -82,19 +84,20 @@ enum Shared {
 
     static func signOutByTime(_ slot: String) throws {
         let account = try storage(slot).account()
-        let seconds = lockSeconds(slot)
+        let seconds = lockSeconds(slot), rule = defaults.object(forKey: key("secretRule", slot)).map { $0 as? Data ?? Data() }
         try forget(slot)
         slots.removeAll { $0 == slot }
         if self.slot == slot { self.slot = slots.first ?? "" }
         guard let account else { return }
         returning = returning.filter { $0.id != account.id || $0.server != account.server }
-            + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds)]
+            + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds, secretRule: rule)]
     }
 
     static func welcomeBack(_ account: Account, _ slot: String) {
         guard let known = returning.first(where: { $0.id == account.id && $0.server == account.server }) else { return }
         defaults.set(known.lockSeconds, forKey: key("lockSeconds", slot))
         defaults.set(true, forKey: key("signsOut", slot))
+        if let rule = known.secretRule { defaults.set(rule, forKey: key("secretRule", slot)) }
         returning.removeAll { $0.id == account.id && $0.server == account.server }
     }
 

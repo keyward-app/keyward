@@ -38,8 +38,8 @@ import SwiftUI
             Divider()
             Button(String(spoken: "Copy username")) { free.map { Shared.copy($0.subtitle) } }.keyboardShortcut("b", modifiers: [.command, .shift])
                 .disabled(free?.kind != .login || free?.subtitle.isEmpty != false)
-            Button(String(spoken: "Copy password")) { password.map { Shared.copy($0) } }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(password == nil)
-            Button(String(spoken: "Copy code")) { free?.totp.map { Shared.copy($0.code()) } }.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(free?.totp == nil)
+            Button(String(spoken: "Copy password")) { password.map { text in model.secret { Shared.copy(text) } } }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(password == nil)
+            Button(String(spoken: "Copy code")) { free?.totp.map { totp in model.secret { Shared.copy(totp.code()) } } }.keyboardShortcut("t", modifiers: [.command, .shift]).disabled(free?.totp == nil)
             Divider()
             Button(String(spoken: "Search")) { desk.find() }.keyboardShortcut("f").disabled(!open)
         }

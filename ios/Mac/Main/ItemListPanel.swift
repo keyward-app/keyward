@@ -77,7 +77,9 @@ private struct ListRow: View {
 
     private func copy() {
         guard let password = item.value("password"), !password.isEmpty else { return }
-        Shared.copy(password)
-        withAnimation { copied.note() }
+        model.secret {
+            Shared.copy(password)
+            withAnimation { copied.note() }
+        }
     }
 }

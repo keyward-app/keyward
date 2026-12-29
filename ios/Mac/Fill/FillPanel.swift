@@ -149,7 +149,7 @@ private struct NoticeView: View {
 }
 
 /// The look chosen in keyward and not that of the system.
-@MainActor private func follow(appearanceOf window: NSWindow) {
+@MainActor func follow(appearanceOf window: NSWindow) {
     window.appearance = switch Shared.defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system {
     case .system: nil
     case .light: NSAppearance(named: .aqua)
@@ -164,5 +164,5 @@ extension View {
         return background(Theme.back.opacity(0.72), in: shape).glassPlate(in: shape).background { shape.fill(Theme.back.opacity(0.4)).panelShadow() }.clipShape(shape.inset(by: -12))
     }
 
-    fileprivate func ours() -> some View { brand().environment(\.locale, Language.current.locale) }
+    func ours() -> some View { brand().environment(\.locale, Language.current.locale) }
 }

@@ -21,6 +21,7 @@ struct KeywardMacApp: App {
         Language.adopt()
         Ringless.watch()
         let model = AppModel()
+        model.onLeave = { SecretGate.shared.end() }
         let session = DaemonSession(defaults: Shared.defaults)
         #if DEBUG
         let source: any PluginSource = Demo.isOn ? DemoDaemon() : DaemonPlugins(session)

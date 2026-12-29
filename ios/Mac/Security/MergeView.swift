@@ -49,7 +49,8 @@ struct MergeView: View {
     private static func fieldName(_ slot: MergeSlot, _ item: String) -> String { "\(slot.words?.said ?? slot.ownName ?? "") (\(item))" }
 
     private func guarded(_ work: @escaping () -> Void) {
-        if !confirmed, screen.members.contains(where: { item($0)?.needsReprompt == true }) { asking = work } else { work() }
+        let asked = { model.secret(work) }
+        if !confirmed, screen.members.contains(where: { item($0)?.needsReprompt == true }) { asking = asked } else { asked() }
     }
 
     // MARK: Work

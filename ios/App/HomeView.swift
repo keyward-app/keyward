@@ -100,9 +100,9 @@ struct ItemMenu: View {
         if item.kind == .login, !item.needsReprompt {
             if !item.subtitle.isEmpty { Button("Copy username", image: .person) { Shared.copy(item.subtitle) } }
             if item.canViewPassword, let password = item.value("password") {
-                Button("Copy password", image: .key) { Shared.copy(password) }
+                Button("Copy password", image: .key) { model.secret { Shared.copy(password) } }
             }
-            if let totp = item.totp { Button("Copy code", image: .clock) { Shared.copy(totp.code()) } }
+            if let totp = item.totp { Button("Copy code", image: .clock) { model.secret { Shared.copy(totp.code()) } } }
         }
         if !item.isTrashed {
             MoveMenu(item: item)
@@ -139,8 +139,10 @@ struct ItemRowLink: View {
 
     private func copy() {
         guard let password = item.value("password"), !password.isEmpty else { return }
-        Shared.copy(password)
-        copied.note()
+        model.secret {
+            Shared.copy(password)
+            copied.note()
+        }
     }
 }
 
@@ -237,12 +239,26 @@ struct CodeLine: View {
     let totp: TOTP
     /// On the main card, larger than in a list.
     var onMain = false
+    /// Of an item that asks for the password first; `allow` asks.
+    var locked = false
+    var allow: (@escaping () -> Void) -> Void = { $0() }
+    @Environment(AppModel.self) private var model
     @Environment(\.isSceneCaptured) private var captured
+    @State private var shown = false
 
     var body: some View {
+        if !shown, locked || model.coversSecrets {
+            Button { allow { model.secret { shown = true } } } label: {
+                Text(verbatim: "••• •••").font(onMain ? .kwHeroCode : .kwCode).foregroundStyle(onMain ? Theme.mainOn : Theme.text).frame(minHeight: 44).contentShape(.rect)
+            }
+            .buttonStyle(Press()).accessibilityLabel(Text("One-time code")).accessibilityHint(Text("Show"))
+        } else { code }
+    }
+
+    private var code: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = totp.code(at: context.date), left = totp.remaining(at: context.date)
-            Button { Shared.copy(code) } label: {
+            Button { model.secret { Shared.copy(totp.code()) } } label: {
                 HStack {
                     Unseen {
                         Text(verbatim: captured ? "••• •••" : totp.steam ? code : code.prefix(code.count / 2) + " " + code.suffix(code.count - code.count / 2))

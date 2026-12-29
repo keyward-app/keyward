@@ -66,7 +66,8 @@ struct ItemView: View {
                 }
             } else if item.canEdit {
                 Button { desk.mapped = Desk.MapSeed(id: id) } label: { Image("nodes") }.help(Text("Map of relations")).accessibilityLabel(Text("Map of relations"))
-                Button { guarded(item) { editing = true } } label: { Image("pencil") }.accessibilityLabel(Text("Edit"))
+                // The form holds every secret of the item, and shows them without asking.
+                Button { guarded(item) { model.secret(strict: item.kind == .sshKey) { editing = true } } } label: { Image("pencil") }.accessibilityLabel(Text("Edit"))
                 Menu {
                     MoveMenu(item: item)
                     Button("Move to trash", image: .trash, role: .destructive) { run { try await $0.trash(id) } }
@@ -90,7 +91,7 @@ struct ItemView: View {
                     Rows {
                         ForEach(names, id: \.self) { name in
                             ValueRow(title: Text(fieldTitle(name)), secret: ItemKind.secretFields.contains(name),
-                                     visible: name != "password" || item.canViewPassword, value: item.value(name) ?? "") { guarded(item, $0) }
+                                     visible: name != "password" || item.canViewPassword, strict: name == "privateKey", value: item.value(name) ?? "") { guarded(item, $0) }
                         }
                     }
                 }
@@ -149,17 +150,14 @@ struct ItemView: View {
                     }
                 }
                 if let totp = item.totp {
-                    if item.needsReprompt, !confirmed {
-                        Button { guarded(item) {} } label: { Text(verbatim: "••• •••").font(.kwHeroCode).foregroundStyle(Theme.mainOn).frame(minHeight: 44).contentShape(.rect) }
-                            .buttonStyle(Press()).accessibilityLabel(Text("One-time code")).accessibilityHint(Text("Show"))
-                    } else { CodeLine(totp: totp, onMain: true) }
+                    CodeLine(totp: totp, onMain: true, locked: item.needsReprompt && !confirmed) { guarded(item, $0) }
                 }
             }
             .padding(.horizontal, 4)
             if password != nil || user != nil {
                 let buttons = Group {
-                    if let password { HeroButton(title: "Password", icon: "doc.on.doc", warm: true) { done in guarded(item) { Shared.copy(password); done() } } }
-                    if let totp = item.totp { HeroButton(title: "Code", icon: "clock") { done in guarded(item) { Shared.copy(totp.code()); done() } } }
+                    if let password { HeroButton(title: "Password", icon: "doc.on.doc", warm: true) { done in guarded(item) { model.secret { Shared.copy(password); done() } } } }
+                    if let totp = item.totp { HeroButton(title: "Code", icon: "clock") { done in guarded(item) { model.secret { Shared.copy(totp.code()); done() } } } }
                     else if let user { HeroButton(title: "Username", icon: "person") { done in Shared.copy(user); done() } }
                 }
                 // One under another where large text leaves no room beside.
@@ -197,9 +195,12 @@ struct ValueRow: View {
     var secret = false
     var unseen = false
     var visible = true
+    /// Asked about even within the pause.
+    var strict = false
     let value: String
     var link: URL?
     let allow: (@escaping () -> Void) -> Void
+    @Environment(AppModel.self) private var model
     @State private var shown = false
     @State private var copied = Copied()
 
@@ -210,7 +211,7 @@ struct ValueRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         (copied.on ? Text("Copied") : title).font(.kwSmall).foregroundStyle(Theme.dim)
                         Group {
-                            if secret, !shown { Text(verbatim: "••••••••••") }
+                            if covered, !shown { Text(verbatim: "••••••••••") }
                             else if secret { Text(secret: value).accessibilityLabel(Text(verbatim: value)) }
                             else { Text(verbatim: value) }
                         }
@@ -221,8 +222,8 @@ struct ValueRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(RowButton()).disabled(!visible).accessibilityHint(Text("Copies the value"))
-            if secret, visible {
-                Button { if shown { shown = false } else { allow { shown = true } } } label: { side(shown ? "eye.slash" : "eye") }
+            if covered, visible {
+                Button { if shown { shown = false } else { allowed { shown = true } } } label: { side(shown ? "eye.slash" : "eye") }
                     .buttonStyle(Press()).accessibilityLabel(Text(shown ? "Hide" : "Show"))
             }
             if visible, link == nil {
@@ -232,7 +233,12 @@ struct ValueRow: View {
         }
     }
 
-    private func copy() { allow { Shared.copy(value); withAnimation { copied.note() } } }
+    /// A note is plain to see until the person asks for every secret to be confirmed.
+    private var covered: Bool { secret || unseen && model.coversSecrets }
+
+    private func allowed(_ work: @escaping () -> Void) { allow { if secret || unseen { model.secret(strict: strict, work) } else { work() } } }
+
+    private func copy() { allowed { Shared.copy(value); withAnimation { copied.note() } } }
 
     private func side(_ icon: String) -> some View { Image(decorative: icon).contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle) }
 }
