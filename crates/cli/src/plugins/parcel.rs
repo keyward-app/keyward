@@ -154,8 +154,16 @@ impl Parcel {
             [] => Err(keyward_core::fault!("err.archiveNoManifest", "manifest" => MANIFEST)),
             [_] if tops.len() > 1 => bail!("the archive has {} top directories at once; a package has to be one", tops.len()),
             [top] => {
-                let top = format!("{top}/");
-                Ok(Self(self.0.iter().map(|(name, body)| (name[top.len()..].to_string(), body.clone())).collect()))
+                let top = (*top).to_string();
+                let mut files = BTreeMap::new();
+                for (name, body) in self.0 {
+                    // The directory's own name can be a file in an archive.
+                    let Some(inside) = name.strip_prefix(&top).and_then(|rest| rest.strip_prefix('/')) else {
+                        return Err(keyward_core::fault!("err.archiveFileAndFolder", "name" => top));
+                    };
+                    files.insert(inside.to_string(), body);
+                }
+                Ok(Self(files))
             }
             many => Err(keyward_core::fault!("err.archiveManyPackages", "count" => many.len())),
         }
@@ -209,6 +217,11 @@ impl Parcel {
             // Whatever the umask says.
             file.set_permissions(std::fs::Permissions::from_mode(mode))?;
         }
+        self.check_at(dest)
+    }
+
+    /// Whether what lies there is this package.
+    fn check_at(&self, dest: &Path) -> anyhow::Result<()> {
         if Self::folder(dest)? != *self {
             return Err(keyward_core::fault!("err.packageNotAsShown"));
         }
@@ -470,6 +483,67 @@ mod tests {
         assert!(of(&["hello/plugin.json", "evil/run"]).is_err());
         assert!(of(&["hello/run"]).unwrap_err().to_string().contains("err.archiveNoManifest"));
         assert!(of(&[]).is_err());
+    }
+
+    /// No disk holds both, but an archive does.
+    #[test]
+    fn an_archive_with_a_file_where_its_directory_is_is_refused() {
+        let dir = temp("both");
+        for (kind, name, add) in [(Kind::Zip, "zip", ["/usr/bin/zip", "-q", "p.zip"]), (Kind::TarGz, "tar", ["/usr/bin/tar", "-rf", "p.tar"])] {
+            if kind == Kind::Zip {
+                pack(&dir, "hello", name);
+            } else {
+                let out = std::process::Command::new("/usr/bin/tar").current_dir(&dir).args(["-cf", "p.tar", "hello"]).status();
+                assert!(out.unwrap().success());
+            }
+            std::fs::create_dir_all(dir.join("flat")).unwrap();
+            std::fs::write(dir.join("flat/hello"), "a file").unwrap();
+            std::fs::rename(dir.join(format!("p.{name}")), dir.join(format!("flat/p.{name}"))).unwrap();
+            let out = std::process::Command::new(add[0]).current_dir(dir.join("flat")).args(&add[1..]).arg("hello").status();
+            assert!(out.unwrap().success());
+            let mut bytes = std::fs::read(dir.join(format!("flat/p.{name}"))).unwrap();
+            if kind == Kind::TarGz {
+                use std::io::Write as _;
+                let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                gz.write_all(&bytes).unwrap();
+                bytes = gz.finish().unwrap();
+            }
+            let e = Parcel::open(kind, &bytes).unwrap_err().to_string();
+            assert!(e.starts_with("err.archiveFileAndFolder"), "{name}: {e}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A program of this person that gets in between: the package has no
+    /// links, so one that lies there is not of it.
+    #[test]
+    fn a_link_in_what_was_written_is_not_the_package() {
+        let dir = temp("planted");
+        let parcel = Parcel::read(&dir.join("hello")).unwrap();
+        let out = dir.join("out");
+        let refused = |what: &str| {
+            let e = parcel.check_at(&out).expect_err(what).to_string();
+            assert!(e.starts_with("err.packageNotAsShown"), "{what}: {e}");
+        };
+        parcel.write(&out, "bin/run").unwrap();
+        std::os::unix::fs::symlink("/etc/hosts", out.join("json.py")).unwrap();
+        refused("a link beside the files");
+        std::fs::remove_file(out.join("json.py")).unwrap();
+        parcel.check_at(&out).unwrap();
+        // A link in place of a directory, to one with the very same files.
+        std::fs::rename(out.join("bin"), dir.join("aside")).unwrap();
+        std::os::unix::fs::symlink(dir.join("aside"), out.join("bin")).unwrap();
+        refused("a directory led away");
+        std::fs::remove_file(out.join("bin")).unwrap();
+        refused("a file missing");
+        std::fs::rename(dir.join("aside"), out.join("bin")).unwrap();
+        std::fs::write(out.join("more"), "").unwrap();
+        refused("a file more");
+        std::fs::remove_file(out.join("more")).unwrap();
+        std::fs::rename(&out, dir.join("away")).unwrap();
+        std::os::unix::fs::symlink(dir.join("away"), &out).unwrap();
+        refused("the whole of it led away");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A device a link leads to never ends, and a pipe never begins.

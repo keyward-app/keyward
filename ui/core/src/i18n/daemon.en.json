@@ -150,6 +150,7 @@
   "err.directoryTaken": "The directory {path} is already taken",
   "err.packageFileChanged": "The file {file} changed after installation",
   "err.archiveNoManifest": "The archive has no {manifest}; this is not a plugin package",
+  "err.archiveFileAndFolder": "The archive has both a file and a folder named {name}; nothing was installed",
   "err.archiveManyPackages": "The archive holds {count} packages at once; one is needed",
   "err.noSuchPlugin": "There is no plugin «{plugin}»",
   "err.pluginAsksForOther": "The plugin «{plugin}» asks for other permissions than it was shown with. Look at them again",

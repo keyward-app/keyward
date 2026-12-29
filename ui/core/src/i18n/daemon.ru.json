@@ -150,6 +150,7 @@
   "err.directoryTaken": "Каталог {path} уже занят",
   "err.packageFileChanged": "Файл {file} изменился после установки",
   "err.archiveNoManifest": "В архиве нет {manifest} — это не пакет плагина",
+  "err.archiveFileAndFolder": "В архиве есть и файл, и папка с именем {name}; ничего не установлено",
   "err.archiveManyPackages": "В архиве {count} пакетов сразу; нужен один",
   "err.noSuchPlugin": "Плагина «{plugin}» нет",
   "err.pluginAsksForOther": "Плагин «{plugin}» просит уже не те права, что были показаны. Посмотрите их ещё раз",
