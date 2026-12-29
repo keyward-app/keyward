@@ -62,7 +62,7 @@ struct ServiceSettings: View {
                 }
                 .padding(.vertical, 6).accessibilityElement(children: .combine)
             } footer: { Text("The service keeps the vault open for ssh, plugins and browsers. It is also the “keyward” command in the terminal.") }
-            if let state { Section { actions(state).bare(); if let why = asking.refusal { ErrorLine(text: why).bare() } } }
+            if let state { Section { actions(state).frame(maxWidth: .infinity).bare(); if let why = asking.refusal { ErrorLine(text: why).bare() } } }
             PluginsToMind()
             LoginRow()
             if plugins.hub.state.speaks { ServiceRules() }

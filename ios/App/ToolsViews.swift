@@ -55,8 +55,8 @@ struct GeneratorView: View {
             }
             .padding(.horizontal, 18).frame(minHeight: 56).card()
             VStack(spacing: 0) {
-                Toggle("Capital first letters", isOn: $phrase.capitals).frame(minHeight: 48)
-                Toggle("A digit after one of the words", isOn: $phrase.digit).frame(minHeight: 48)
+                turn("Capital first letters", $phrase.capitals).frame(minHeight: 48)
+                turn("A digit after one of the words", $phrase.digit).frame(minHeight: 48)
             }
             .padding(.horizontal, 18).padding(.vertical, 4).card()
         }
@@ -75,8 +75,13 @@ struct GeneratorView: View {
                 chip("123", "Digits", $options.digits)
                 chip("#$&", "Symbols", $options.symbols)
             }
-            Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
+            turn("Avoid look-alikes", $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
         }
+    }
+
+    /// Outside a form a Mac makes a switch only as wide as its words.
+    private func turn(_ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
+        Toggle(isOn: on) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
     }
 
     private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {

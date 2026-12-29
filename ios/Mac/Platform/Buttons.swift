@@ -22,7 +22,7 @@ extension View {
     func hovers(in shape: some Shape = .rect(cornerRadius: Theme.row, style: .continuous), on: Bool = true) -> some View { modifier(Hover(shape: shape, on: on)) }
 
     @ViewBuilder func glassPlate(in shape: some Shape, on: Bool = true) -> some View {
-        if !on { self } else if #available(macOS 26, *) { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
+        if !on { self } else if #available(macOS 26, *), !Demo.isHidden { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
     }
 
     /// The system's own glass button, as on iOS: `Shared/Phone/Glass`.
@@ -52,7 +52,7 @@ private struct GlassButton: PrimitiveButtonStyle {
             Group {
                 // Glass that cannot be pressed is only a smudge with a shadow.
                 if style.prominent, !enabled { Button(configuration).buttonStyle(Dead()) }
-                else if #available(macOS 26, *) {
+                else if #available(macOS 26, *), !Demo.isHidden {
                     if style.prominent { words.buttonStyle(.glassProminent) } else { Button(configuration).buttonStyle(.glass) }
                 } else {
                     if style.prominent { words.buttonStyle(.borderedProminent) } else { Button(configuration).buttonStyle(.bordered) }

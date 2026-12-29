@@ -52,7 +52,8 @@ struct BrowserSettings: View {
             } header: { Text("On this Mac") } footer: { Text("Passkeys are given to Google Chrome and Arc.") }
         }
         .page().spokenTitle("Browsers")
-        .task {
+        // Once more when the service opens: its browsers are not to come seconds later.
+        .task(id: plugins.hub.state.isReady) {
             await look()
             // A browser asks when its owner presses the button there.
             while !Task.isCancelled {

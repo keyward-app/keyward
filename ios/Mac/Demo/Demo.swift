@@ -4,15 +4,18 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
     static let isOn = UserDefaults.standard.string(forKey: "demo") != nil
     static let takesHotKey = UserDefaults.standard.bool(forKey: "demoHotKey")
     static let showsAccess = isOn && UserDefaults.standard.bool(forKey: "demoMapAccess")
+    /// Nothing of it comes on the screen. Glass is not drawn in memory, and takes what is around it along: the buttons are those of macOS 15.
+    static let isHidden = isOn && UserDefaults.standard.bool(forKey: "demoHidden")
     #else
     static let isOn = false
+    static let isHidden = false
     static let takesHotKey = false
     static let showsAccess = false
     #endif
@@ -45,7 +48,8 @@ extension Demo {
     @MainActor static var deployKey = ""
 
     /// Before anything reads the settings.
-    static func prepare() {
+    @MainActor static func prepare() {
+        DemoHidden.begin()
         guard isOn, let defaults = UserDefaults(suiteName: domain) else { return }
         defaults.removePersistentDomain(forName: domain)
         let asked = UserDefaults.standard
@@ -94,6 +98,7 @@ extension Demo {
         if let panel = filler.shownWindow, let keys = asked.string(forKey: "demoKeys") { press(keys.split(separator: ",").map(String.init), in: panel, filler) }
         else if let keys = asked.string(forKey: "demoKeys") { await press(keys.split(separator: ",").map(String.init), model, desk) }
         if let path = asked.string(forKey: "demoShot") {
+            if let window = mainWindow { DemoHidden.looksActive(window) }
             try? await Task.sleep(for: .seconds(2))
             picture(of: filler.shownWindow, to: URL(fileURLWithPath: path))
             // An open sheet would hold up the usual way out.
@@ -228,7 +233,7 @@ extension Demo {
     @MainActor private static var mainWindow: NSWindow? { NSApp.windows.first { $0.isVisible && MainWindow.isMain($0) } }
 
     @MainActor private static func picture(of asked: NSWindow?, to file: URL) {
-        if let window = asked ?? mainWindow, let seen = screen(window) {
+        if !Demo.isHidden, let window = asked ?? mainWindow, let seen = screen(window) {
             try? seen.representation(using: .png, properties: [:])?.write(to: file)
             return
         }

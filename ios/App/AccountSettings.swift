@@ -666,8 +666,9 @@ struct ChangeEmailView: View {
             Section {
                 PrimaryButton(title: asked == nil ? "Continue" : "Change the email", busy: busy) { Task { await submit() } }
                     .bare().disabled(asked == nil ? typed.isEmpty || again.isEmpty || password.isEmpty : code.isEmpty)
-                if asked != nil { Button("Another address") { (asked, code, failure) = (nil, "", nil) }.disabled(busy) }
             }
+            // Apart from the other: a row that has a panel would put the button above it in there too.
+            if asked != nil { Section { Button("Another address") { (asked, code, failure) = (nil, "", nil) }.disabled(busy) } }
         }
         .listSectionSpacing(.compact)
         .page().spokenTitle("Change the email").navigationBarTitleDisplayMode(.inline)
@@ -785,7 +786,7 @@ struct ErasingView: View {
                     Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
-                    PrimaryButton(title: "Delete for good", busy: busy) { Task { await submit() } }
+                    PrimaryButton(title: "Delete for good", busy: busy, destructive: true) { Task { await submit() } }
                         .bare()
                         .disabled(busy || confirmation != required)
                 }
