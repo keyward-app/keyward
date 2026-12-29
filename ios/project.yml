@@ -5,6 +5,8 @@ options:
   developmentLanguage: en
 packages:
   KeywardKit: { path: KeywardKit }
+  # The terminal of the Mac app, and of nothing else. Older ones, up to 1.20.0, crash on what a server may print (GHSA-45h2-xwcc-qjvw and others).
+  SwiftTerm: { url: "https://github.com/migueldeicaza/SwiftTerm", exactVersion: 1.99.6 }
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -88,6 +90,9 @@ targets:
         product: KeywardFill
       - package: KeywardKit
         product: KeywardDesk
+      - package: KeywardKit
+        product: KeywardPlugins
+      - package: SwiftTerm
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.keyward.mac
