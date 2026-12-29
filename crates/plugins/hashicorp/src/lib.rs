@@ -154,6 +154,7 @@ impl Plugin for HashicorpPlugin {
     }
 
     async fn call(&self, host: &dyn Host, op: &str, payload: Value) -> Result<Value> {
+        store::check_source(host, op, &payload).await?;
         match op {
             "ui_link" | "ui" => match self.ui.call(self, host, op, payload).await {
                 Some(answer) => answer,

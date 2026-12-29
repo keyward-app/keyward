@@ -43,6 +43,11 @@ pub enum Trust {
     /// ours, but anything the person runs can run it, so it gets its own,
     /// narrower list.
     Cli,
+    /// The native Mac app (`app.keyward.mac`): it keeps a vault of its own and
+    /// comes here for the plugins and a lock. Never for an item or its value,
+    /// so its list is short. A build another process may attach to
+    /// (`get-task-allow`) is not this role: whoever attaches speaks for it.
+    Mac,
     /// The signature belongs to somebody else, is ad hoc, or is not there at
     /// all.
     Alien,
@@ -124,6 +129,7 @@ impl Peer {
             Self::Socket { trust: Trust::App, .. } => "ours, the application",
             Self::Socket { trust: Trust::Cli, .. } => "ours, the CLI",
             Self::Socket { trust: Trust::Bridge, .. } => "ours, the passkey bridge",
+            Self::Socket { trust: Trust::Mac, .. } => "ours, the Mac app",
             Self::Socket { trust: Trust::Alien, .. } => "alien",
             Self::Socket { trust: Trust::Unknown, .. } => "nothing to check with",
             Self::Builtin => "a built-in plugin",
@@ -139,6 +145,13 @@ impl Peer {
 /// looked for: at start-up.
 pub fn init() {
     imp::init();
+}
+
+/// Whether this very program is one a daemon with the same certificate gives a
+/// role to. A refused program asks it to know whose fault that is: its own
+/// signature's (a wrong identifier, `get-task-allow`) or an old daemon's.
+pub fn own_role() -> Trust {
+    imp::own_role()
 }
 
 /// Whose signature the program at the other end of the socket carries. The
@@ -395,11 +408,19 @@ mod imp {
     static BRIDGE: OnceLock<Option<Requirement>> = OnceLock::new();
     static APP: OnceLock<Option<Requirement>> = OnceLock::new();
     static CLI: OnceLock<Option<Requirement>> = OnceLock::new();
+    static MAC: OnceLock<Option<Requirement>> = OnceLock::new();
 
     /// The signing identifiers of our programs (`scripts/signing.sh`).
     const BRIDGE_ID: &str = "me.loper.passkey-host";
     const APP_ID: &str = "me.loper";
     const CLI_ID: &str = "me.loper.cli";
+    const MAC_ID: &str = "app.keyward.mac";
+
+    /// The Mac app: the root, its identifier, and no right for another process
+    /// to attach to it.
+    fn mac_requirement(root: &str) -> String {
+        format!("{root} and identifier \"{MAC_ID}\" and !(entitlement[\"com.apple.security.get-task-allow\"] exists)")
+    }
 
     pub fn init() {
         let _ = requirement();
@@ -427,6 +448,7 @@ mod imp {
                 let _ = BRIDGE.set(create(&bridge));
                 let _ = APP.set(create(&format!("{text} and identifier \"{APP_ID}\"")));
                 let _ = CLI.set(create(&format!("{text} and identifier \"{CLI_ID}\"")));
+                let _ = MAC.set(create(&mac_requirement(&text)));
                 match create(&text) {
                     Some(req) => {
                         tracing::info!(requirement = %text, "the lock on the socket: passwords to our own only");
@@ -456,12 +478,36 @@ mod imp {
             Trust::App
         } else if is(&CLI) {
             Trust::Cli
+        } else if is(&MAC) {
+            Trust::Mac
         } else {
             // Signed by us, but none of the programs the daemon knows: a role
-            // nobody gave it is no role at all.
-            tracing::warn!(pid = token.pid(), "a program with our signature but an unknown identifier was refused");
+            // nobody gave it is no role at all. A debuggable Mac app ends here
+            // too.
+            tracing::warn!(pid = token.pid(), "a program with our signature but an unknown identifier, or open to a debugger, was refused");
             Trust::Alien
         }
+    }
+
+    pub fn own_role() -> Trust {
+        if requirement().is_none() {
+            return Trust::Unknown;
+        }
+        let mut me: CFTypeRef = std::ptr::null();
+        // SAFETY: the result is checked and owned (the Copy rule).
+        if unsafe { SecCodeCopySelf(DEFAULT_FLAGS, &mut me) } != 0 || me.is_null() {
+            return Trust::Alien;
+        }
+        let me = Owned(me);
+        for (cell, role) in [(&BRIDGE, Trust::Bridge), (&APP, Trust::App), (&CLI, Trust::Cli), (&MAC, Trust::Mac)] {
+            if let Some(req) = cell.get().and_then(Option::as_ref) {
+                // SAFETY: both objects are alive and only read.
+                if unsafe { SecCodeCheckValidity(me.0, DEFAULT_FLAGS, req.0) } == 0 {
+                    return role;
+                }
+            }
+        }
+        Trust::Alien
     }
 
     /// The path to a process's binary, for the log.
@@ -587,6 +633,13 @@ mod imp {
         }
     }
 
+    #[cfg(test)]
+    #[test]
+    fn the_mac_requirement_parses() {
+        let root = format!("certificate root = H\"{}\"", "ab".repeat(20));
+        assert!(create(&mac_requirement(&root)).is_some());
+    }
+
     fn matches_pid(pid: i32, req: &Requirement) -> bool {
         // SAFETY: as in `matches`.
         unsafe {
@@ -695,6 +748,10 @@ mod imp {
     }
 
     pub fn trust(_token: &AuditToken) -> Trust {
+        Trust::Unknown
+    }
+
+    pub fn own_role() -> Trust {
         Trust::Unknown
     }
 

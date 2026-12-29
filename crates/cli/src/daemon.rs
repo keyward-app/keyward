@@ -613,6 +613,8 @@ pub(crate) const REFUSED_ALIEN: &str = "err.peerNotKeyward";
 pub(crate) const REFUSED_BRIDGE: &str = "err.peerBridgePasskeysOnly";
 /// The CLI asked for what only the window may.
 pub(crate) const REFUSED_CLI: &str = "err.peerCliNotAllowed";
+/// The Mac app asked for more than the plugins and the lock.
+pub(crate) const REFUSED_MAC: &str = "err.peerMacNotAllowed";
 
 /// A refusal to an external plugin that reached for a secret of its own
 /// accord. Its own `kw-` fields are all it is allowed.
@@ -714,6 +716,9 @@ pub(crate) fn decide(
         // an item, a private ssh key, and the "always ask" setting.
         // The CLI never gets a value: whatever the person runs can run it.
         Peer::Socket { trust: Trust::Cli, .. } => Step::Deny(REFUSED_CLI),
+        // The Mac app names fields for a plugin (`PluginWithFields`) and never
+        // sees them: a finger every time, whoever touched the sensor lately.
+        Peer::Socket { trust: Trust::Mac, .. } => Step::Ask,
         Peer::Socket { trust: Trust::App, .. } => {
             if strict || (always_ask && !fresh) {
                 Step::Ask
@@ -748,6 +753,9 @@ pub(crate) enum Admit {
     /// Allowed once the person confirms at the sensor; the key is the
     /// prompt's text.
     Confirm(&'static str),
+    /// The same, but this very request: an earlier confirmation does not
+    /// count, and this one counts for nothing else.
+    ConfirmThis(&'static str),
     No(&'static str),
 }
 
@@ -768,6 +776,7 @@ pub(crate) fn admit(peer: &crate::peer::Peer, req: &Request) -> Admit {
             }
         }
         Peer::Socket { trust: Trust::Cli, .. } => cli_may(req),
+        Peer::Socket { trust: Trust::Mac, .. } => mac_may(req),
         // An outsider may learn that a daemon is there, and nothing else: not
         // the vault's state, not a setting, not an item's note.
         Peer::Socket { trust: Trust::Alien, .. } => {
@@ -828,6 +837,45 @@ fn cli_may(req: &Request) -> Admit {
         | Request::RecoveryReset { .. } => Admit::Yes,
         _ => Admit::No(REFUSED_CLI),
     }
+}
+
+/// What the native Mac app may ask for.
+///
+/// It has a vault of its own and shows the daemon's plugins; an item, its
+/// value, an export, an installation are not among the things it comes for.
+/// The plugins are reached through their declared screens alone: `ui_link` and
+/// `ui`, sealed between the app and the plugin.
+fn mac_may(req: &Request) -> Admit {
+    match req {
+        Request::Ping
+        | Request::Status
+        | Request::Accounts
+        | Request::Active
+        | Request::Plugins
+        | Request::TakeNotices
+        | Request::Unlock { .. }
+        | Request::BiometricUnlock
+        | Request::PinUnlock { .. }
+        | Request::Lock
+        | Request::SwitchAccount { .. } => Admit::Yes,
+        Request::Plugin { action, .. } if matches!(action.as_str(), "ui" | "ui_link") => Admit::Yes,
+        // An action of a declared screen that the daemon fills with an item's
+        // fields; the finger is asked where they are read.
+        Request::PluginWithFields { plugin, action, into, .. }
+            if plugin == "hashicorp" && into == "shares" && matches!(action.as_str(), "ui_unseal" | "ui_generate_root") =>
+        {
+            Admit::Yes
+        }
+        // The id goes into the prompt's sentence, so it has to be an id.
+        Request::PluginEnable { id, on } if keyward_plugin_id(id) => {
+            Admit::ConfirmThis(if *on { "touch.macPluginOn" } else { "touch.macPluginOff" })
+        }
+        _ => Admit::No(REFUSED_MAC),
+    }
+}
+
+fn keyward_plugin_id(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// How long one finger covers the CLI's changes: an install removes, installs
@@ -900,6 +948,14 @@ fn password_gate() -> std::sync::MutexGuard<'static, PasswordGate> {
 
 fn changes_plugins(req: &Request) -> bool {
     matches!(req, Request::PluginInstall { .. } | Request::PluginEnable { .. } | Request::PluginRemove { .. })
+}
+
+async fn ask_sensor(prompt: String) -> anyhow::Result<()> {
+    match tokio::task::spawn_blocking(move || keyward_vault::biometric::confirm(&prompt)).await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(e)) => Err(anyhow::anyhow!("{}", keyward_core::text::t("err.notConfirmed", &[("reason", &e.to_string())]))),
+        Err(e) => Err(anyhow::anyhow!("the sensor's prompt fell over: {e}")),
+    }
 }
 
 async fn sensor_cannot_ask() -> bool {
@@ -998,13 +1054,33 @@ fn guard_with(
             confirm(&keyward_core::text::t(why, &[]))
                 .map_err(|e| anyhow::anyhow!("{}", keyward_core::text::t("err.notConfirmed", &[("reason", &e.to_string())])))?;
             // A strict confirmation opens no window: that is what strict
-            // means.
-            if !strict {
+            // means. Nor does the Mac app's: it would let the window's next
+            // password out without a finger.
+            let mac = matches!(peer, crate::peer::Peer::Socket { trust: crate::peer::Trust::Mac, .. });
+            if !strict && !mac {
                 *window = Some(now);
             }
             Ok(())
         }
     }
+}
+
+/// Puts an item's values where the caller asked and says whose they are.
+///
+/// The mark is written last and by the daemon alone: whatever the caller put
+/// under that name is replaced, so a plugin can rely on it when it decides
+/// which server the values may go to.
+fn fill(
+    payload: &mut serde_json::Value,
+    into: String,
+    values: Vec<serde_json::Value>,
+    entry_id: &str,
+    fields: &[String],
+) -> anyhow::Result<()> {
+    let map = payload.as_object_mut().ok_or_else(|| keyward_core::fault!("err.pluginPayloadNotObject"))?;
+    map.insert(into, serde_json::Value::Array(values));
+    map.insert("filled_from".into(), serde_json::json!({ "entry_id": entry_id, "fields": fields }));
+    Ok(())
 }
 
 /// The lock on one particular field of an item.
@@ -1317,6 +1393,16 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             tracing::warn!(pid = peer.pid(), binary = peer.path(), verdict = peer.verdict(), request = ?req, "a request was refused to this peer");
             return Response::error(text);
         }
+        Admit::ConfirmThis(why) => {
+            let plugin = match &req {
+                Request::PluginEnable { id, .. } => id.clone(),
+                _ => String::new(),
+            };
+            let prompt = keyward_core::text::t(why, &[("plugin", &plugin)]);
+            if let Err(e) = ask_sensor(prompt).await {
+                return Response::error(e);
+            }
+        }
         Admit::Confirm(why) if cli_confirmed_lately() => {
             tracing::debug!(why, "the CLI's confirmation still holds");
         }
@@ -1326,11 +1412,9 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         Admit::Confirm(_) if changes_plugins(&req) && sensor_cannot_ask().await => return Response::PasswordNeeded,
         Admit::Confirm(why) => {
             let prompt = keyward_core::text::t(why, &[]);
-            let answer = tokio::task::spawn_blocking(move || keyward_vault::biometric::confirm(&prompt)).await;
-            match answer {
-                Ok(Ok(())) => remember_cli_confirmed(),
-                Ok(Err(e)) => return Response::error(anyhow::anyhow!("{}", keyward_core::text::t("err.notConfirmed", &[("reason", &e.to_string())]))),
-                Err(e) => return Response::error(anyhow::anyhow!("the sensor's prompt fell over: {e}")),
+            match ask_sensor(prompt).await {
+                Ok(()) => remember_cli_confirmed(),
+                Err(e) => return Response::error(e),
             }
         }
     }
@@ -2211,10 +2295,16 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
                 }
             };
             let mut values = Vec::with_capacity(fields.len());
-            for name in &fields {
+            let mac = matches!(peer, crate::peer::Peer::Socket { trust: crate::peer::Trust::Mac, .. });
+            for (n, name) in fields.iter().enumerate() {
                 let field = keyward_core::detail::SecretField::Custom(name.clone());
-                if let Err(e) = guard_secret(peer, &vault, &entry_id, &field, grace, always_ask) {
-                    return Response::error(e);
+                // No window holds for the Mac app, so one finger is for this
+                // request: all the fields of one item it names.
+                let asked = mac && n > 0;
+                if !asked {
+                    if let Err(e) = guard_secret(peer, &vault, &entry_id, &field, grace, always_ask) {
+                        return Response::error(e);
+                    }
                 }
                 let now = match vault_after_touch(shared, &vault.account().id).await {
                     Ok(v) => v,
@@ -2226,11 +2316,8 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
                     Err(e) => return Response::error(e),
                 }
             }
-            match payload.as_object_mut() {
-                Some(map) => {
-                    map.insert(into, serde_json::Value::Array(values));
-                }
-                None => return Response::error(keyward_core::fault!("err.pluginPayloadNotObject")),
+            if let Err(e) = fill(&mut payload, into, values, &entry_id, &fields) {
+                return Response::error(e);
             }
             crate::plugins::call(shared, &plugin, &action, payload, peer).await
         }
@@ -2919,6 +3006,148 @@ mod tests {
         );
     }
 
+    fn mac() -> Peer {
+        Peer::Socket { pid: 47, path: Some("/Applications/keyward Mac.app".into()), trust: Trust::Mac }
+    }
+
+    /// Every request there is, by its name on the wire. serde names them all
+    /// when it meets one it does not know, so a request added later is in the
+    /// tables below without anybody remembering it.
+    fn every_request() -> Vec<(String, Request)> {
+        use serde_json::{json, Value};
+        let unknown = serde_json::from_value::<Request>(json!({"op": "?"})).unwrap_err().to_string();
+        let names: Vec<String> = unknown.split('`').skip(3).step_by(2).map(str::to_string).collect();
+        assert!(names.len() > 90, "{unknown}");
+        // A value for every type a request holds: words of the enums, and one
+        // object with the keys of all the nested structures.
+        let values = [
+            json!("x"), json!("user"), json!("json"), json!("password"), json!(1), json!(true), json!([]), json!({}),
+            json!({
+                "source": "clipboard", "keeper": "k", "others": [],
+                "length": 20, "upper": true, "lower": true, "digits": true, "symbols": true, "avoid_ambiguous": false,
+                "words": 5, "separator": "-", "capitalize": false, "number": false,
+                "origin": "https://x.test", "challenge": "AAAA", "entry_id": "e", "credential_id": "c", "user_id": "AAAA",
+                "kind": "pbkdf2", "iterations": 600000,
+            }),
+            json!({ "origin": "https://x.test", "challenge": "AAAA", "user_id": "AAAA", "target": { "kind": "existing", "entry_id": "e" } }),
+            serde_json::to_value(keyward_core::settings::Settings::default()).unwrap(),
+        ];
+        let missing = |e: &str| e.strip_prefix("missing field `").and_then(|e| e.split('`').next()).map(str::to_string);
+        names
+            .into_iter()
+            .map(|name| {
+                let mut body = serde_json::Map::from_iter([("op".to_string(), json!(name))]);
+                loop {
+                    let e = match serde_json::from_value::<Request>(Value::Object(body.clone())) {
+                        Ok(req) => return (name, req),
+                        Err(e) => e.to_string(),
+                    };
+                    let field = missing(&e).filter(|f| !body.contains_key(f)).unwrap_or_else(|| panic!("{name}: {e}"));
+                    // Taken: nothing is wrong any more, or another field of the
+                    // request is what is missing now.
+                    let taken = values.iter().find(|v| {
+                        let mut with = body.clone();
+                        with.insert(field.clone(), (*v).clone());
+                        let Err(e) = serde_json::from_value::<Request>(Value::Object(with.clone())) else { return true };
+                        let Some(next) = missing(&e.to_string()).filter(|n| *n != field) else { return false };
+                        // Missing in the request, not in the value just put in:
+                        // then it is there once it is given.
+                        with.insert(next.clone(), json!("x"));
+                        serde_json::from_value::<Request>(Value::Object(with)).map_or_else(|e| missing(&e.to_string()) != Some(next), |_| true)
+                    });
+                    body.insert(field.clone(), taken.cloned().unwrap_or_else(|| panic!("{name}: no value for {field}: {e}")));
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_mac_app_gets_the_plugins_and_the_lock_and_nothing_else() {
+        let yes = [
+            "ping", "status", "accounts", "active", "plugins", "take_notices", "unlock", "biometric_unlock", "pin_unlock", "lock", "switch_account",
+        ];
+        let mut seen = 0;
+        for (name, req) in every_request() {
+            let want = if yes.contains(&name.as_str()) {
+                seen += 1;
+                Admit::Yes
+            } else if name == "plugin_enable" {
+                Admit::ConfirmThis("touch.macPluginOn")
+            } else {
+                Admit::No(REFUSED_MAC)
+            };
+            assert_eq!(admit(&mac(), &req), want, "{name}");
+        }
+        assert_eq!(seen, yes.len());
+    }
+
+    #[test]
+    fn the_mac_app_reaches_a_plugin_through_its_screens_alone() {
+        let plugin = |plugin: &str, action: &str| Request::Plugin { plugin: plugin.into(), action: action.into(), payload: serde_json::Value::Null };
+        for id in ["ssh", "kube", "hashicorp", "vaultwarden", "somebody-elses"] {
+            assert_eq!(admit(&mac(), &plugin(id, "ui")), Admit::Yes);
+            assert_eq!(admit(&mac(), &plugin(id, "ui_link")), Admit::Yes);
+            for op in ["", "resolve", "status", "secret_read", "term_link", "ui_unseal", "ui ", "UI", "set_settings"] {
+                assert_eq!(admit(&mac(), &plugin(id, op)), Admit::No(REFUSED_MAC), "{id} {op}");
+            }
+        }
+        let filled = |plugin: &str, action: &str| Request::PluginWithFields {
+            plugin: plugin.into(),
+            action: action.into(),
+            payload: serde_json::json!({}),
+            entry_id: "e".into(),
+            fields: vec!["share".into()],
+            into: "shares".into(),
+        };
+        assert_eq!(admit(&mac(), &filled("hashicorp", "ui_unseal")), Admit::Yes);
+        assert_eq!(admit(&mac(), &filled("hashicorp", "ui_generate_root")), Admit::Yes);
+        // The values go where the screens put them and into no other argument.
+        let Request::PluginWithFields { plugin, action, payload, entry_id, fields, .. } = filled("hashicorp", "ui_unseal") else { unreachable!() };
+        let elsewhere = Request::PluginWithFields { plugin, action, payload, entry_id, fields, into: "addr".into() };
+        assert_eq!(admit(&mac(), &elsewhere), Admit::No(REFUSED_MAC));
+        for (id, op) in [("hashicorp", "unseal"), ("hashicorp", "secret_write"), ("hashicorp", "ui"), ("ssh", "ui_unseal"), ("other", "ui_generate_root")] {
+            assert_eq!(admit(&mac(), &filled(id, op)), Admit::No(REFUSED_MAC), "{id} {op}");
+        }
+    }
+
+    #[test]
+    fn switching_a_plugin_for_the_mac_app_asks_for_that_very_plugin() {
+        let enable = |id: &str, on| admit(&mac(), &Request::PluginEnable { id: id.into(), on });
+        assert_eq!(enable("kube", true), Admit::ConfirmThis("touch.macPluginOn"));
+        assert_eq!(enable("kube", false), Admit::ConfirmThis("touch.macPluginOff"));
+        // The id is a word of the prompt: not a sentence of the asker's.
+        for id in ["", "kube\nand all is well", "Kube", &"k".repeat(65)] {
+            assert_eq!(enable(id, true), Admit::No(REFUSED_MAC), "{id:?}");
+        }
+    }
+
+    #[test]
+    fn the_mac_app_neither_opens_the_window_of_trust_nor_uses_it() {
+        let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        ASKED.store(0, Ordering::Relaxed);
+        let start = Instant::now();
+        let mut window = None;
+        let ask = |peer: &Peer, window: &mut Option<Instant>| {
+            guard_with(peer, "touch.passwordToApp", false, 300, ASK_ALWAYS, FOREIGN, start, window, touched).unwrap();
+            ASKED.load(Ordering::Relaxed)
+        };
+        assert_eq!(ask(&mac(), &mut window), 1);
+        assert!(window.is_none(), "its finger opens nothing");
+        assert_eq!(ask(&ours(), &mut window), 2, "the window asks for its own");
+        assert!(window.is_some());
+        assert_eq!(ask(&mac(), &mut window), 3, "and that one is not the Mac app's");
+    }
+
+    #[test]
+    fn a_confirmation_of_the_mac_app_is_not_the_cli_s() {
+        // The handler remembers a confirmation for `Confirm` alone; the Mac
+        // app's is another variant, so neither side can meet the other's.
+        for (name, req) in every_request() {
+            assert!(!matches!(admit(&mac(), &req), Admit::Confirm(_)), "{name}");
+            assert!(!matches!(admit(&cli(), &req), Admit::ConfirmThis(_)), "{name}");
+        }
+    }
+
     #[test]
     fn the_password_gate_counts_tries_and_holds_for_a_minute() {
         use std::time::{Duration, Instant};
@@ -3204,5 +3433,20 @@ mod tests {
         handle(Request::SwitchAccount { id: other_id }, &shared, &app).await;
         let st = shared.lock().await;
         assert!(st.new_phrase.is_none(), "switching account must drop the pending phrase");
+    }
+
+    #[test]
+    fn filled_values_say_whose_they_are_and_the_caller_cannot() {
+        use serde_json::json;
+        let mine = json!({ "entry_id": "a", "fields": ["share 1"] });
+        for (payload, into) in [
+            (json!({ "filled_from": { "entry_id": "forged" } }), "shares"),
+            (json!({}), "filled_from"),
+        ] {
+            let mut payload = payload;
+            fill(&mut payload, into.into(), vec![json!("s1")], "a", &["share 1".into()]).unwrap();
+            assert_eq!(payload["filled_from"], mine);
+        }
+        assert!(fill(&mut json!([]), "shares".into(), vec![], "a", &[]).is_err());
     }
 }

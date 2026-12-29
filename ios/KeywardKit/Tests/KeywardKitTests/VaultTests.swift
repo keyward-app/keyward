@@ -96,7 +96,7 @@ private struct FakeBackend: Backend {
     /// An open vault, as one device sees it.
     private func device(_ work: (Vault) async throws -> Void) async throws {
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let expiry = Data(#"{"exp":4102444800}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         try storage.keychain.set(JSONEncoder().encode(Tokens(access: "a.\(expiry).c", refresh: "r")), for: "tokens")
         let account = Account(id: "u", email: "e", server: .us, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
@@ -228,7 +228,7 @@ private struct FakeBackend: Backend {
 
     private func falseVault(_ work: (Vault, VaultStorage) async throws -> Void) async throws {
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let model = Account(id: "u", email: "e", server: .eu, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
         do { try await work(Vault.createLocal(storage: storage, like: model, email: "Me@x.org", password: "1470"), storage) } catch { try storage.forget(); throw error }
         try storage.forget()

@@ -168,6 +168,10 @@ pub async fn unseal(host: &dyn Host, shares: &[String]) -> anyhow::Result<SealSt
     let creds = store::credentials(host)
         .await
         .ok_or_else(|| anyhow::anyhow!("{}", store::why_no_credentials(host)))?;
+    // No fields chosen for this server: whatever came is for another one.
+    if !shares.is_empty() && !store::connection(host).await.is_some_and(|l| !l.unseal_fields.is_empty()) {
+        return Err(anyhow::anyhow!("err.noUnsealFieldsChosen"));
+    }
     let keys: Vec<String> = if shares.is_empty() {
         creds.unseal_keys.clone()
     } else {
@@ -234,12 +238,17 @@ pub async fn generate_root(
     // protocol out with it, handing over the real shares of the unseal key in
     // the clear on the way. A threshold of three shares is enough to unseal the
     // Vault for ever, and revoking a root token saves nothing after that.
-    let addr = store::connections(host)
+    let link = store::connections(host)
         .await
         .into_iter()
         .find(|l| l.entry_id == entry_id)
-        .map(|l| l.addr)
         .ok_or_else(|| anyhow::anyhow!("err.noVaultConnectionForItem"))?;
+    // And the shares from the fields chosen for that address alone: a screen
+    // made before the address changed still names the old ones.
+    if !field_names.iter().all(|n| link.unseal_fields.contains(n)) {
+        return Err(anyhow::anyhow!("err.noUnsealFieldsChosen"));
+    }
+    let addr = link.addr;
     // The Enterprise namespace: without it the request goes into the root one,
     // and "the server did not recognise the token" would mean something other
     // than it seems.
