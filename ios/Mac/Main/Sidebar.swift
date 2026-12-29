@@ -1,3 +1,4 @@
+import KeywardDesk
 import KeywardKit
 import SwiftUI
 
@@ -11,7 +12,7 @@ struct Sidebar: View {
     @Namespace private var space
 
     var body: some View {
-        let shown = model.shown, loose = model.loose.count, tiles = model.folderTiles
+        let shown = model.shown, loose = model.loose.count, tiles = model.folderTiles, board = desk.safety.board(model)
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 vaults.padding(.bottom, 6)
@@ -20,6 +21,11 @@ struct Sidebar: View {
                 row(.codes, model.items.count(where: \.hasTOTP))
                 row(.passkeys, model.items.reduce(0) { $0 + $1.passkeys.count })
                 row(.files, model.items.reduce(0) { $0 + $1.attachments.count })
+                let found = SecurityReason.allCases.compactMap { reason in board.map { (reason: reason, count: $0.count(reason)) } }.filter { $0.count > 0 }
+                if !found.isEmpty {
+                    Text("Security").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
+                    ForEach(found, id: \.reason) { row(.security($0.reason), $0.count) }
+                }
                 HStack {
                     Text("Folders").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -93,6 +99,9 @@ private struct SidebarRow: View {
     let action: () -> Void
     @State private var targeted = false
 
+    /// The count is an estimate.
+    private var guessed: Bool { if case .security(let reason) = section { reason.isEstimate } else { false } }
+
     /// Where a dragged item can land.
     private var target: Place? {
         switch section {
@@ -112,9 +121,9 @@ private struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(decorative: section.icon ?? section.place?.icon ?? "folder").foregroundStyle(chosen ? Theme.mainOn : Theme.accent).frame(width: 20)
-                section.title.fontWeight(chosen ? .medium : .regular).lineLimit(1)
+                section.short.fontWeight(chosen ? .medium : .regular).lineLimit(1)
                 Spacer(minLength: 0)
-                if count > 0 { Text(count, format: .number).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? AnyShapeStyle(Theme.mainDim) : AnyShapeStyle(.secondary)) }
+                if count > 0 { (guessed ? Text(verbatim: "≈") + Text(count, format: .number) : Text(count, format: .number)).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? AnyShapeStyle(Theme.mainDim) : AnyShapeStyle(.secondary)) }
             }
             .foregroundStyle(chosen ? Theme.mainOn : Theme.text).padding(.horizontal, 10).frame(height: 32)
             .background { if chosen { Capsule().fill(Theme.main).matchedGeometryEffect(id: "chosen", in: space) } else if targeted { Capsule().fill(Theme.text.opacity(0.14)) } }

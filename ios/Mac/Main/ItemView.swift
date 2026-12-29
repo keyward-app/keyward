@@ -82,6 +82,7 @@ struct ItemView: View {
         return ScrollView {
             VStack(spacing: 16) {
                 hero(item)
+                HealthRows(item: item)
                 if item.hasTOTP, item.totp == nil { Rows { wrongCode(item) } }
                 if !names.isEmpty {
                     Rows {

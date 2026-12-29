@@ -25,6 +25,7 @@ struct MainView: View {
         .navigationSplitViewStyle(.balanced)
         .onGeometryChange(for: Bool.self) { $0.size.width >= Self.whole } action: { wide in withAnimation(still ? nil : .default) { columns = wide ? .all : .doubleColumn } }
         .sheet(item: $desk.new) { EditorView(draft: $0.draft) }
+        .sheet(item: $desk.merging) { seed in NavigationStack { MergeView(group: seed.group) }.frame(width: 620, height: 640).brand() }
         .sheet(isPresented: $model.offersBiometric) {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry).frame(width: 400, height: 400).brand() }
         }

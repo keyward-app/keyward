@@ -1,9 +1,10 @@
+import KeywardDesk
 import KeywardKit
 import SwiftUI
 
 /// What the window shows. One for the app, so that the menu bar can turn to it too.
 @MainActor @Observable final class Desk {
-    enum Section: Hashable { case all, favorites, codes, passkeys, files, place(Place), folders, trash, settings }
+    enum Section: Hashable { case all, favorites, codes, passkeys, files, security(SecurityReason), place(Place), folders, trash, settings }
 
     var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
@@ -12,6 +13,11 @@ import SwiftUI
     private(set) var beside: Beside?
     var query = ""
     var new: EditorSeed?
+    /// The copies being merged.
+    var merging: MergeSeed?
+    /// The generator is over the window, open vault or not.
+    var generates = false
+    let safety = Safety()
     /// Grows with every call for the search field.
     private(set) var finds = 0
 
@@ -23,7 +29,9 @@ import SwiftUI
     func show(_ screen: some View, _ id: UUID) { beside = Beside(id: id, screen: AnyView(screen)) }
 
     /// Nothing of a closed vault stays, what was typed into the search included.
-    func clear() { (section, item, beside, query, new) = (.all, nil, nil, "", nil) }
+    func clear() { (section, item, beside, query, new, merging) = (.all, nil, nil, "", nil, nil) }
+
+    func merge(_ id: String) { if let group = safety.health?.mergeGroup(of: id), group.count > 1 { merging = MergeSeed(group: group) } }
 
     func find() {
         if [.codes, .folders, .settings].contains(section) { section = .all }
@@ -41,6 +49,10 @@ import SwiftUI
         case .all: all = model.shown
         case .favorites: all = model.shown.filter(\.isFavorite)
         case .place(let place): all = place.items(model)
+        // In an order of their own: what belongs together stands together.
+        case .security(let reason):
+            let list = safety.board(model)?.list(reason) ?? []
+            return query.isEmpty ? list : list.filter { $0.matches(query) }
         default: return nil
         }
         return (query.isEmpty ? all : all.filter { $0.matches(query) }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -69,12 +81,15 @@ extension Desk.Section {
         case .codes: Text("Codes")
         case .passkeys: Text("Passkeys")
         case .files: Text("Files")
+        case .security(let reason): reason.title.text
         case .place(let place): place.title
         case .folders: Text("Folders")
         case .trash: Text("Trash")
         case .settings: Text("Settings")
         }
     }
+
+    var short: Text { if case .security(let reason) = self { reason.short.text } else { title } }
 
     var icon: String? {
         switch self {
@@ -83,6 +98,7 @@ extension Desk.Section {
         case .codes: "clock"
         case .passkeys: "person.badge.key"
         case .files: "paperclip"
+        case .security(let reason): reason.icon
         case .trash: "trash"
         case .settings: "gearshape"
         case .place, .folders: nil

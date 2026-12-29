@@ -1,3 +1,4 @@
+import KeywardDesk
 import KeywardKit
 import SwiftUI
 
@@ -25,6 +26,7 @@ struct ItemListPanel: View {
     private func rows(_ items: [Item]) -> some View {
         ScrollViewReader { scroll in
             List {
+                if case .security(let reason) = desk.section { reason.note.text.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.bottom, 4).listRowSeparator(.hidden).listRowBackground(Color.clear) }
                 ForEach(items) { item in
                     ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
                         withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }

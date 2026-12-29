@@ -13,7 +13,7 @@ struct SectionScreen: View {
         case .trash: TrashView()
         case .settings: SettingsView()
         // These have a list of their own: `MainView`.
-        case .all, .favorites, .place: EmptyView()
+        case .all, .favorites, .security, .place: EmptyView()
         }
     }
 }
