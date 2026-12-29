@@ -8,6 +8,8 @@ let package = Package(
         .library(name: "KeywardKit", targets: ["KeywardKit"]),
         // Separate from KeywardKit and linked by the app only: the AutoFill extension's memory limit is tight.
         .library(name: "KeywardKdbx", targets: ["KeywardKdbx"]),
+        // Filling into other applications: macOS only, empty when built for iOS.
+        .library(name: "KeywardFill", targets: ["KeywardFill"]),
     ],
     targets: [
         .target(name: "CArgon2", cSettings: [.define("ARGON2_NO_THREADS")]),
@@ -17,7 +19,9 @@ let package = Package(
         .binaryTarget(name: "kdbxffiFFI", path: "Frameworks/Kdbxffi.xcframework"),
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"], resources: [.copy("Resources/eff_large_wordlist.txt")]),
+        .target(name: "KeywardFill", dependencies: ["KeywardKit"]),
         .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], exclude: ["recovery_live.mjs"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "KeywardFillTests", dependencies: ["KeywardFill", "KeywardKit"]),
     ]
 )
