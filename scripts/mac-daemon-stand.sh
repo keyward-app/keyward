@@ -16,6 +16,9 @@ old=""
 [[ "${1:-}" != --old-daemon ]] || old="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 
 die() { echo "$*" >&2; exit 1; }
+# It signs from a keychain of its own, and that goes through the system's one `securityd`. While it was written, a hung
+# request there ended with securityd aborting and the user's login keychain locked. So it runs only when told to.
+[[ "${STAND_MAY_USE_SECURITYD:-}" == yes ]] || die "this makes a temporary keychain and signs with it; run it with STAND_MAY_USE_SECURITYD=yes if the owner agreed"
 say() { printf '\n== %s\n' "$*"; }
 real_home="$HOME"
 target="${CARGO_TARGET_DIR:-$repo/target}"
