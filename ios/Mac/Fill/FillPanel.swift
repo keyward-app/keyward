@@ -149,8 +149,8 @@ private struct NoticeView: View {
 }
 
 /// The look chosen in keyward and not that of the system.
-@MainActor func follow(appearanceOf window: NSWindow) {
-    window.appearance = switch Shared.defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system {
+@MainActor func follow(appearanceOf one: some NSAppearanceCustomization) {
+    one.appearance = switch Shared.defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system {
     case .system: nil
     case .light: NSAppearance(named: .aqua)
     case .dark: NSAppearance(named: .darkAqua)

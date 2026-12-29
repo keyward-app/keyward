@@ -60,6 +60,8 @@ struct KeywardMacApp: App {
             }
             .environment(model).environment(desk).environment(desk.plugins).environment(filler).brand()
             .preferredColorScheme(appearance.scheme)
+            // The whole app as well: the text cursor takes its colour in the look of the app, not of the window.
+            .onChange(of: appearance, initial: true) { follow(appearanceOf: NSApplication.shared) }
             .environment(\.locale, language.locale)
             .onChange(of: language) { _, now in Task { await desk.plugins.hub.speak(now.locale.language.languageCode?.identifier ?? "en") } }
             .task {
