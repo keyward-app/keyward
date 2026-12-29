@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/bin" "$tmp/repo/scripts" "$tmp/repo/crates" "$tmp/repo/ios/Mac"
+mkdir -p "$tmp/bin" "$tmp/repo/scripts" "$tmp/repo/crates" "$tmp/repo/i18n" "$tmp/repo/ios/Mac"
 cp "$root"/scripts/mac-service-*.sh "$tmp/repo/scripts/"
 cat > "$tmp/bin/cargo" <<'F'
 #!/bin/sh
@@ -52,7 +52,20 @@ embed keyward-dev; has
 echo x > crates/a; no embed keyward-dev                      # a tree with changes
 scripts/mac-service-payload.sh >/dev/null; embed keyward-dev
 echo y > crates/a; no embed keyward-dev                      # and with others
-echo z > crates/new; no embed keyward-dev
+echo x > crates/a; embed keyward-dev
+echo z > crates/new; no embed keyward-dev                    # a new file alone, and what is in it
+scripts/mac-service-payload.sh >/dev/null; embed keyward-dev
+echo w > crates/new; no embed keyward-dev
+scripts/mac-service-payload.sh >/dev/null; embed keyward-dev
+echo t > i18n/en.json; no embed keyward-dev                  # the daemon's own words
+scripts/mac-service-payload.sh >/dev/null
+# How old a build is: with changes, when they were written; committed later, the same state is not older.
+at() { scripts/mac-service-payload.sh >/dev/null; sed 's/.*"at":\([0-9]*\).*/\1/' ios/Mac/Service.payload/service.json; }
+touch -t 203001010000 crates/new; changed="$(at)"
+[ "$changed" = "$(stat -f %m crates/new)" ] || { echo "✘ a build with changes says $changed"; exit 1; }
+git add -A; GIT_COMMITTER_DATE="@$((changed + 60)) +0000" git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm changed
+[ "$(at)" -gt "$changed" ] || { echo "✘ the same state is older once it is committed"; exit 1; }
+rm i18n/en.json; [ "$(at)" -gt "$((changed + 60))" ] || { echo "✘ a file taken away does not make it newer"; exit 1; }
 save two; no embed keyward-dev                               # a later commit
 scripts/mac-service-payload.sh >/dev/null; embed keyward-dev; has
 [ "$(ls -d ios/Mac/Service.payload*)" = ios/Mac/Service.payload ]
