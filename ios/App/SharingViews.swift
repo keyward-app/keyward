@@ -340,6 +340,8 @@ private struct MemberView: View {
     private var managed: Bool { !member.isMe && member.role != .owner && me.map { $0.role != .member } == true }
 
     var body: some View {
+        // Read so that a role or an access that was not confirmed goes back to what it is.
+        let _ = model.coversSecrets
         Panels {
             Section {
                 VStack(spacing: 8) {
@@ -362,7 +364,7 @@ private struct MemberView: View {
             }
             if managed {
                 Section {
-                    Picker("Role", selection: Binding { member.role } set: { role in run { try await $0.setRole(role, of: member, in: organization.id) } }) {
+                    Picker("Role", selection: Binding { member.role } set: { role in giving(role == .admin) { try await $0.setRole(role, of: member, in: organization.id) } }) {
                         ForEach([OrganizationRole.admin, .member], id: \.self) { Text($0.title).tag($0) }
                     }
                 } footer: { Text("Administrators invite and remove people.") }
@@ -371,7 +373,7 @@ private struct MemberView: View {
                 } else {
                     Section("Collections") {
                         AccessRows(collections: collections) { member.access[$0] } change: { collection, access in
-                            run { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
+                            giving(access != nil && member.access[collection] == nil) { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
                         }
                     }
                 }
@@ -381,7 +383,7 @@ private struct MemberView: View {
                     Button("Make the owner", image: .crown) { handing = true }
                 } footer: { Text("You stay as an administrator.") }
                 .confirmationDialog("Hand the organization over?", isPresented: $handing, titleVisibility: .visible) {
-                    Button("Hand over") { run(leaves: true) { try await $0.handOver(organization.id, to: member) } }
+                    Button("Hand over") { model.secret { run(leaves: true) { try await $0.handOver(organization.id, to: member) } } }
                 } message: { Text("Only \(member.email) will be able to delete the organization or give it back.") }
             }
             if managed {
@@ -396,6 +398,11 @@ private struct MemberView: View {
         .listSectionSpacing(.compact).disabled(busy)
         .overlay { if busy { ProgressView().controlSize(.large) } }
         .page().spokenTitle("Member").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(busy)
+    }
+
+    /// Whoever is let in reads the secrets on a screen of their own.
+    private func giving(_ opens: Bool, _ work: @escaping (Vault) async throws -> Void) {
+        if opens { model.secret { run(work) } } else { run(work) }
     }
 
     private func run(leaves: Bool = false, _ work: @escaping (Vault) async throws -> Void) {
@@ -445,7 +452,7 @@ private struct AdmitView: View {
                     Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
-                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy, action: admit).bare()
+                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy) { model.secret(admit) }.bare()
                 }
             }
             .listSectionSpacing(.compact)
@@ -456,6 +463,7 @@ private struct AdmitView: View {
     }
 
     private func admit() {
+        guard !busy else { return }
         busy = true; failure = nil
         Task {
             do { try await model.write { try await $0.admit(member, in: organizationID) }; dismiss() } catch { failure = Failure(error); refusal += 1 }
@@ -515,7 +523,7 @@ private struct InviteView: View {
             Section { FailureCard(failure: failure).bare() }
         }
         Section {
-            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy, action: create).bare()
+            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy) { model.secret(create) }.bare()
                 .disabled(byEmail && !email.contains("@"))
         } footer: { if byEmail { Text("After they accept, come back here, compare the words and let them in.") } }
     }
@@ -548,7 +556,7 @@ private struct InviteView: View {
     }
 
     private func create() {
-        guard let vault = model.vault else { return }
+        guard let vault = model.vault, !busy else { return }
         busy = true; failure = nil
         Task {
             do {

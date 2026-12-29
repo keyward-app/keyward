@@ -279,6 +279,11 @@ extension AppModel {
         }
     }
 
+    /// What goes into a collection is read by all who are in it, in whatever keyward they have.
+    func handing(to collection: Snapshot.Named?, _ work: @escaping () -> Void) {
+        if collection == nil { work() } else { secret(work) }
+    }
+
     func destinations(for item: Item) -> [Destination] {
         item.canEdit ? destinations.filter { $0.collection?.id != item.collectionIDs.first } : []
     }
@@ -306,7 +311,7 @@ struct MoveMenu: View {
         if !vaults.isEmpty {
             Menu("Move to another vault", image: .arrowRightArrowLeft) {
                 ForEach(vaults) { vault in
-                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(decorative: vault.icon) } }
+                    Button { model.handing(to: vault.collection) { model.move(item, .vault(vault.collection)) } } label: { Label { Text(verbatim: vault.name) } icon: { Image(decorative: vault.icon) } }
                 }
             }
         }

@@ -94,6 +94,7 @@ private struct CopyToFalse: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Set<String> = []
     @State private var busy = false
+    @State private var asking: (() -> Void)?
 
     var body: some View {
         Panels {
@@ -121,14 +122,24 @@ private struct CopyToFalse: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Copy") {
-                    busy = true
-                    Task {
-                        defer { busy = false }
-                        do { try await model.copyToDecoy(items.filter { chosen.contains($0.id) }); dismiss() } catch { model.problem = describe(error); dismiss() }
-                    }
+                    let picked = items.filter { chosen.contains($0.id) }
+                    // The false vault opens with the erase code, which whoever sits here may have set a minute ago.
+                    let asked = { model.secret(strict: true) { copy(picked) } }
+                    if model.coversSecrets, picked.contains(where: \.needsReprompt) { asking = asked } else { asked() }
                 }
                 .disabled(busy || chosen.isEmpty)
             }
+        }
+        .asksPassword($asking)
+    }
+
+    private func copy(_ picked: [Item]) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do { try await model.copyToDecoy(picked) } catch { model.problem = describe(error) }
+            dismiss()
         }
     }
 }

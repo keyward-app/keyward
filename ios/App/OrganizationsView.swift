@@ -141,7 +141,10 @@ private struct MoveItemsView: View {
         .page().spokenTitle("Move items").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(busy).refused(refusal)
         .interactiveDismissDisabled(busy)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Move: \(chosen.count)", icon: "arrow.right", busy: busy) { move(items.map(\.id).filter(chosen.contains), places.first { $0.id == target }) }
+            PrimaryButton(title: "Move: \(chosen.count)", icon: "arrow.right", busy: busy) {
+                let ids = items.map(\.id).filter(chosen.contains), place = places.first { $0.id == target }
+                model.handing(to: place?.collection) { move(ids, place) }
+            }
                 .disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
         }
         .onAppear { chosen = Set(items.map(\.id)) }
