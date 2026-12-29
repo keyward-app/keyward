@@ -152,7 +152,12 @@ fn raw_timeout(body: &[u8]) -> Duration {
     }
     match serde_json::from_slice::<Op>(body).map(|o| o.op).as_deref() {
         // The finger.
-        Ok("biometric_unlock" | "plugin_with_fields" | "plugin_enable") => BIOMETRIC_TIMEOUT,
+        Ok(
+            "biometric_unlock" | "plugin_with_fields" | "plugin_enable" | "plugin_put" | "plugin_remove" | "plugin_trust"
+            | "plugin_sources" | "set_rule" | "extension_pair",
+        ) => BIOMETRIC_TIMEOUT,
+        // The network: every source in turn, or a whole package.
+        Ok("plugin_look" | "plugin_catalog") => BIOMETRIC_TIMEOUT,
         Ok("plugin") => PLUGIN_TIMEOUT,
         _ => TIMEOUT,
     }

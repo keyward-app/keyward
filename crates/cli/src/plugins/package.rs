@@ -210,7 +210,7 @@ pub fn root() -> PathBuf {
 /// Install a package from a directory or an archive. Returns the card the
 /// interface asks for consent to the permissions by.
 pub fn install(src: &Path, taken: &dyn Fn(&str) -> bool) -> anyhow::Result<Placed> {
-    place(src, Mode::Fresh(taken), None)
+    place(src, Mode::Fresh(taken), None, None)
 }
 
 /// Install or update: the identifier is known only after the manifest is
@@ -224,7 +224,91 @@ pub fn install_or_update(
     is_installed: &dyn Fn(&str) -> bool,
     promised: Option<&Promise>,
 ) -> anyhow::Result<Placed> {
-    place(src, Mode::Auto { is_builtin, is_installed }, promised)
+    place(src, Mode::Auto { is_builtin, is_installed }, promised, None)
+}
+
+/// Install what was taken in and shown: `tree` is what it has to be where it
+/// ends up, or the installation is undone.
+pub fn install_seen(
+    src: &Path,
+    is_builtin: &dyn Fn(&str) -> bool,
+    is_installed: &dyn Fn(&str) -> bool,
+    tree: &str,
+) -> anyhow::Result<Placed> {
+    place(src, Mode::Auto { is_builtin, is_installed }, None, Some(tree))
+}
+
+/// A package on its way in, in a directory of the daemon's own.
+#[derive(Debug)]
+pub struct Taken {
+    _tmp: Temp,
+    pub dir: PathBuf,
+    pub pkg: Package,
+    /// What every file in it is.
+    pub tree: String,
+}
+
+/// Copies a package in and reads it, without installing it or running
+/// anything of it.
+pub fn take_in(src: &Path, promised: Option<&Promise>) -> anyhow::Result<Taken> {
+    let meta = std::fs::metadata(src).map_err(|_| keyward_core::fault!("err.pathMissing", "path" => src.display()))?;
+    let tmp = scratch(&root(), "look")?;
+    let dir = tmp.path().join("package");
+    if meta.is_dir() {
+        // Read where it is first: a folder that is no package is not copied.
+        read(src)?;
+        copy_within(src, &dir, &mut Room::default())?;
+    } else if meta.is_file() {
+        super::archive::kind_of(src)?;
+        super::archive::check_limits(meta.len(), 0, 0)?;
+        // The checks and the unpacking read one and the same file.
+        let own = tmp.path().join(src.file_name().unwrap_or_default());
+        std::fs::copy(src, &own).with_context(|| format!("cannot read {}", src.display()))?;
+        let kind = super::archive::check_before_unpacking(&own)?;
+        let open = tmp.path().join("open");
+        std::fs::create_dir(&open)?;
+        super::archive::unpack_into(&own, kind, &open)?;
+        super::archive::check_tree(&open)?;
+        copy_tree(&package_root(&open)?, &dir)?;
+    } else {
+        return Err(keyward_core::fault!("err.notAPluginPackage", "url" => src.display()));
+    }
+    let pkg = read(&dir)?;
+    pkg.check_protocol()?;
+    if let Some(promised) = promised {
+        check_promise(&pkg, promised)?;
+    }
+    super::archive::set_modes(&dir, &pkg.exec_path(&dir))?;
+    super::archive::check_tree(&dir)?;
+    let tree = tree_sha(&dir)?;
+    Ok(Taken { _tmp: tmp, dir, pkg, tree })
+}
+
+/// One fingerprint of every file in a directory, by its name and contents.
+pub fn tree_sha(dir: &Path) -> anyhow::Result<String> {
+    use sha2::{Digest as _, Sha256};
+    fn walk(at: &Path, name: &str, out: &mut Vec<(String, String)>) -> anyhow::Result<()> {
+        for entry in std::fs::read_dir(at)? {
+            let entry = entry?;
+            let name = format!("{name}/{}", entry.file_name().to_string_lossy());
+            if entry.file_type()?.is_dir() {
+                walk(&entry.path(), &name, out)?;
+            } else {
+                out.push((name, file_sha(&entry.path())?));
+            }
+        }
+        Ok(())
+    }
+    let mut files = Vec::new();
+    walk(dir, "", &mut files)?;
+    files.sort();
+    let mut h = Sha256::new();
+    for (name, sha) in files {
+        h.update((name.len() as u64).to_be_bytes());
+        h.update(name.as_bytes());
+        h.update(sha.as_bytes());
+    }
+    Ok(format!("{:x}", h.finalize()))
 }
 
 /// What the showcase promised about this package. Checked before anything
@@ -285,7 +369,7 @@ enum Mode<'a> {
     Auto { is_builtin: &'a dyn Fn(&str) -> bool, is_installed: &'a dyn Fn(&str) -> bool },
 }
 
-fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>) -> anyhow::Result<Placed> {
+fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>, tree: Option<&str>) -> anyhow::Result<Placed> {
     if !src.exists() {
         return Err(keyward_core::fault!("err.pathMissing", "path" => src.display()));
     }
@@ -357,6 +441,12 @@ fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>) -> anyhow::Resu
         // where it lay.
         let pkg = read(&dest)?;
         super::archive::check_tree(&dest)?;
+        if tree.is_some_and(|shown| tree_sha(&dest).ok().as_deref() != Some(shown)) {
+            return Err(keyward_core::fault!("err.packageNotAsShown"));
+        }
+        if let Some(aside) = &backup {
+            keep_known_hosts(aside, &dest)?;
+        }
         Ok(Placed {
             manifest_sha: file_sha(&dest.join(MANIFEST))?,
             exec_sha: file_sha(&pkg.exec_path(&dest))?,
@@ -382,6 +472,17 @@ fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>) -> anyhow::Resu
             Err(e)
         }
     }
+}
+
+/// The keys of servers a person has confirmed lie next to the plugin's program
+/// and outlive an update: without them a swapped server would look like a new
+/// one. This file alone — whatever else the old package left may be code.
+fn keep_known_hosts(old: &Path, new: &Path) -> anyhow::Result<()> {
+    let own = old.join("known_hosts");
+    if std::fs::symlink_metadata(&own).is_ok_and(|m| m.is_file()) {
+        std::fs::copy(&own, new.join("known_hosts")).with_context(|| format!("cannot copy {}", own.display()))?;
+    }
+    Ok(())
 }
 
 /// A file's sha256 in hexadecimal.
@@ -500,17 +601,38 @@ fn package_root(dir: &Path) -> anyhow::Result<PathBuf> {
 /// a link outwards turns "a directory with a program" into anything at all and
 /// can loop the walk into the bargain.
 fn copy_tree(from: &Path, to: &Path) -> anyhow::Result<()> {
+    copy_within(from, to, &mut Room { bytes: u64::MAX, files: usize::MAX })
+}
+
+/// How much more may be copied.
+struct Room {
+    bytes: u64,
+    files: usize,
+}
+
+impl Default for Room {
+    fn default() -> Self {
+        Self { bytes: super::archive::UNPACKED_MAX, files: super::archive::ENTRIES_MAX }
+    }
+}
+
+fn copy_within(from: &Path, to: &Path, room: &mut Room) -> anyhow::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let kind = entry.file_type()?;
         let target = to.join(entry.file_name());
+        let size = if kind.is_file() { entry.metadata()?.len() } else { 0 };
+        match (room.bytes.checked_sub(size), room.files.checked_sub(1)) {
+            (Some(bytes), Some(files)) => *room = Room { bytes, files },
+            _ => return Err(keyward_core::fault!("err.packageTooBig", "path" => from.display())),
+        }
         if kind.is_symlink() {
             tracing::warn!(path = %entry.path().display(), "a link in a plugin package was skipped");
             continue;
         }
         if kind.is_dir() {
-            copy_tree(&entry.path(), &target)?;
+            copy_within(&entry.path(), &target, room)?;
         } else if kind.is_file() {
             std::fs::copy(entry.path(), &target)
                 .with_context(|| format!("cannot copy {}", entry.path().display()))?;
@@ -713,6 +835,18 @@ mod tests {
         let e = install(&dir, &|_| true).unwrap_err().to_string();
         assert!(e.contains("err.pluginAlreadyInstalled"), "got: {e}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_update_keeps_the_confirmed_servers_and_no_other_leftover() {
+        let (old, new) = (temp("hosts-old"), temp("hosts-new"));
+        std::fs::write(old.join("known_hosts"), "a.test ssh-ed25519 AAAA\n").unwrap();
+        std::fs::write(old.join("json.py"), "").unwrap();
+        std::fs::write(new.join("known_hosts"), "of the package").unwrap();
+        keep_known_hosts(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join("known_hosts")).unwrap(), "a.test ssh-ed25519 AAAA\n");
+        assert!(!new.join("json.py").exists());
+        let _ = (std::fs::remove_dir_all(&old), std::fs::remove_dir_all(&new));
     }
 
     #[test]

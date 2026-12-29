@@ -117,12 +117,17 @@ pub fn trusted(dir: &Path, id: &str) -> Option<Publisher> {
     load_from(dir).into_iter().find(|p| p.id == id)
 }
 
+/// A publisher's name: it also stands in the sentence of a prompt.
+pub fn is_name(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
 /// Add a publisher. The key is checked at once: a key that will not do, left
 /// in the file, becomes a refusal to install a plugin a month later, when the
 /// reason is no longer remembered.
 pub fn add(dir: &Path, id: &str, key: &str) -> anyhow::Result<Publisher> {
     let id = id.trim();
-    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+    if !is_name(id) {
         bail!("the publisher name \"{id}\" will not do: latin letters, digits, hyphen, underscore, dot");
     }
     let p = Publisher { id: id.to_string(), key: key.trim().to_string(), added: stamp(), builtin: false };

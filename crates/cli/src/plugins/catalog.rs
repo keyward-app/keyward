@@ -585,7 +585,7 @@ fn fingerprint_of(offer: &Offer, publishers: &[super::publishers::Publisher]) ->
 pub fn revoked_reason(dir: &Path, sources: &[String], id: &str, version: &str) -> Option<String> {
     let cache = load_cache(dir);
     for source in sources {
-        let c = cache.sources.get(source)?;
+        let Some(c) = cache.sources.get(source) else { continue };
         let found = revocations(&c.index.to_string())
             .into_iter()
             .find(|r| r.id == id && r.version == version);
