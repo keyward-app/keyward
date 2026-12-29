@@ -6,9 +6,9 @@
 #   scripts/mac-daemon-stand.sh [--old-daemon <keyward of a version before the Mac app>]
 #
 # The user's own keyward is not touched: HOME and KEYWARD_HOME are directories of the run, the keychain is made in that
-# HOME and passed to codesign by name, only processes started here are stopped. Nothing asks for a finger. And so that no
-# mistake here can reach them, everything after the build runs in a sandbox without the user's keyward, keys and keychains,
-# and without the services through which the system asks for a password or a finger.
+# HOME and passed to codesign by name, only processes started here are stopped. Nothing asks for a finger. After the build
+# everything runs in a sandbox without the user's keyward, keys and keychains. The sandbox does not hold back every dialog:
+# `securityd` works outside it and opens its own when a keychain item may not be read or changed by the program that asks.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
