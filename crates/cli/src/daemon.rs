@@ -359,11 +359,7 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
     // keys.
     crate::plugins::migrate_settings();
     crate::plugins::tell_of_found(&shared).await;
-    if Settings::broken().is_some() {
-        let notice = keyward_core::proto::Notice {
-            title: keyward_core::text::message("notice.settingsBroken.title", &[]),
-            body: keyward_core::text::message("notice.settingsBroken.body", &[]),
-        };
+    if let Some(notice) = settings_notice() {
         push_notice(&shared, notice).await;
     }
     // The first event: without it the table of routes would stay empty until
@@ -488,6 +484,16 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
             }
         });
     }
+}
+
+/// What is said when the settings are there and cannot be read.
+fn settings_notice() -> Option<keyward_core::proto::Notice> {
+    Settings::broken()?;
+    let file = keyward_core::paths::settings_file().display().to_string();
+    Some(keyward_core::proto::Notice {
+        title: keyward_core::text::message("notice.settingsBroken.title", &[]),
+        body: keyward_core::text::message("notice.settingsBroken.body", &[("file", &file)]),
+    })
 }
 
 /// Mode 0700 on the directories and 0600 on the socket.

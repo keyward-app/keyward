@@ -1080,7 +1080,7 @@
   "err.pluginOutdated": "Плагин {plugin} {version} слишком старый, чтобы получать значения из хранилища: обнови плагин",
   "notice.pluginFound.body": "«{plugin}» лежит в папке плагинов, но установлен не через keyward. Он выключен, пока ты не включишь его в настройках плагинов",
   "notice.settingsBroken.title": "Настройки не читаются",
-  "notice.settingsBroken.body": "keyward работает с настройками по умолчанию. Твой файл сохранится как settings.json.broken",
+  "notice.settingsBroken.body": "Действуют строгие настройки: хранилище запирается через минуту, каждый секрет спрашивает Touch ID. Твой файл лежит в {file}, пока настройки не изменят; тогда он сохранится рядом как settings.json.broken",
   "touch.macPluginOnFound": "Включить плагин {plugin}, который найден на диске и установлен не через keyward",
   "touch.macPluginReplace": "Заменить установленный плагин {plugin}, который никем не подписан, на {version} издателя {publisher}",
   "touch.macTrustChanged": "Ключ издателя {publisher} ИЗМЕНИЛСЯ. Доверять новому, слова ключа: {words}",

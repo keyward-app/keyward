@@ -447,3 +447,24 @@ async fn a_plugin_that_does_not_look_whose_the_values_are_gets_none() {
         crate::plugins::remove("hashicorp").await;
     }
 }
+
+#[tokio::test]
+async fn a_daemon_whose_settings_cannot_be_read_is_strict_and_says_so() {
+    let _alone = ALONE.lock().await;
+    let file = home().join("settings.json");
+    std::fs::write(&file, "{ mistyped").unwrap();
+    let shared = shared();
+    let notice = settings_notice();
+    let (asked, prompts) = with_finger(&shared, Request::SetRule { rule: Rule::LockTimeout(LockTimeout::Minutes { minutes: 15 }) }, || {}).await;
+    let saved = std::fs::read_to_string(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+
+    let body = keyward_core::text::render(&notice.expect("it is said").body);
+    assert!(body.contains(&*file.to_string_lossy()) && body.contains("settings.json.broken"), "{body}");
+    assert!(body.contains("trict") || body.contains("трог"), "{body}");
+    // One rule made softer needs the finger and leaves the rest as strict.
+    assert_eq!(prompts.len(), 1);
+    let Response::Settings { settings } = asked else { panic!("{asked:?}") };
+    assert!(settings.touch_id_for_secrets && settings.biometric_grace_seconds == 0, "{settings:?}");
+    assert_eq!(serde_json::from_str::<keyward_core::settings::Settings>(&saved).unwrap(), settings);
+}

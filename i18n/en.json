@@ -1080,7 +1080,7 @@
   "err.pluginOutdated": "The plugin {plugin} {version} is too old to be given values from the vault: update the plugin",
   "notice.pluginFound.body": "«{plugin}» lies in the plugins folder and was not installed through keyward. It is off until you switch it on in the plugin settings",
   "notice.settingsBroken.title": "The settings cannot be read",
-  "notice.settingsBroken.body": "keyward works with the default settings. Your file will be kept as settings.json.broken",
+  "notice.settingsBroken.body": "Strict settings are in force: the vault locks after a minute, and every secret asks for Touch ID. Your file stays at {file} until the settings are changed; then it will be kept beside it as settings.json.broken",
   "touch.macPluginOnFound": "Switch on the plugin {plugin}, which was found on the disk and was not installed through keyward",
   "touch.macPluginReplace": "Replace the installed plugin {plugin}, which nobody has signed, with {version} from the publisher {publisher}",
   "touch.macTrustChanged": "The key of {publisher} has CHANGED. Trust the new one, whose words are: {words}",

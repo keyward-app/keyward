@@ -158,9 +158,30 @@ fn default_grace() -> u32 {
 impl Settings {
     pub fn load() -> Self {
         Self::load_from(&crate::paths::settings_file()).unwrap_or_else(|e| {
-            tracing::error!(error = %e, "the settings cannot be read; living by the defaults");
-            Self::default()
+            tracing::error!(error = %e, "the settings cannot be read; the strict ones are in force");
+            Self::strict()
         })
+    }
+
+    /// What holds while the file cannot be read. A person may have chosen
+    /// stricter than the defaults, and nobody can tell: so nothing here is
+    /// softer than what they could have had, but for signing out — it forgets
+    /// the accounts and leaves edits that were not sent with nobody to send
+    /// them.
+    fn strict() -> Self {
+        Self {
+            lock_timeout: LockTimeout::Minutes { minutes: 1 },
+            lock_action: LockAction::Lock,
+            ssh_outlives_lock: false,
+            touch_id_on_launch: true,
+            touch_id_for_secrets: true,
+            clipboard_clear_seconds: 10,
+            biometric_grace_seconds: 0,
+            show_website_icons: false,
+            hide_on_copy: false,
+            allow_screen_capture: false,
+            ..Self::default()
+        }
     }
 
     /// Why the settings cannot be read, if they are there and cannot.
@@ -171,7 +192,11 @@ impl Settings {
     /// No file is the defaults; a file that cannot be read is not.
     fn load_from(path: &std::path::Path) -> anyhow::Result<Self> {
         match std::fs::read(path) {
-            Ok(raw) => Ok(serde_json::from_slice(&raw)?),
+            Ok(raw) => {
+                // A list would do for serde too, an empty one as all defaults.
+                serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&raw)?;
+                Ok(serde_json::from_slice(&raw)?)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e.into()),
         }
