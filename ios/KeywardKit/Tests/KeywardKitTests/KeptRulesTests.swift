@@ -43,6 +43,45 @@ import Testing
         #expect(broken.take(for: account("u")) == Data())
     }
 
+    /// Whose rules were in a lost list is not known, so everybody is asked every time until it is their own again.
+    @Test func aLostListIsStrictForEveryAccountOnce() {
+        var stored: Any? = 7
+        for id in ["u", "v", "w"] {
+            var kept = KeptRules(stored: stored)
+            #expect(kept.take(for: account(id)) == Data(), "\(id)")
+            stored = kept.stored
+        }
+        var kept = KeptRules(stored: stored)
+        #expect(kept.take(for: account("u")) == nil, "taken already")
+    }
+
+    @Test func leavingWithoutARuleDoesNotEraseALostList() {
+        var kept = KeptRules(stored: 7)
+        kept.keep(nil, of: account("u"))
+        var read = KeptRules(stored: kept.stored)
+        #expect(read.take(for: account("v")) == Data())
+        #expect(read.take(for: account("u")) == nil, "it was here, and had none")
+    }
+
+    @Test func aRuleSetAfterALostListIsTheOneThatComesBack() {
+        let off = Data(#"{"isOn":false,"pause":300}"#.utf8)
+        var stored: Any? = 7
+        for back in [Data(), off, off] {
+            var kept = KeptRules(stored: stored)
+            #expect(kept.take(for: account("u")) == back)
+            kept.keep(off, of: account("u"))
+            stored = kept.stored
+        }
+        var kept = KeptRules(stored: stored)
+        #expect(kept.take(for: account("v")) == Data(), "and nobody else is let off by it")
+    }
+
+    @Test func aBrokenNoteOfALostListLetsNobodyOff() {
+        var kept = KeptRules(stored: ["lost": 7])
+        #expect(kept.take(for: account("u")) == Data())
+        #expect(kept.take(for: account("v")) == Data())
+    }
+
     @Test func namesNobody() {
         var kept = KeptRules(stored: nil)
         kept.keep(rule, of: account("user-1"))
