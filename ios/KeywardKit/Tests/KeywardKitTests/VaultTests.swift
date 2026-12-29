@@ -299,6 +299,31 @@ private struct FakeBackend: Backend {
         }
     }
 
+    #if DEBUG
+    @Test func theDemoHasAllThatScreensShow() async throws {
+        let id = UUID().uuidString
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
+        defer { try? storage.forget() }
+        let file = """
+        {"folders":[{"id":"f","name":"Home"}],"items":[
+        {"type":1,"name":"Mail","folderId":"f","login":{"username":"a","password":"p"}},
+        {"type":2,"name":"Old"},{"type":1,"name":"Shop","login":{"username":"team"}}]}
+        """
+        let vault = try await Vault.createDemo(storage: storage, email: "a@example.com", password: "demo", file: Data(file.utf8), files: ["Mail": [("scan.pdf", 1200)]],
+                                               organization: "Studio", collection: "Common", shared: ["Shop"], trashed: ["Old"])
+        await vault.lock()
+        try await vault.unlock(password: "demo")
+        let snapshot = try await vault.snapshot()
+        func item(_ name: String) throws -> Item { try #require(snapshot.items.first { $0.name == name }) }
+        #expect(snapshot.items.count == 3 && snapshot.folders.map(\.name) == ["Home"])
+        #expect(try item("Mail").attachments.map(\.fileName) == ["scan.pdf"])
+        #expect(try item("Mail").folderID == snapshot.folders[0].id)
+        #expect(try item("Old").isTrashed)
+        #expect(snapshot.organizations.map(\.name) == ["Studio"] && snapshot.collections.map(\.name) == ["Common"])
+        #expect(try item("Shop").collectionIDs == [snapshot.collections[0].id] && item("Shop").organizationID == snapshot.organizations[0].id)
+    }
+    #endif
+
     @Test func aRealVaultTakesNoCopies() async throws {
         try await device { real in
             await #expect(throws: VaultError.damaged) { try await real.copyIn([], folders: []) }
