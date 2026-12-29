@@ -1,0 +1,18 @@
+# The icons that only the Mac app has, for the screens of plugins and the map: name = a drawing of keyward-server, web/app/icons.
+# Drawn into Mac/Resources/Mac.xcassets by `symbol` of build.py there, as symbols.txt is for both apps.
+cube=Cube
+database=Database
+plug=Plug
+bolt=Bolt
+nodes=CircleNodes
+map=Map
+envelope=Envelope
+person.2=UserGroup
+info.circle=CircleInfo
+exclamationmark.triangle=TriangleExclamation
+curlybraces=Code
+scale=ScaleBalanced
+chevron.down=ChevronDown
+arrow.down=ArrowDown
+arrow.up=ArrowUp
+list=List
