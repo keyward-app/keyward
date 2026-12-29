@@ -64,6 +64,21 @@ extension FillContext {
         let rest = items.filter { $0.kind != .card || cards.isEmpty }, sites = [url].compactMap { $0 }
         return (cards + rest.filter { $0.belongs(to: sites) }, rest.filter { !$0.belongs(to: sites) })
     }
+
+    /// The login is not saved for the page in front, or the page of a browser did not say what it is. An application has no
+    /// address to compare with, and a card belongs to no site.
+    public func isStranger(_ item: Item) -> Bool {
+        guard item.kind != .card else { return false }
+        if let url { return !item.belongs(to: [url]) }
+        return PageAddress.script(for: bundleID) != nil
+    }
+
+    #if DEBUG
+    /// An invented page, for looking at the panel without another application.
+    public static func demo(app: String, url: String?, kind: FieldKind, isLogin: Bool) -> FillContext {
+        FillContext(app: app, bundleID: "", pid: 0, url: url, field: FillField(kind: kind, role: "AXTextField", label: "", login: isLogin ? LoginPair(label: "", named: true) : nil))
+    }
+    #endif
 }
 
 enum PageAddress {

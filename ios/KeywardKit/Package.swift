@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "KeywardKdbx", targets: ["KeywardKdbx"]),
         // Filling into other applications: macOS only, empty when built for iOS.
         .library(name: "KeywardFill", targets: ["KeywardFill"]),
+        // What the screens of the Mac app decide, without the screens: macOS only as well.
+        .library(name: "KeywardDesk", targets: ["KeywardDesk"]),
     ],
     targets: [
         .target(name: "CArgon2", cSettings: [.define("ARGON2_NO_THREADS")]),
@@ -20,8 +22,10 @@ let package = Package(
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"], resources: [.copy("Resources/eff_large_wordlist.txt")]),
         .target(name: "KeywardFill", dependencies: ["KeywardKit"]),
+        .target(name: "KeywardDesk", dependencies: ["KeywardFill", "KeywardKit"]),
         .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], exclude: ["recovery_live.mjs"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardFillTests", dependencies: ["KeywardFill", "KeywardKit"]),
+        .testTarget(name: "KeywardDeskTests", dependencies: ["KeywardDesk", "KeywardFill", "KeywardKit"]),
     ]
 )

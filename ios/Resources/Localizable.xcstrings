@@ -7764,6 +7764,1285 @@
           }
         }
       }
+    },
+    "keyward may not type yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "keyward пока нельзя печатать"
+          }
+        }
+      }
+    },
+    "This field is never typed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это поле никогда не печатается"
+          }
+        }
+      }
+    },
+    "The item has no such field": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В записи нет такого поля"
+          }
+        }
+      }
+    },
+    "The password is hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль скрыт"
+          }
+        }
+      }
+    },
+    "The master password is needed": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нужен мастер-пароль"
+          }
+        }
+      }
+    },
+    "There is nothing to type": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Печатать нечего"
+          }
+        }
+      }
+    },
+    "There is nowhere to type": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Печатать некуда"
+          }
+        }
+      }
+    },
+    "This is not a login form": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не форма входа"
+          }
+        }
+      }
+    },
+    "Filling has stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнение остановлено"
+          }
+        }
+      }
+    },
+    "macOS did not take the keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS не приняла нажатия"
+          }
+        }
+      }
+    },
+    "Allow it in System Settings › Privacy & Security › Accessibility.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите это в Системных настройках › Конфиденциальность и безопасность › Универсальный доступ."
+          }
+        }
+      }
+    },
+    "Its name begins with an underscore or with “kw-”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Его имя начинается с подчёркивания или с «kw-»."
+          }
+        }
+      }
+    },
+    "It was changed meanwhile. Choose once more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись тем временем изменилась. Выберите ещё раз."
+          }
+        }
+      }
+    },
+    "The organization shares this item without showing its password.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Организация делится этой записью, не показывая пароль."
+          }
+        }
+      }
+    },
+    "What was chosen is empty, or the form has no place for it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранное пусто, или в форме для него нет места."
+          }
+        }
+      }
+    },
+    "Click a field in another application and press the shortcut again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поставьте курсор в поле другого приложения и нажмите сочетание ещё раз."
+          }
+        }
+      }
+    },
+    "Fill the username and the password one at a time, each with the cursor in its field.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполните логин и пароль по одному, ставя курсор в нужное поле."
+          }
+        }
+      }
+    },
+    "Another application, page or field is in front now. What was typed before that is still there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Впереди уже другое приложение, страница или поле. То, что успело напечататься, осталось на месте."
+          }
+        }
+      }
+    },
+    "Try once more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "Username and password": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Логин и пароль"
+          }
+        }
+      }
+    },
+    "Whole card": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта целиком"
+          }
+        }
+      }
+    },
+    "Another application holds this shortcut. Choose another one, or free it there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это сочетание занято другим приложением. Выберите другое или освободите его там."
+          }
+        }
+      }
+    },
+    "This is a shortcut of macOS. Choose another one, or turn it off in System Settings › Keyboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это сочетание самой macOS. Выберите другое или отключите его в Системных настройках › Клавиатура."
+          }
+        }
+      }
+    },
+    "macOS refused this shortcut (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS не приняла это сочетание (%@)."
+          }
+        }
+      }
+    },
+    "Reused passwords": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторные пароли"
+          }
+        }
+      }
+    },
+    "Duplicates": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дубликаты"
+          }
+        }
+      }
+    },
+    "Expired cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просроченные карты"
+          }
+        }
+      }
+    },
+    "Expiring soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скоро истекают"
+          }
+        }
+      }
+    },
+    "Old passwords": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Старые пароли"
+          }
+        }
+      }
+    },
+    "Weak passwords": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слабые пароли"
+          }
+        }
+      }
+    },
+    "One password opens several of these. Items with the same password stand together.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один пароль открывает несколько записей. Записи с одинаковым паролем стоят рядом."
+          }
+        }
+      }
+    },
+    "The same login more than once. Copies stand together and can be merged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один и тот же вход записан несколько раз. Копии стоят рядом, их можно объединить."
+          }
+        }
+      }
+    },
+    "Their month has passed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Их срок прошёл."
+          }
+        }
+      }
+    },
+    "Three months or less are left.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осталось три месяца или меньше."
+          }
+        }
+      }
+    },
+    "Not changed for over a year. Only passwords whose date the server keeps are here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не менялись больше года. Здесь только пароли, дату которых хранит сервер."
+          }
+        }
+      }
+    },
+    "An estimate by length and kinds of characters. Words of a dictionary are not recognised.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приблизительная оценка по длине и видам символов. Словарные слова не распознаются."
+          }
+        }
+      }
+    },
+    "Items with the same password: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записей с тем же паролем: %@"
+          }
+        }
+      }
+    },
+    "Copies of this item: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копий этой записи: %@"
+          }
+        }
+      }
+    },
+    "The card has expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Срок карты истёк"
+          }
+        }
+      }
+    },
+    "The card expires this month": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта истекает в этом месяце"
+          }
+        }
+      }
+    },
+    "Months until the card expires: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Месяцев до конца срока карты: %@"
+          }
+        }
+      }
+    },
+    "Months without a new password: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Месяцев без смены пароля: %@"
+          }
+        }
+      }
+    },
+    "The password looks easy to guess": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Похоже, пароль легко угадать"
+          }
+        }
+      }
+    },
+    "There is nothing to merge.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединять нечего."
+          }
+        }
+      }
+    },
+    "Only logins can be merged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединять можно только логины."
+          }
+        }
+      }
+    },
+    "“%@” is in the trash.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» в корзине."
+          }
+        }
+      }
+    },
+    "You may not change “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вам нельзя менять «%@»."
+          }
+        }
+      }
+    },
+    "The password of “%@” is hidden from you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль записи «%@» от вас скрыт."
+          }
+        }
+      }
+    },
+    "“%@” holds something this app cannot carry over.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В «%@» есть то, что это приложение не может перенести."
+          }
+        }
+      }
+    },
+    "“%@” has a field without a name. Give it one first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В «%@» есть поле без имени. Сначала назовите его."
+          }
+        }
+      }
+    },
+    "One item has two fields named “%@”. Rename one of them first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В одной записи два поля «%@». Сначала переименуйте одно из них."
+          }
+        }
+      }
+    },
+    "An item was changed meanwhile. Compare once more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись тем временем изменилась. Сравните ещё раз."
+          }
+        }
+      }
+    },
+    "Give the kept field a name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назовите сохраняемое поле."
+          }
+        }
+      }
+    },
+    "Two kept fields have one name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У двух сохраняемых полей одно имя."
+          }
+        }
+      }
+    },
+    "There is a field named “%@” already.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поле «%@» уже есть."
+          }
+        }
+      }
+    },
+    "The old value needs a name to stay under.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прежнему значению нужно имя, под которым оно останется."
+          }
+        }
+      }
+    },
+    "Files cannot be moved in this vault.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом хранилище файлы перенести нельзя."
+          }
+        }
+      }
+    },
+    "One of the files is too large to be moved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один из файлов слишком велик для переноса."
+          }
+        }
+      }
+    },
+    "The server has not confirmed yet that the kept item holds everything.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер пока не подтвердил, что в оставленной записи есть всё."
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безопасность"
+          }
+        }
+      }
+    },
+    "Fill in other applications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнять в других приложениях"
+          }
+        }
+      }
+    },
+    "Filling in applications": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнение в приложениях"
+          }
+        }
+      }
+    },
+    "Press the shortcut with the cursor in a field: keyward offers the items of that page or application and types what you choose.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите сочетание, когда курсор стоит в поле: keyward предложит записи этой страницы или приложения и напечатает выбранное."
+          }
+        }
+      }
+    },
+    "Shortcut": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сочетание клавиш"
+          }
+        }
+      }
+    },
+    "Change": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        }
+      }
+    },
+    "Press the new shortcut": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите новое сочетание"
+          }
+        }
+      }
+    },
+    "Use the usual one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть обычное"
+          }
+        }
+      }
+    },
+    "Hold two of ⌘ ⌥ ⌃, or one of them with ⇧, and press a key.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удерживайте два из ⌘ ⌥ ⌃ или одно из них вместе с ⇧ и нажмите клавишу."
+          }
+        }
+      }
+    },
+    "Accessibility is allowed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Универсальный доступ разрешён"
+          }
+        }
+      }
+    },
+    "Accessibility is not allowed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Универсальный доступ не разрешён"
+          }
+        }
+      }
+    },
+    "Allow…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить…"
+          }
+        }
+      }
+    },
+    "Without it macOS lets keyward neither see the field nor type into it. In a browser macOS also asks once whether keyward may learn the address of the page.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без него macOS не даёт keyward ни видеть поле, ни печатать в него. В браузере macOS ещё один раз спросит, можно ли keyward узнать адрес страницы."
+          }
+        }
+      }
+    },
+    "Show in the menu bar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать в строке меню"
+          }
+        }
+      }
+    },
+    "Open keyward": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть keyward"
+          }
+        }
+      }
+    },
+    "Fill in the application in front": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнить в текущем приложении"
+          }
+        }
+      }
+    },
+    "Quit keyward": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить keyward"
+          }
+        }
+      }
+    },
+    "For this page": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этой страницы"
+          }
+        }
+      }
+    },
+    "For this card field": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для полей карты"
+          }
+        }
+      }
+    },
+    "Others": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные"
+          }
+        }
+      }
+    },
+    "Nothing to fill with": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнять нечем"
+          }
+        }
+      }
+    },
+    "What to type": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что напечатать"
+          }
+        }
+      }
+    },
+    "This item is for another site": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта запись для другого сайта"
+          }
+        }
+      }
+    },
+    "“%@” is not saved for %@. If the page is a forgery, it gets your password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» сохранена не для %2$@. Если страница поддельная, она получит ваш пароль."
+          }
+        }
+      }
+    },
+    "“%@” cannot be compared with this page: the browser did not tell its address.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» не с чем сравнить: браузер не сообщил адрес страницы."
+          }
+        }
+      }
+    },
+    "Back to the list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "К списку"
+          }
+        }
+      }
+    },
+    "Fill": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнить"
+          }
+        }
+      }
+    },
+    "Sign in to keyward first": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала войдите в keyward"
+          }
+        }
+      }
+    },
+    "Unlock to fill": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте хранилище, чтобы заполнить"
+          }
+        }
+      }
+    },
+    "Merge…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединить…"
+          }
+        }
+      }
+    },
+    "Merge": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединить"
+          }
+        }
+      }
+    },
+    "Merge copies": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединение копий"
+          }
+        }
+      }
+    },
+    "Kept item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остаётся запись"
+          }
+        }
+      }
+    },
+    "Keep this one": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить эту"
+          }
+        }
+      }
+    },
+    "Leave out": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не объединять"
+          }
+        }
+      }
+    },
+    "The others go to the trash once the server has confirmed that this one holds everything.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные уйдут в корзину, когда сервер подтвердит, что в этой записи есть всё."
+          }
+        }
+      }
+    },
+    "The same in all": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одинаково у всех"
+          }
+        }
+      }
+    },
+    "In the kept item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В оставленной записи"
+          }
+        }
+      }
+    },
+    "Not in the kept item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В оставленной записи нет"
+          }
+        }
+      }
+    },
+    "From “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из «%@»"
+          }
+        }
+      }
+    },
+    "From “%@” and %@ more": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из «%1$@» и ещё %2$@"
+          }
+        }
+      }
+    },
+    "Take": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Взять"
+          }
+        }
+      }
+    },
+    "Keep both": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить оба"
+          }
+        }
+      }
+    },
+    "Name of the added field": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя добавленного поля"
+          }
+        }
+      }
+    },
+    "Name for the old value": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя для прежнего значения"
+          }
+        }
+      }
+    },
+    "A password that is not taken stays in the history of the kept item.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Невзятый пароль останется в истории оставленной записи."
+          }
+        }
+      }
+    },
+    "More people see the kept item than saw the others. They will see what comes from them too, old passwords included.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставленную запись видит больше людей, чем видело остальные. Им станет видно и то, что перейдёт из них, включая прежние пароли."
+          }
+        }
+      }
+    },
+    "Passkeys move from: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейдут ключи доступа из: %@"
+          }
+        }
+      }
+    },
+    "Files move from: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перейдут файлы из: %@"
+          }
+        }
+      }
+    },
+    "Comparing…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравниваю…"
+          }
+        }
+      }
+    },
+    "Merging…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединяю…"
+          }
+        }
+      }
+    },
+    "Do not quit keyward until it is over.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не закрывайте keyward, пока не закончится."
+          }
+        }
+      }
+    },
+    "These items cannot be merged": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти записи нельзя объединить"
+          }
+        }
+      }
+    },
+    "The merge has stopped halfway": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединение остановилось на полпути"
+          }
+        }
+      }
+    },
+    "The merge has stopped": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединение остановлено"
+          }
+        }
+      }
+    },
+    "Nothing is lost: the kept item may hold everything already, and what was not confirmed is not in the trash. Compare once more to go on.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не потеряно: в оставленной записи, возможно, уже есть всё, а неподтверждённое в корзину не попало. Сравните ещё раз, чтобы продолжить."
+          }
+        }
+      }
+    },
+    "Compare once more": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнить ещё раз"
+          }
+        }
+      }
+    },
+    "The copies are merged": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копии объединены"
+          }
+        }
+      }
+    },
+    "The others are in the trash.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные в корзине."
+          }
+        }
+      }
+    },
+    "Merge without “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединить без «%@»"
+          }
+        }
+      }
+    },
+    "Show the copies": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать копии"
+          }
+        }
+      }
+    },
+    "Type it anyway": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно напечатать"
+          }
+        }
+      }
+    },
+    "Do not take": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не брать"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
