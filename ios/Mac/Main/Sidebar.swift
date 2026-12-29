@@ -13,34 +13,36 @@ struct Sidebar: View {
 
     var body: some View {
         let shown = model.shown, loose = model.loose.count, tiles = model.folderTiles, board = desk.safety.board(model)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                vaults.padding(.bottom, 6)
-                row(.all, shown.count)
-                if shown.contains(where: \.isFavorite) { row(.favorites, shown.count(where: \.isFavorite)) }
-                row(.codes, model.items.count(where: \.hasTOTP))
-                row(.passkeys, model.items.reduce(0) { $0 + $1.passkeys.count })
-                row(.files, model.items.reduce(0) { $0 + $1.attachments.count })
-                let found = SecurityReason.allCases.compactMap { reason in board.map { (reason: reason, count: $0.count(reason)) } }.filter { $0.count > 0 }
-                if !found.isEmpty {
-                    Text("Security").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
-                    ForEach(found, id: \.reason) { row(.security($0.reason), $0.count) }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    vaults.padding(.bottom, 6)
+                    row(.all, shown.count)
+                    if shown.contains(where: \.isFavorite) { row(.favorites, shown.count(where: \.isFavorite)) }
+                    row(.codes, model.items.count(where: \.hasTOTP))
+                    row(.passkeys, model.items.reduce(0) { $0 + $1.passkeys.count })
+                    row(.files, model.items.reduce(0) { $0 + $1.attachments.count })
+                    let found = SecurityReason.allCases.compactMap { reason in board.map { (reason: reason, count: $0.count(reason)) } }.filter { $0.count > 0 }
+                    if !found.isEmpty {
+                        Text("Security").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
+                        ForEach(found, id: \.reason) { row(.security($0.reason), $0.count) }
+                    }
+                    HStack {
+                        Text("Folders").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button { desk.section = .folders } label: { Image("ellipsis").foregroundStyle(.secondary) }.accessibilityLabel(Text("Folders"))
+                    }
+                    .padding(.leading, 10).padding(.top, 14)
+                    ForEach(tiles) { tile in
+                        row(.place(tile.place), tile.items.count).contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+                    }
+                    if !tiles.isEmpty, loose > 0 { row(.place(.loose), loose) }
                 }
-                HStack {
-                    Text("Folders").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button { desk.section = .folders } label: { Image("ellipsis").foregroundStyle(.secondary) }.accessibilityLabel(Text("Folders"))
-                }
-                .padding(.leading, 10).padding(.top, 14)
-                ForEach(tiles) { tile in
-                    row(.place(tile.place), tile.items.count).contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
-                }
-                if !tiles.isEmpty, loose > 0 { row(.place(.loose), loose) }
+                .padding(.horizontal, 10).padding(.bottom, 10)
             }
-            .padding(.horizontal, 10).padding(.bottom, 10)
-        }
-        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+            // Under the list and not over it: a row that scrolls would show through between these.
+            Line().padding(.horizontal, 20)
             VStack(spacing: 2) {
                 row(.trash, model.trash.count)
                 HStack(spacing: 4) {

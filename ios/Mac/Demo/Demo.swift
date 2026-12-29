@@ -163,6 +163,11 @@ extension Demo {
             content.cacheDisplay(in: content.bounds, to: part)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = context
+            // Only what is in sight, on a plain ground instead of the glass.
+            let seen = view.convert(view.bounds, to: nil).intersection(view.window?.contentLayoutRect ?? .infinite)
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.setFill() }
+            seen.fill()
+            NSBezierPath(rect: seen).addClip()
             part.draw(in: content.convert(content.bounds, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
             NSGraphicsContext.restoreGraphicsState()
         }
