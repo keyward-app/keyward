@@ -182,4 +182,4 @@ For UI work, the stand in [`ui/stand`](ui/stand) (`npm -w @keyward/stand run dev
 
 ## Licence
 
-[MIT](LICENSE) © keyward contributors.
+[MIT](LICENSE) © keyward contributors. The Mac app contains [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), also MIT: [its licence](ios/Mac/Resources/SwiftTerm-LICENSE.txt).
