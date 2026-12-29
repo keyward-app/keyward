@@ -23,8 +23,8 @@ struct KeywardMacApp: App {
         Window("keyward", id: "main") {
             ZStack {
                 switch model.phase {
-                case .signedOut: SignInView()
-                case .locked: LockView().id(model.slot)
+                case .signedOut: SignInView().withoutBar()
+                case .locked: LockView().id(model.slot).withoutBar()
                 case .unlocked: MainView().id(model.slot)
                 }
             }
@@ -69,4 +69,9 @@ final class AppEnd: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
+}
+
+private extension View {
+    /// Only the traffic lights over the ground of the screen.
+    func withoutBar() -> some View { toolbar(removing: .title).toolbarBackgroundVisibility(.hidden, for: .windowToolbar) }
 }
