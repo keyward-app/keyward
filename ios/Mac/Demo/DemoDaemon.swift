@@ -24,7 +24,7 @@ final class DemoDaemon: PluginSource, @unchecked Sendable {
 
     static func plugins(on: Set<String>) -> [PluginInfo] {
         func one(_ id: String, _ title: String, _ icon: String, _ rights: [PluginPermission], added: [PluginPermission] = []) -> PluginInfo {
-            PluginInfo(id: id, title: title, icon: icon, version: "1.2.0", about: .key("plugin.\(id).description", args: .null), permissions: rights, added: added, isUnverified: id == "vaultwarden", isEnabled: on.contains(id))
+            PluginInfo(id: id, title: title, icon: icon, version: "1.2.0", about: .key("plugin.\(id).description", args: .null), permissions: rights, added: added, isUnverified: id == "vaultwarden", isEnabled: on.contains(id), isRemovable: ["hashicorp", "vaultwarden"].contains(id))
         }
         return [one("ssh", "SSH", "terminal", [.entries, .itemsWrite, .notices, .sshSign, .network]), one("kube", "Kubernetes", "cluster", [.entries, .items, .itemsWrite, .secrets, .notices, .sshSign, .network]),
                 one("hashicorp", "HashiCorp", "layers", [.entries, .items, .itemsWrite, .secrets, .notices, .network, .clipboard]), one("vaultwarden", "Vaultwarden", "shield", [.keychain, .network], added: [.network])]

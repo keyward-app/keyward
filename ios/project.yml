@@ -81,7 +81,7 @@ targets:
       - { path: App, excludes: [Phone, Info.plist, Keyward.entitlements] }
       - { path: Shared, excludes: [Phone] }
       - { path: Resources, excludes: [Fonts, InfoPlist.xcstrings] }
-      - { path: Mac, excludes: [Info.plist, Keyward.entitlements] }
+      - { path: Mac, excludes: [Info.plist, Keyward.entitlements, Service.payload] }
     dependencies:
       - package: KeywardKit
       - package: KeywardKit
@@ -122,6 +122,15 @@ targets:
       path: Mac/Keyward.entitlements
       properties:
         com.apple.security.automation.apple-events: true
+    # The service travels in the app when scripts/mac-service-payload.sh has laid it out; it is signed there already, under names of its own.
+    postBuildScripts:
+      - name: The service
+        basedOnDependencyAnalysis: false
+        script: |
+          to="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
+          rm -rf "$to"
+          [ -d "$SRCROOT/Mac/Service.payload" ] || exit 0
+          mkdir -p "$to" && cp "$SRCROOT/Mac/Service.payload/"* "$to/"
 schemes:
   Keyward:
     build: { targets: { Keyward: all } }

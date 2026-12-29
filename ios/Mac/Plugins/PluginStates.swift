@@ -168,7 +168,6 @@ struct PluginConsentView: View {
     @Environment(PluginDesk.self) private var plugins
 
     var body: some View {
-        let weighty = PluginPermission.weighty(in: plugin.permissions)
         Panels {
             Section {
                 HStack(alignment: .top, spacing: 14) {
@@ -182,23 +181,33 @@ struct PluginConsentView: View {
                 LabeledContent { Text(verbatim: plugin.version) } label: { Text("Version") }
                 if plugin.isUnverified { Label { Text("The package is not signed: nobody vouches for who made it.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
             }
-            Section {
-                if plugin.permissions.isEmpty { Text("Asks for nothing") }
-                ForEach(plugin.permissions, id: \.self) { right in
-                    HStack(spacing: 12) {
-                        Image(decorative: right.icon).foregroundStyle(weighty.contains(right) ? Theme.rose : Theme.dim).frame(width: 22)
-                        VStack(alignment: .leading, spacing: 1) {
-                            right.title
-                            if weighty.contains(right) { Text("With the network it could send them away").font(.kwSmall).foregroundStyle(Theme.rose) }
-                            else if plugin.added.contains(right) { Text("New in this version").font(.kwSmall).foregroundStyle(Theme.dim) }
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            } header: { Text("What it asks for") } footer: { Text("Turning it on gives it exactly these rights. The service checks them at every call.") }
+            PluginRights(plugin: plugin)
             Section { PluginAsk(title: "Allow and turn on", icon: "checkmark") { await $0.enable(plugin) }.bare() }
         }
         .page().barTitle(plugin.title)
+    }
+}
+
+/// Every right a plugin asks for, in words.
+struct PluginRights: View {
+    let plugin: PluginInfo
+
+    var body: some View {
+        let weighty = PluginPermission.weighty(in: plugin.permissions)
+        Section {
+            if plugin.permissions.isEmpty { Text("Asks for nothing") }
+            ForEach(plugin.permissions, id: \.self) { right in
+                HStack(spacing: 12) {
+                    Image(decorative: right.icon).foregroundStyle(weighty.contains(right) ? Theme.rose : Theme.dim).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 1) {
+                        right.title
+                        if weighty.contains(right) { Text("With the network it could send them away").font(.kwSmall).foregroundStyle(Theme.rose) }
+                        else if plugin.added.contains(right) { Text("New in this version").font(.kwSmall).foregroundStyle(Theme.dim) }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } header: { Text("What it asks for") } footer: { Text("Turning it on gives it exactly these rights. The service checks them at every call.") }
     }
 }
 

@@ -4,7 +4,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -167,6 +167,9 @@ extension Demo {
         case "clipboard": AnyView(ClipboardSettings())
         case "trap": AnyView(TrapSettings())
         case "filling": AnyView(FillSettings())
+        case "service": AnyView(ServiceSettings())
+        case "shelf": AnyView(PluginShelf())
+        case "browsers": AnyView(BrowserSettings())
         case "generator": AnyView(GeneratorView())
         case "recovery": AnyView(RecoveryCodeView())
         case "twofactor": AnyView(TwoFactorView())

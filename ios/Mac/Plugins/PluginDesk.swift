@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor @Observable final class PluginDesk {
     let hub: PluginHub
     let session: DaemonSession
+    let admin: DaemonAdmin
+    let service: ServiceInstaller
     private var trails: [String: PlaceTrail] = [:]
     /// What an action said, for some seconds.
     private(set) var note: Note?
@@ -14,8 +16,8 @@ import SwiftUI
 
     struct Note: Equatable { let id = UUID(); let text: String; let isRefusal: Bool }
 
-    init(_ source: any PluginSource, _ session: DaemonSession) {
-        self.session = session
+    init(_ source: any PluginSource, _ session: DaemonSession, admin: DaemonAdmin, service: ServiceInstaller) {
+        (self.session, self.admin, self.service) = (session, admin, service)
         hub = PluginHub(source: source, language: Language.current.locale.language.languageCode?.identifier ?? "en", own: { $0.said })
         hub.onEvent = { [weak self] plugin, event in self?.take(event, of: plugin) }
     }

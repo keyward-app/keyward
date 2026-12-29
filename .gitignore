@@ -41,3 +41,4 @@ manus-webdev.json
 ios/KeywardKit/Frameworks/
 ios/KeywardKit/Sources/KeywardKdbx/Generated/
 ios/KeywardKit/Sources/KeywardDaemon/Generated/
+ios/Mac/Service.payload/

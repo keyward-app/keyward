@@ -63,7 +63,11 @@ struct MacSettings: View {
             } icon: { Image("eye") }
         }
         .onChange(of: allowsCapture) { ScreenPictures.apply() }
-        if let word = plugins.hub.state.word { LabeledContent { word } label: { Label("Plugins", image: "plug") } }
+        NavigationLink { ServiceSettings() } label: { LabeledContent { plugins.hub.state.word } label: { Label("The keyward service", image: "server.rack") } }
+        if plugins.hub.state.speaks {
+            NavigationLink { PluginShelf() } label: { Label("Plugins", image: "plug") }
+            NavigationLink { BrowserSettings() } label: { Label("Browsers", image: "globe") }
+        }
         if ![.unknown, .absent].contains(plugins.hub.state) {
             @Bindable var session = plugins.session
             Toggle(isOn: $session.unlocksTogether) {
