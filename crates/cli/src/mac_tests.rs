@@ -471,6 +471,28 @@ async fn a_daemon_whose_settings_cannot_be_read_is_strict_and_says_so() {
 
 /// The file on the disk is right again by the time a plugin starts: what
 /// counts is the manifest the daemon read when it looked at the folder.
+/// An event that goes round the plugins may still hold the one that was updated meanwhile.
+#[tokio::test]
+async fn the_former_one_does_not_switch_off_the_one_that_took_its_place() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let old = folder("former", "former", "1.0.0", "old");
+    assert!(matches!(crate::plugins::install(&old.to_string_lossy()).await, Response::Plugin { .. }));
+    let Some(registry::Entry::External(former)) = registry::find("former") else { panic!("not registered") };
+    crate::plugins::remove("former").await;
+    let new = folder("former", "former", "1.0.1", "new");
+    assert!(matches!(crate::plugins::install(&new.to_string_lossy()).await, Response::Plugin { .. }));
+    registry::set_enabled("former", true);
+
+    let peer = Peer::Socket { pid: 47, path: None, trust: crate::peer::Trust::Mac };
+    let host = crate::plugins::host_for(&shared, "former", peer).await;
+    let refused = former.call(host, "ui", serde_json::json!({})).await.unwrap_err();
+    assert!(refused.to_string().contains("err.packageFileChanged"), "{refused}");
+    assert!(registry::is_enabled("former"));
+    assert!(shared.lock().await.notices.is_empty());
+    crate::plugins::remove("former").await;
+}
+
 #[tokio::test]
 async fn a_manifest_edited_for_the_scan_and_put_back_gives_nothing() {
     let _alone = ALONE.lock().await;

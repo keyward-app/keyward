@@ -111,7 +111,7 @@ pub async fn notify(shared: &Shared, event: HostEvent) {
 }
 
 /// The core as one plugin sees it.
-async fn host_for(shared: &Shared, id: &str, peer: crate::peer::Peer) -> Arc<dyn Host> {
+pub(crate) async fn host_for(shared: &Shared, id: &str, peer: crate::peer::Peer) -> Arc<dyn Host> {
     let mirror = shared.lock().await.mirror();
     Arc::new(DaemonHost { shared: shared.clone(), mirror, id: id.to_string(), peer })
 }
