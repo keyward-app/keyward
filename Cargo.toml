@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/bw", "crates/kw", "crates/sshkey", "crates/vault", "crates/plugin", "crates/plugin-stdio", "crates/ssh-client", "crates/ui", "crates/plugins/hashicorp", "crates/plugins/kube", "crates/plugins/ssh", "crates/plugins/vaultwarden", "crates/cli", "crates/passkey-host", "gui/src-tauri", "crates/kdbx", "crates/kdbx-ffi"]
+members = ["crates/core", "crates/bw", "crates/kw", "crates/sshkey", "crates/vault", "crates/plugin", "crates/plugin-stdio", "crates/ssh-client", "crates/ui", "crates/plugins/hashicorp", "crates/plugins/kube", "crates/plugins/ssh", "crates/plugins/vaultwarden", "crates/cli", "crates/passkey-host", "gui/src-tauri", "crates/kdbx", "crates/kdbx-ffi", "crates/daemon-ffi"]
 
 [workspace.package]
 version = "0.2.4"

@@ -3355,6 +3355,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "keyward-daemon-ffi"
+version = "0.2.4"
+dependencies = [
+ "keyward-core",
+ "serde_json",
+ "thiserror 2.0.20",
+ "uniffi",
+ "zeroize",
+]
+
+[[package]]
 name = "keyward-gui"
 version = "0.2.4"
 dependencies = [

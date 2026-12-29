@@ -40,3 +40,4 @@ manus-webdev.json
 # Built by scripts/ios-kdbx-xcframework.sh
 ios/KeywardKit/Frameworks/
 ios/KeywardKit/Sources/KeywardKdbx/Generated/
+ios/KeywardKit/Sources/KeywardDaemon/Generated/
