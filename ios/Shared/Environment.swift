@@ -73,8 +73,6 @@ enum Shared {
         let email: String
         let server: Server
         let lockSeconds: Double
-        /// Of the Mac alone: an account that left by time does not come back less protected.
-        let secretRule: Data?
     }
 
     static var returning: [Returning] {
@@ -84,28 +82,42 @@ enum Shared {
 
     static func signOutByTime(_ slot: String) throws {
         let account = try storage(slot).account()
-        let seconds = lockSeconds(slot), rule = defaults.object(forKey: key("secretRule", slot)).map { $0 as? Data ?? Data() }
+        let seconds = lockSeconds(slot)
+        if let account { keepRule(of: account, slot) }
         try forget(slot)
         slots.removeAll { $0 == slot }
         if self.slot == slot { self.slot = slots.first ?? "" }
         guard let account else { return }
         returning = returning.filter { $0.id != account.id || $0.server != account.server }
-            + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds, secretRule: rule)]
+            + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds)]
+    }
+
+    /// Of the Mac alone: whoever leaves and signs in once more does not come back less protected.
+    static func keepRule(of account: Account, _ slot: String) {
+        var kept = KeptRules(stored: defaults.object(forKey: "keptRules"))
+        kept.keep(defaults.object(forKey: key("secretRule", slot)), of: account)
+        defaults.set(kept.stored, forKey: "keptRules")
     }
 
     static func welcomeBack(_ account: Account, _ slot: String) {
+        var kept = KeptRules(stored: defaults.object(forKey: "keptRules"))
+        if let rule = kept.take(for: account) {
+            defaults.set(rule, forKey: key("secretRule", slot))
+            defaults.set(kept.stored, forKey: "keptRules")
+        }
         guard let known = returning.first(where: { $0.id == account.id && $0.server == account.server }) else { return }
         defaults.set(known.lockSeconds, forKey: key("lockSeconds", slot))
         defaults.set(true, forKey: key("signsOut", slot))
-        if let rule = known.secretRule { defaults.set(rule, forKey: key("secretRule", slot)) }
         returning.removeAll { $0.id == account.id && $0.server == account.server }
     }
 
     /// Without the app group a suite named after it silently drops every write.
     static var defaults: UserDefaults { Platform.domain == Bundle.main.bundleIdentifier ? .standard : UserDefaults(suiteName: Platform.domain)! }
-    static func eraseDefaults() {
-        let language = Language.current
+    /// `signedOut`: the last account left by itself. A wipe leaves nothing at all.
+    static func eraseDefaults(signedOut: Bool = false) {
+        let language = Language.current, kept = signedOut ? defaults.object(forKey: "keptRules") : nil
         defaults.removePersistentDomain(forName: Platform.domain)
+        if let kept { defaults.set(kept, forKey: "keptRules") }
         language.use()
     }
 
