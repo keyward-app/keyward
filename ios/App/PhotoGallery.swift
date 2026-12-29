@@ -84,10 +84,14 @@ struct PhotoGrid: View {
     let open: (Attachment) -> Void
     @Environment(AppModel.self) private var model
 
+    private static let gap: CGFloat = 6
+    /// Of each tile and not of the whole: the last row is seldom full.
+    private static let shape = RoundedRectangle(cornerRadius: Theme.control)
+
     private var store: PhotoStore { model.files.pictures }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: 3), spacing: Self.gap) {
             ForEach(uploads) { upload in
                 Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
                     .overlay {
@@ -96,7 +100,7 @@ struct PhotoGrid: View {
                         }
                     }
                     .overlay { UploadBadge(upload: upload, onPicture: upload.small != nil) }
-                    .clipped()
+                    .clipShape(Self.shape)
             }
             ForEach(photos) { photo in
                 Button { open(photo) } label: { tile(photo) }
@@ -113,7 +117,6 @@ struct PhotoGrid: View {
                     .task(id: photo.id) { if photo.isPhoto, !locked(photo), !model.coversSecrets, let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
             }
         }
-        .clipShape(.rect(cornerRadius: Theme.card))
     }
 
     private func tile(_ photo: Attachment) -> some View {
@@ -142,7 +145,7 @@ struct PhotoGrid: View {
                     }
                 }
             }
-            .clipped().contentShape(.rect).accessibilityElement(children: .ignore)
+            .clipShape(Self.shape).contentShape(Self.shape).accessibilityElement(children: .ignore)
     }
 }
 
