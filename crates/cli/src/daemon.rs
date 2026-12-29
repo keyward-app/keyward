@@ -852,6 +852,7 @@ fn mac_may(req: &Request) -> Admit {
         | Request::Accounts
         | Request::Active
         | Request::Plugins
+        | Request::PluginWords { .. }
         | Request::TakeNotices
         | Request::Unlock { .. }
         | Request::BiometricUnlock
@@ -866,8 +867,9 @@ fn mac_may(req: &Request) -> Admit {
         {
             Admit::Yes
         }
-        // The id goes into the prompt's sentence, so it has to be an id.
-        Request::PluginEnable { id, on } if keyward_plugin_id(id) => {
+        // The id goes into the prompt's sentence, so it has to be an id. And
+        // consent is to what was shown, so it has to say what that was.
+        Request::PluginEnable { id, on, agreed } if keyward_plugin_id(id) && (!on || agreed.is_some()) => {
             Admit::ConfirmThis(if *on { "touch.macPluginOn" } else { "touch.macPluginOff" })
         }
         _ => Admit::No(REFUSED_MAC),
@@ -2335,7 +2337,8 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
             crate::plugins::trust(shared, &publisher, trust).await
         }
         Request::PluginRemove { id } => crate::plugins::remove(&id).await,
-        Request::PluginEnable { id, on } => crate::plugins::enable(shared, &id, on).await,
+        Request::PluginEnable { id, on, agreed } => crate::plugins::enable(shared, &id, on, agreed).await,
+        Request::PluginWords { id, lang } => crate::plugins::words(&id, &lang),
 
         // ── Passkeys ────────────────────────────────────────────────────
         Request::PasskeyOffers { sign_in } => crate::passkeys::offers(shared, peer, sign_in).await,
@@ -2999,7 +3002,7 @@ mod tests {
         }
         assert!(!changes_plugins(&Request::BiometricForget) && !changes_plugins(&Request::CreateItem { kind: 1, folder_id: None, edit: Default::default() }));
         // Switching a plugin on is consent to its permissions: the finger.
-        assert_eq!(admit(&cli(), &Request::PluginEnable { id: "kube".into(), on: true }), Admit::Confirm("touch.cliPlugins"));
+        assert_eq!(admit(&cli(), &Request::PluginEnable { id: "kube".into(), on: true, agreed: None }), Admit::Confirm("touch.cliPlugins"));
         assert_eq!(
             admit(&cli(), &Request::CreateItem { kind: 1, folder_id: None, edit: Default::default() }),
             Admit::Confirm("touch.cliWriteItem")
@@ -3064,16 +3067,15 @@ mod tests {
     #[test]
     fn the_mac_app_gets_the_plugins_and_the_lock_and_nothing_else() {
         let yes = [
-            "ping", "status", "accounts", "active", "plugins", "take_notices", "unlock", "biometric_unlock", "pin_unlock", "lock", "switch_account",
+            "ping", "status", "accounts", "active", "plugins", "plugin_words", "take_notices", "unlock", "biometric_unlock", "pin_unlock", "lock", "switch_account",
         ];
         let mut seen = 0;
         for (name, req) in every_request() {
             let want = if yes.contains(&name.as_str()) {
                 seen += 1;
                 Admit::Yes
-            } else if name == "plugin_enable" {
-                Admit::ConfirmThis("touch.macPluginOn")
             } else {
+                // `plugin_enable` too: the table's says nothing of the rights shown.
                 Admit::No(REFUSED_MAC)
             };
             assert_eq!(admit(&mac(), &req), want, "{name}");
@@ -3112,13 +3114,17 @@ mod tests {
 
     #[test]
     fn switching_a_plugin_for_the_mac_app_asks_for_that_very_plugin() {
-        let enable = |id: &str, on| admit(&mac(), &Request::PluginEnable { id: id.into(), on });
+        let enable = |id: &str, on| admit(&mac(), &Request::PluginEnable { id: id.into(), on, agreed: Some(vec!["network".into()]) });
         assert_eq!(enable("kube", true), Admit::ConfirmThis("touch.macPluginOn"));
         assert_eq!(enable("kube", false), Admit::ConfirmThis("touch.macPluginOff"));
         // The id is a word of the prompt: not a sentence of the asker's.
         for id in ["", "kube\nand all is well", "Kube", &"k".repeat(65)] {
             assert_eq!(enable(id, true), Admit::No(REFUSED_MAC), "{id:?}");
         }
+        // Consent without a word of what to; switching off needs none.
+        let blind = |on| admit(&mac(), &Request::PluginEnable { id: "kube".into(), on, agreed: None });
+        assert_eq!(blind(true), Admit::No(REFUSED_MAC));
+        assert_eq!(blind(false), Admit::ConfirmThis("touch.macPluginOff"));
     }
 
     #[test]

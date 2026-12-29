@@ -206,7 +206,10 @@ pub fn cards() -> Vec<Value> {
     for (id, e) in &r.external {
         let mut m = e.manifest();
         m.enabled = !r.disabled.contains(id);
-        out.push(serde_json::to_value(m).unwrap_or(Value::Null));
+        let mut card = serde_json::to_value(m).unwrap_or(Value::Null);
+        // Whoever asks for consent out of this list has to be able to say it.
+        card["unverified"] = Value::Bool(r.installed.get(id).is_none_or(|rec| rec.unverified));
+        out.push(card);
     }
     out
 }

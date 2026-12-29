@@ -152,6 +152,7 @@
   "err.archiveNoManifest": "В архиве нет {manifest} — это не пакет плагина",
   "err.archiveManyPackages": "В архиве {count} пакетов сразу; нужен один",
   "err.noSuchPlugin": "Плагина «{plugin}» нет",
+  "err.pluginAsksForOther": "Плагин «{plugin}» просит уже не те права, что были показаны. Посмотрите их ещё раз",
   "err.pluginDisabled": "Плагин «{plugin}» выключен",
   "err.pluginInstalledNotRegistered": "Плагин «{id}» поставлен, но в реестр не попал",
   "err.publisherKeyUndeclared": "Витрина не объявила ключ издателя «{publisher}» — доверять нечему. Обнови витрину или впиши ключ в {file} руками",

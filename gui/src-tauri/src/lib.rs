@@ -252,7 +252,7 @@ async fn plugin_remove(id: String) -> Result<(), String> {
 /// plugin asks for.
 #[tauri::command]
 async fn plugin_enable(id: String, on: bool) -> Result<(), String> {
-    match ask(Request::PluginEnable { id, on }).await? {
+    match ask(Request::PluginEnable { id, on, agreed: None }).await? {
         // The daemon answers with a fresh list; the shell will re-read it
         // itself anyway, so all that matters here is that it is done.
         Response::Plugins { .. } | Response::Done => Ok(()),

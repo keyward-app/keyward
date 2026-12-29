@@ -152,6 +152,7 @@
   "err.archiveNoManifest": "The archive has no {manifest}; this is not a plugin package",
   "err.archiveManyPackages": "The archive holds {count} packages at once; one is needed",
   "err.noSuchPlugin": "There is no plugin «{plugin}»",
+  "err.pluginAsksForOther": "The plugin «{plugin}» asks for other permissions than it was shown with. Look at them again",
   "err.pluginDisabled": "The plugin «{plugin}» is switched off",
   "err.pluginInstalledNotRegistered": "The plugin «{id}» was installed but did not reach the register",
   "err.publisherKeyUndeclared": "The showcase declared no key for the publisher «{publisher}», so there is nothing to trust. Refresh the showcase or write the key into {file} by hand",

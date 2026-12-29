@@ -354,7 +354,18 @@ pub enum Request {
     PluginRemove { id: String },
     /// Switch on or off. One that is off appears in no section, receives no
     /// events and answers no calls.
-    PluginEnable { id: String, on: bool },
+    PluginEnable {
+        id: String,
+        on: bool,
+        /// The permissions the person was shown. When it is given and the
+        /// plugin asks for others by now, nothing is switched on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agreed: Option<Vec<String>>,
+    },
+    /// The words a plugin's screens are drawn with, in one language, together
+    /// with the daemon's own `err.*` and `notice.*`. An empty id: the daemon's
+    /// alone. For a window that has no dictionaries of its own.
+    PluginWords { id: String, lang: String },
 
     /// The vault's passkeys a page may be offered at a sign-in. Names of
     /// accounts, no keys; an outsider process is refused even this.
@@ -565,7 +576,8 @@ impl std::fmt::Debug for Request {
             Self::PluginSources { set } => write!(f, "PluginSources {{ set: {} }}", set.as_ref().map_or(0, Vec::len)),
             Self::PluginTrust { publisher, trust } => write!(f, "PluginTrust {{ {publisher:?}, trust: {trust} }}"),
             Self::PluginRemove { id } => write!(f, "PluginRemove {{ id: {id:?} }}"),
-            Self::PluginEnable { id, on } => write!(f, "PluginEnable {{ id: {id:?}, on: {on} }}"),
+            Self::PluginEnable { id, on, .. } => write!(f, "PluginEnable {{ id: {id:?}, on: {on} }}"),
+            Self::PluginWords { id, lang } => write!(f, "PluginWords {{ id: {id:?}, lang: {lang:?} }}"),
             // The origin alone: which site asked is what a log needs, and
             // accounts, challenges and item ids are nobody's business there.
             Self::PasskeyOffers { sign_in } => write!(f, "PasskeyOffers {{ {:?} }}", sign_in.origin),
@@ -663,6 +675,8 @@ pub enum Response {
     Export { filename: String, content: String },
     /// The plugins' cards.
     Plugins { plugins: Vec<serde_json::Value> },
+    /// A dictionary: a key to its sentence.
+    PluginWords { words: serde_json::Value },
     /// The plugins' showcase: what can be installed and what already is.
     PluginCatalog { entries: Vec<serde_json::Value> },
     /// The addresses of the showcase's sources.
@@ -755,6 +769,7 @@ impl std::fmt::Debug for Response {
             Self::Devices { devices } => write!(f, "Devices({} of them)", devices.len()),
             Self::Export { filename, content } => write!(f, "Export({filename:?}, {} bytes)", content.len()),
             Self::Plugins { plugins } => write!(f, "Plugins({} of them)", plugins.len()),
+            Self::PluginWords { .. } => write!(f, "PluginWords"),
             Self::PluginCatalog { entries } => write!(f, "PluginCatalog({} of them)", entries.len()),
             Self::PluginSources { sources } => write!(f, "PluginSources({} of them)", sources.len()),
             Self::Plugin { .. } => write!(f, "Plugin(<the plugin's answer>)"),
@@ -840,6 +855,7 @@ impl Request {
                 | Self::GetSettings
                 | Self::Accounts
                 | Self::Plugins
+                | Self::PluginWords { .. }
                 | Self::Extensions
                 | Self::RecentItems
                 | Self::GeneratorHistory

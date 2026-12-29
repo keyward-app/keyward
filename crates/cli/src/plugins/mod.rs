@@ -217,6 +217,28 @@ fn permission_names(perms: &[keyward_plugin::Permission]) -> Vec<String> {
         .collect()
 }
 
+fn rights(entry: &Entry) -> Vec<String> {
+    permission_names(&match entry {
+        Entry::Builtin(p) => p.manifest().permissions,
+        Entry::External(e) => e.manifest().permissions,
+    })
+}
+
+/// The very same permissions, in whatever order.
+fn same_rights(shown: &[String], asked: &[String]) -> bool {
+    let set = |of: &[String]| of.iter().cloned().collect::<std::collections::BTreeSet<_>>();
+    set(shown) == set(asked)
+}
+
+/// The words a window draws a plugin's screens with.
+pub fn words(id: &str, lang: &str) -> Response {
+    if !id.is_empty() && registry::find(id).is_none() {
+        return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => id));
+    }
+    let lang = if lang == "ru" { keyward_core::text::Lang::Ru } else { keyward_core::text::Lang::En };
+    Response::PluginWords { words: keyward_core::text::dictionary(&package::root(), id, lang).into() }
+}
+
 /// The shared tail of an installation: decide whether the plugin stays on,
 /// remember the installation, rebuild the register and hand back the card.
 ///
@@ -407,10 +429,15 @@ pub async fn remove(id: &str) -> Response {
 }
 
 /// Switch on or off. A person's consent to the permissions is this.
-pub async fn enable(shared: &Shared, id: &str, on: bool) -> Response {
+pub async fn enable(shared: &Shared, id: &str, on: bool, agreed: Option<Vec<String>>) -> Response {
     let Some(entry) = registry::find(id) else {
         return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => id));
     };
+    // Looked at here, after the finger: a new version may have been installed
+    // while the person was reading.
+    if on && !agreed.is_none_or(|shown| same_rights(&shown, &rights(&entry))) {
+        return Response::error(keyward_core::fault!("err.pluginAsksForOther", "plugin" => id));
+    }
     registry::set_enabled(id, on);
 
     // Switching off is not just a line in the register: a plugin is left
@@ -853,6 +880,15 @@ mod tests {
         // A new installation is always off: there has been no consent yet.
         let (added, keep) = consent(None, &["entries".into()], true);
         assert!(added.is_empty() && !keep);
+    }
+
+    #[test]
+    fn consent_is_to_the_very_rights_that_were_shown() {
+        let of = |all: &[&str]| all.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        assert!(same_rights(&of(&["network", "entries"]), &of(&["entries", "network"])));
+        assert!(!same_rights(&of(&["entries"]), &of(&["entries", "network"])), "one more than shown");
+        assert!(!same_rights(&of(&["entries", "network"]), &of(&["entries"])), "the screen was an old one");
+        assert!(matches!(words("../../etc", "en"), Response::Error { .. }), "a path is no plugin");
     }
 
     #[tokio::test]

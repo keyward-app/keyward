@@ -289,7 +289,7 @@ mod tests {
         let of = |req: &Request| raw_timeout(&serde_json::to_vec(req).unwrap());
         assert_eq!(of(&Request::Status), TIMEOUT);
         assert_eq!(of(&Request::BiometricUnlock), BIOMETRIC_TIMEOUT);
-        assert_eq!(of(&Request::PluginEnable { id: "ssh".into(), on: true }), BIOMETRIC_TIMEOUT);
+        assert_eq!(of(&Request::PluginEnable { id: "ssh".into(), on: true, agreed: None }), BIOMETRIC_TIMEOUT);
         assert_eq!(of(&Request::Plugin { plugin: "ssh".into(), action: "ui".into(), payload: serde_json::Value::Null }), PLUGIN_TIMEOUT);
     }
 
