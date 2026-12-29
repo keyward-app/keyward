@@ -266,15 +266,61 @@ public struct RSAPrivateKey: @unchecked Sendable {
         var body = DERReader(try outer.read(0x30))
         _ = try body.read(0x02)
         _ = try body.read(0x30)
+        try self.init(pkcs1: body.read(0x04))
+    }
+
+    init(pkcs1 der: Data) throws {
         let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate] as CFDictionary
-        guard let key = SecKeyCreateWithData(try body.read(0x04) as CFData, attributes, nil) else { throw CryptoError.rsa }
+        guard let key = SecKeyCreateWithData(der as CFData, attributes, nil) else { throw CryptoError.rsa }
         self.key = key
+    }
+
+    /// From the numbers of an OpenSSH file, which leaves out the two that Security wants beside them.
+    init(n: Data, e: Data, d: Data, p: Data, q: Data, inverse: Data) throws {
+        guard n.count <= 2049, [e, d, p, q, inverse].allSatisfy({ !$0.isEmpty && $0.count <= n.count }) else { throw CryptoError.rsa }
+        let numbers = try [Data([0]), n, e, d, p, q, Self.remainder(d, by: p), Self.remainder(d, by: q), inverse]
+        try self.init(pkcs1: Self.der(0x30, numbers.reduce(Data()) { $0 + Self.der(0x02, $1) }))
+    }
+
+    /// `number` mod `prime` − 1, bit by bit.
+    private static func remainder(_ number: Data, by prime: Data) throws -> Data {
+        var limit = [UInt8](prime.drop { $0 == 0 })
+        guard let last = limit.last, last & 1 == 1, limit.count > 1 else { throw CryptoError.rsa }
+        limit[limit.count - 1] = last - 1
+        limit.insert(0, at: 0)
+        var rest = [UInt8](repeating: 0, count: limit.count)
+        for byte in number {
+            for shift in (0..<8).reversed() {
+                var carry = byte >> UInt8(shift) & 1
+                for at in rest.indices.reversed() { (rest[at], carry) = (rest[at] << 1 | carry, rest[at] >> 7) }
+                guard !rest.lexicographicallyPrecedes(limit) else { continue }
+                var borrow = 0
+                for at in rest.indices.reversed() {
+                    let left = Int(rest[at]) - Int(limit[at]) - borrow
+                    borrow = left < 0 ? 1 : 0
+                    rest[at] = UInt8(truncatingIfNeeded: left)
+                }
+            }
+        }
+        // As DER writes a number: no idle zeros, and one where the first bit would make it negative.
+        let short = Data(rest.drop { $0 == 0 })
+        return short.first.map { $0 & 0x80 == 0 } == true ? short : Data([0]) + short
+    }
+
+    /// Whether a PKCS#8 file says it holds an RSA key, and not one of a curve.
+    static func isRSA(pkcs8 der: Data) -> Bool {
+        var outer = DERReader(der)
+        guard let inside = try? outer.read(0x30) else { return false }
+        var body = DERReader(inside)
+        guard (try? body.read(0x02)) != nil, let name = try? body.read(0x30) else { return false }
+        return Self.algorithm.dropFirst(2).starts(with: name)
     }
 
     private init(_ key: SecKey) { self.key = key }
 
-    static func generate() throws -> RSAPrivateKey {
-        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary
+    /// In memory only: nothing here asks a keychain to keep it.
+    static func generate(bits: Int = 2048) throws -> RSAPrivateKey {
+        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: bits] as CFDictionary
         guard let key = SecKeyCreateRandomKey(attributes, nil) else { throw CryptoError.rsa }
         return RSAPrivateKey(key)
     }
@@ -292,6 +338,8 @@ public struct RSAPrivateKey: @unchecked Sendable {
         guard let data = SecKeyCopyExternalRepresentation(key, nil) else { throw CryptoError.rsa }
         return data as Data
     }
+
+    func pkcs1() throws -> Data { try Self.pkcs1(key) }
 
     func pkcs8() throws -> Data { try Self.der(0x30, Data([0x02, 0x01, 0x00]) + Self.algorithm + Self.der(0x04, Self.pkcs1(key))) }
 

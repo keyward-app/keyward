@@ -80,6 +80,12 @@ struct BitwardenContents: VaultContents {
     var snapshot: Snapshot {
         let ciphers = raw["ciphers"].array
         let items = ciphers.compactMap { Item(raw: $0, ring: ring) }
+        let own = Dictionary(raw["profile"]["organizations"].array.compactMap { v in v["id"].text.map { ($0, v) } }) { a, _ in a }
+        /// As in `crates/core/src/items.rs`: the owner and administrators, and a role of its own with this very permission.
+        func may(_ permission: String, in id: String?) -> Bool {
+            guard let organization = id.flatMap({ own[$0] }) else { return false }
+            return [0, 1].contains(organization["type"].int) || organization["type"].int == 4 && organization["permissions"][permission].flag
+        }
         func named(_ list: JSON, open: (JSON) -> String?) -> [Snapshot.Named] {
             list.array.compactMap { v in
                 guard let id = v["id"].text, let name = open(v) else { return nil }
@@ -89,13 +95,18 @@ struct BitwardenContents: VaultContents {
         return Snapshot(
             items: items,
             folders: named(raw["folders"]) { $0["name"].text.flatMap(ring.user.open) },
-            collections: named(raw["collections"]) { v in
-                guard let key = try? ring.base(organizationID: v["organizationId"].text) else { return nil }
-                return v["name"].text.flatMap(key.open)
+            collections: raw["collections"].array.compactMap { v in
+                let organization = v["organizationId"].text
+                guard let id = v["id"].text, let key = try? ring.base(organizationID: organization), let name = v["name"].text.flatMap(key.open) else { return nil }
+                // Type 1 is a member's own corner of the organization: the server lets nobody touch it.
+                let common = v["type"].int != 1
+                return .init(id: id, name: name, organizationID: organization, readOnly: v["readOnly"].flag,
+                             isRenamable: common && may("editAnyCollection", in: organization), isDeletable: common && may("deleteAnyCollection", in: organization))
             },
             organizations: raw["profile"]["organizations"].array.compactMap { v in
                 guard let id = v["id"].text, let name = v["name"].text else { return nil }
-                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: v["type"].int == 0, isManaged: [0, 1].contains(v["type"].int))
+                return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: v["type"].int == 0, isManaged: [0, 1].contains(v["type"].int),
+                             makesCollections: may("createNewCollections", in: id))
             },
             unreadable: ciphers.count - items.count, foldersAreShared: false)
     }

@@ -6,8 +6,10 @@ import SwiftUI
 struct GeneratorView: View {
     var use: ((String) -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @State var ofWords = false
     @State private var options = Generator.Password()
-    @State private var password = Generator.password()
+    @State private var phrase = Generator.Passphrase()
+    @State private var password = ""
     @Environment(\.isSceneCaptured) private var captured
 
     var body: some View {
@@ -15,6 +17,53 @@ struct GeneratorView: View {
             Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.kwCode).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
+            Segments("Kind", selection: $ofWords) {
+                Text("Password").tag(false)
+                Text("Words").tag(true)
+            }
+            if ofWords { words } else { signs }
+            HStack(spacing: 10) {
+                Button { make() } label: {
+                    Image(decorative: "arrow.clockwise").font(.kwSub).frame(width: 38, height: 38)
+                }
+                .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
+                PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
+                    if let use { use(password); dismiss() } else { Shared.copy(password) }
+                }
+            }
+        }
+        .padding(16).fitted().page().spokenTitle("Generator")
+        .onAppear { if password.isEmpty { make() } }
+        .onChange(of: options) { make() }.onChange(of: phrase) { make() }.onChange(of: ofWords) { make() }
+    }
+
+    private func make() { password = ofWords ? Generator.passphrase(phrase) : Generator.password(options) }
+
+    private var words: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                HStack { Text("Words"); Spacer(); Text(phrase.words, format: .number).font(.kwSub.weight(.semibold)).monospacedDigit() }
+                Slider(value: Binding { Double(phrase.words) } set: { phrase.words = Int($0) }, in: 3...10, step: 1).tint(Theme.accent).accessibilityLabel(Text("Words"))
+            }
+            .padding(18).card()
+            HStack {
+                Text("Between the words")
+                Spacer()
+                TextField("Nothing", text: Binding { phrase.separator } set: { phrase.separator = String($0.suffix(1)) })
+                    .font(.kwMono).multilineTextAlignment(.center).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .frame(width: 90).accessibilityLabel(Text("Between the words"))
+            }
+            .padding(.horizontal, 18).frame(minHeight: 56).card()
+            VStack(spacing: 0) {
+                Toggle("Capital first letters", isOn: $phrase.capitals).frame(minHeight: 48)
+                Toggle("A digit after one of the words", isOn: $phrase.digit).frame(minHeight: 48)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 4).card()
+        }
+    }
+
+    private var signs: some View {
+        VStack(spacing: 14) {
             VStack(spacing: 6) {
                 HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.kwSub.weight(.semibold)).monospacedDigit() }
                 Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).tint(Theme.accent).accessibilityLabel(Text("Length"))
@@ -27,18 +76,7 @@ struct GeneratorView: View {
                 chip("#$&", "Symbols", $options.symbols)
             }
             Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
-            HStack(spacing: 10) {
-                Button { password = Generator.password(options) } label: {
-                    Image(decorative: "arrow.clockwise").font(.kwSub).frame(width: 38, height: 38)
-                }
-                .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
-                PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
-                    if let use { use(password); dismiss() } else { Shared.copy(password) }
-                }
-            }
         }
-        .padding(16).fitted().page().spokenTitle("Generator")
-        .onChange(of: options) { password = Generator.password(options) }
     }
 
     private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {

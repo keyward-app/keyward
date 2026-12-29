@@ -102,6 +102,10 @@ protocol SharingContents: VaultContents {
     func setRole(_ role: OrganizationRole, of memberID: String, in organizationID: String, _ call: Call) async throws
     func remove(member id: String, from organizationID: String, _ call: Call) async throws
     func handOver(_ organizationID: String, to memberID: String, _ call: Call) async throws
+    func createCollection(_ name: String, in organizationID: String, _ call: Call) async throws
+    func renameCollection(_ id: String, to name: String, in organizationID: String, _ call: Call) async throws
+    /// On keyward's own server its items go with it; on the others they stay in the organization.
+    func deleteCollection(_ id: String, in organizationID: String, _ call: Call) async throws
     /// A collection whose key someone without access may still know, and this account can change.
     func staleCollection(in organizationID: String) -> String?
     /// One request towards a new key. Safe to stop after any of them.
@@ -116,6 +120,7 @@ extension SharingContents {
     func accept(_ invited: Invited, _ call: Call) async throws { throw VaultError.notFound }
     func handOver(_ organizationID: String, to memberID: String, _ call: Call) async throws { throw VaultError.notFound }
     func renewKey(of collectionID: String, for members: [Member], _ call: Call) async throws { throw VaultError.notFound }
+    func renameCollection(_ id: String, to name: String, in organizationID: String, _ call: Call) async throws { throw VaultError.notFound }
 }
 
 extension Vault {
@@ -202,6 +207,10 @@ extension Vault {
         try trusted(member)
         try await shared { try await $0.handOver(organizationID, to: member.id, $1) }
     }
+
+    public func createCollection(_ name: String, in organizationID: String) async throws { try await shared { try await $0.createCollection(name, in: organizationID, $1) } }
+    public func renameCollection(_ id: String, to name: String, in organizationID: String) async throws { try await shared { try await $0.renameCollection(id, to: name, in: organizationID, $1) } }
+    public func deleteCollection(_ id: String, in organizationID: String) async throws { try await shared { try await $0.deleteCollection(id, in: organizationID, $1) } }
 
     public func needsNewKeys(in organizationID: String) throws -> Bool {
         (try opened() as? any SharingContents)?.staleCollection(in: organizationID) != nil

@@ -9,7 +9,7 @@ struct LocalVault: Sendable {
     }
 
     mutating func call(_ method: String, _ path: [String], _ body: JSON?, now: Date = .now) throws -> JSON {
-        guard let list = path.first, ["ciphers", "folders"].contains(list) else { throw APIError.status(404) }
+        guard let list = path.first, ["ciphers", "folders"].contains(list) else { throw APIError.unreachable("") }
         let date = JSON.string(now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
         var all = sync[list].array
         if method == "POST", path.count == 1, var new = body {
