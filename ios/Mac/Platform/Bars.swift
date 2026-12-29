@@ -57,6 +57,16 @@ extension View {
     }
 }
 
+private extension View {
+    /// What scrolls under it fades by the system's own effect.
+    @ViewBuilder func topBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        if #available(macOS 26, *) { safeAreaBar(edge: .top, spacing: 0, content: bar) } else {
+            let bar = bar()
+            safeAreaInset(edge: .top, spacing: 0) { bar.background(.bar) }
+        }
+    }
+}
+
 private struct Bar<Items: View>: ViewModifier {
     let items: Items
     @Environment(\.isSheet) private var sheet
@@ -83,7 +93,7 @@ private struct BarTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         if sheet {
-            content.environment(\.barSearch, nil).navigationBarBackButtonHidden().safeAreaInset(edge: .top, spacing: 0) {
+            content.environment(\.barSearch, nil).navigationBarBackButtonHidden().topBar {
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
                         if presented, pushed {
@@ -96,7 +106,7 @@ private struct BarTitle: ViewModifier {
                     .padding(.leading, 20).padding(.trailing, 150).frame(height: SheetBar.height)
                     if let search { SearchField(text: search.text, prompt: search.prompt).padding(.horizontal, 14).padding(.bottom, 10) }
                 }
-                .frame(maxWidth: SheetBar.width).frame(maxWidth: .infinity).background(Theme.back)
+                .frame(maxWidth: SheetBar.width).frame(maxWidth: .infinity)
             }
         } else { content.navigationTitle(title) }
     }

@@ -202,7 +202,7 @@ struct ValueRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button { allow { Shared.copy(value); withAnimation { copied.note() } } } label: {
+            Button(action: copy) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         (copied.on ? Text("Copied") : title).font(.kwSmall).foregroundStyle(Theme.dim)
@@ -214,7 +214,6 @@ struct ValueRow: View {
                         .font(secret ? .kwMono : .kwBody).multilineTextAlignment(.leading).privacySensitive(secret)
                     }
                     Spacer(minLength: 0)
-                    if visible, link == nil { Image(decorative: copied.on ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).padding(.trailing, 8) }
                 }
                 .contentShape(.rect)
             }
@@ -223,9 +222,14 @@ struct ValueRow: View {
                 Button { if shown { shown = false } else { allow { shown = true } } } label: { side(shown ? "eye.slash" : "eye") }
                     .buttonStyle(Press()).accessibilityLabel(Text(shown ? "Hide" : "Show"))
             }
+            if visible, link == nil {
+                Button { copy() } label: { side(copied.on ? "checkmark" : "doc.on.doc") }.buttonStyle(Press()).accessibilityHidden(true)
+            }
             if let link { Link(destination: link) { side("arrow.up.right") }.buttonStyle(Press()).accessibilityLabel(Text("Open the site")) }
         }
     }
 
-    private func side(_ icon: String) -> some View { Image(decorative: icon).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle) }
+    private func copy() { allow { Shared.copy(value); withAnimation { copied.note() } } }
+
+    private func side(_ icon: String) -> some View { Image(decorative: icon).contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle) }
 }

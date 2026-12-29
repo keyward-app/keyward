@@ -1,6 +1,8 @@
 import SwiftUI
 
 extension View {
+    /// A row without the panel under it.
+    func bare() -> some View { listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
     func page() -> some View { scrollContentBackground(.hidden).background { Backdrop() } }
 }
 

@@ -16,7 +16,7 @@ struct SettingsView: View {
                     Text(verbatim: model.account?.email ?? "").font(.kwSub.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     Text(verbatim: model.account?.server.base.host() ?? "").font(.kwSecond).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                .frame(maxWidth: .infinity).bare()
                 .accessibilityElement(children: .combine)
                 .contentShape(.rect).modifier(WayOut())
             }

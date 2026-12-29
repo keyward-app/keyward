@@ -78,10 +78,10 @@ struct OrganizationView: View {
                         Text(verbatim: organization.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                         if organization.isOwned { Text("You are the owner").font(.kwSecond).foregroundStyle(.secondary) }
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     ContentCount(organization: organization)
@@ -213,13 +213,13 @@ private struct MemberView: View {
                     Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                     Text(member.role.title).font(.kwSecond).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                .frame(maxWidth: .infinity).bare()
             }
             if member.isChanged {
-                Section { FailureCard(failure: Failure(SharingError.changedKeys(member.email))).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: Failure(SharingError.changedKeys(member.email))).bare() }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             if !member.code.isEmpty {
                 Section { CodeRow(title: member.isMe ? "Your code" : "Code", code: member.code) } footer: {
@@ -293,7 +293,7 @@ private struct AdmitView: View {
                         Monogram(name: member.email, size: 96, main: true)
                         Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 Section { CodeRow(title: "Code", code: member.code) } footer: {
                     Text(model.vault?.invitations == .email
@@ -308,10 +308,10 @@ private struct AdmitView: View {
                     }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
-                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy, action: admit).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy, action: admit).bare()
                 }
             }
             .listSectionSpacing(.compact)
@@ -378,10 +378,10 @@ private struct InviteView: View {
             Section("Collections") { AccessRows(collections: collections) { access[$0] } change: { access[$0] = $1 } }
         }
         if let failure {
-            Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { FailureCard(failure: failure).bare() }
         }
         Section {
-            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy, action: create).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy, action: create).bare()
                 .disabled(byEmail && !email.contains("@"))
         } footer: { if byEmail { Text("After they accept, come back here, compare the words and let them in.") } }
     }
@@ -403,7 +403,7 @@ private struct InviteView: View {
                 Text("Works once, until \(made.expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale))). The link is not kept: it is shown only now.")
                     .font(.kwSmall).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
             }
-            .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            .frame(maxWidth: .infinity).bare()
         }
         Section {
             CodeRow(title: "Organization", code: made.organizationCode)
@@ -453,11 +453,11 @@ struct JoinView: View {
                     } footer: { Text("The person who invites you has the link and the QR code.") }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: invited == nil ? "Continue" : "Join", busy: busy) { if let invited { join(invited) } else { open(link) } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(invited == nil && link.isEmpty)
+                        .bare().disabled(invited == nil && link.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)
@@ -476,7 +476,7 @@ struct JoinView: View {
                 Text(verbatim: invited.organization).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                 Text(invited.role.title).font(.kwSecond).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            .frame(maxWidth: .infinity).bare()
         }
         Section {
             CodeRow(title: "Organization", code: invited.organizationCode)

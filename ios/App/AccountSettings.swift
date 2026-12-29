@@ -96,11 +96,11 @@ struct ChangePasswordView: View {
                 Text("At least 12 characters.")
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 PrimaryButton(title: "Change the password", busy: busy) { Task { await submit() } }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    .bare()
                     .disabled(busy)
             }
         }
@@ -211,11 +211,11 @@ struct ChangeKdfView: View {
                 SecureField("Master password", text: $password).textContentType(.password)
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 PrimaryButton(title: "Change the KDF", busy: busy) { Task { await submit() } }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    .bare()
                     .disabled(busy)
             }
         }
@@ -299,7 +299,7 @@ struct TwoFactorView: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 TwoFactorRow(name: String(spoken: "Authenticator app"), provider: 0, methods: methods) {
@@ -424,11 +424,11 @@ private struct AuthenticatorSetupView: View {
                     Text("The password is checked before the secret is shown.")
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Continue", busy: busy) { Task { await fetchSetup() } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(busy)
+                        .bare().disabled(busy)
                 }
             case .setup:
                 if let s = setup {
@@ -457,11 +457,11 @@ private struct AuthenticatorSetupView: View {
                         TextField("6-digit code", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                     }
                     if let failure {
-                        Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                        Section { FailureCard(failure: failure).bare() }
                     }
                     Section {
                         PrimaryButton(title: "Turn on", busy: busy) { Task { await enable(s) } }
-                            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(busy)
+                            .bare().disabled(busy)
                     }
                 }
             }
@@ -527,15 +527,15 @@ private struct EmailTwoFactorView: View {
                 }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 if sent == nil {
                     PrimaryButton(title: "Send code", busy: busy) { Task { await sendCode() } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(busy)
+                        .bare().disabled(busy)
                 } else {
                     PrimaryButton(title: "Turn on", busy: busy) { Task { await enable() } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(busy)
+                        .bare().disabled(busy)
                 }
             }
         }
@@ -603,11 +603,11 @@ struct RecoveryCodeView: View {
                     SecureField("Master password", text: $password).textContentType(.password)
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Show recovery code", busy: busy) { Task { await fetch() } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(busy)
+                        .bare().disabled(busy)
                 }
             }
         }
@@ -666,11 +666,11 @@ private struct DeleteAccountRow: View {
                         Text("Type DELETE in capital letters.")
                     }
                     if let failure {
-                        Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                        Section { FailureCard(failure: failure).bare() }
                     }
                     Section {
                         PrimaryButton(title: "Delete for good", busy: busy) { Task { await submit() } }
-                            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                            .bare()
                             .disabled(busy || confirmation != required)
                     }
                 }

@@ -42,7 +42,7 @@ struct ImportView: View {
     var body: some View {
         NavigationStack {
             Panels {
-                if let error { Section { FailureCard(failure: error).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
+                if let error { Section { FailureCard(failure: error).bare() } }
                 Section {
                     ForEach(entries.indices, id: \.self) { row($0) }
                 } footer: { Text("After the import, check a code or two before you delete them from Google Authenticator.") }

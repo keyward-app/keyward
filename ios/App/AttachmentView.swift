@@ -147,7 +147,7 @@ struct AttachmentsScreen: View {
     }
 
     private func plain(_ content: some View) -> some View {
-        Section { content.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+        Section { content.bare().listRowSeparator(.hidden) }
     }
 
     /// Every way to add is one touch away, wherever the list is scrolled.
@@ -435,7 +435,7 @@ struct ZipContentsView: View {
 
     var body: some View {
         Panels {
-            if failure != nil { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            if failure != nil { FailureCard(failure: failure).bare() }
             ForEach(entries) { entry in
                 ZipEntryRow(entry: entry, busy: extracting == entry.id) { openEntry(entry) }
             }

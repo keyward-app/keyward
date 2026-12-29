@@ -64,11 +64,11 @@ struct ExportView: View {
                 SecureField("Master password", text: $master).textContentType(.password)
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 PrimaryButton(title: "Save to a file", busy: busy) { Task { await write() } }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    .bare()
                     .disabled(busy || master.isEmpty)
             }
         }
@@ -136,7 +136,7 @@ struct ImportFileView: View {
                 }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             if needsPassword {
                 button("Open the file") { await open() }.disabled(busy || password.isEmpty)
@@ -164,7 +164,7 @@ struct ImportFileView: View {
     private func button(_ title: LocalizedStringKey, _ action: @escaping () async -> Void) -> some View {
         Section {
             PrimaryButton(title: title, busy: busy) { Task { await action() } }
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .bare()
         }
     }
 

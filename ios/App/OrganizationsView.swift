@@ -126,7 +126,7 @@ private struct MoveItemsView: View {
                 if target.isEmpty { Text("The other members will no longer see these items.") } else { Text("Everyone with access to that vault will see these items.") }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 ForEach(items) { item in
@@ -193,11 +193,11 @@ private struct NewOrganization: View {
                     if model.account?.server.kind == .bitwarden { Text("The server sees this name. The items inside are encrypted.") }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Create", busy: busy, action: create)
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(typed.isEmpty)
+                        .bare().disabled(typed.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)
@@ -240,7 +240,7 @@ private struct DeleteOrganization: View {
                         Text("Everything in it is deleted for all its members, past the trash. This cannot be undone.")
                             .font(.kwSecond).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 Section {
                     ContentCount(organization: organization)
@@ -251,11 +251,11 @@ private struct DeleteOrganization: View {
                     if asksCode { TextField("Two-step code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad).disabled(busy) }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Delete for good", icon: "trash", busy: busy, destructive: true, action: delete)
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(password.isEmpty || asksCode && code.isEmpty)
+                        .bare().disabled(password.isEmpty || asksCode && code.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)

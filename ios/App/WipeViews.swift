@@ -55,7 +55,7 @@ struct TrapSettings: View {
                 TrapOptions()
                 Section { Button { settingUp = true } label: { Label("Change the erase code", image: "key") } }
             }
-            Section { WipeButton().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } footer: {
+            Section { WipeButton().bare() } footer: {
                 Text("Every account, key and setting leaves this phone at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too.")
             }
         }
@@ -227,7 +227,7 @@ private struct TrapSetup: View {
                 TrapOptions()
                 Section { Toggle("I know my master password and can pass the second step without this phone", isOn: $understood) }
             }
-            if let failure { Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
+            if let failure { Section { FailureCard(failure: failure).bare() } }
         }
         .onAppear { if email.isEmpty { email = model.account?.email ?? "" } }
         .page().spokenTitle(trap ? "Erase code" : "Trap mode").navigationBarTitleDisplayMode(.inline)

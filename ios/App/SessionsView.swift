@@ -23,7 +23,7 @@ struct SessionsView: View {
     var body: some View {
         Panels(swipes: true) {
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             if !loaded, failure == nil {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
@@ -54,7 +54,7 @@ struct SessionsView: View {
                     Text("IP address").tag(Session.Grouping.address)
                     Text("Device").tag(Session.Grouping.device)
                 }
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .bare()
             }
             ForEach(Session.grouped(others, by: by)) { group in
                 Section {

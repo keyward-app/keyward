@@ -27,7 +27,7 @@ extension View {
 
     /// The system's own glass button, as on iOS: `Shared/Phone/Glass`.
     func glassButton(prominent: Bool = false, destructive: Bool = false, circle: Bool = false) -> some View {
-        modifier(GlassButton(prominent: prominent, destructive: destructive, circle: circle))
+        buttonStyle(GlassButton(prominent: prominent, destructive: destructive, circle: circle))
     }
 
     /// What every window and sheet begins with. The system would draw a ring around what has the focus.
@@ -36,25 +36,33 @@ extension View {
     }
 }
 
-private struct GlassButton: ViewModifier {
+/// A style and not a modifier: `disabled` may be said on the button itself, where only its style hears it.
+private struct GlassButton: PrimitiveButtonStyle {
     let prominent, destructive, circle: Bool
-    @Environment(\.isEnabled) private var enabled
 
-    func body(content: Content) -> some View {
-        Group {
-            // Glass that cannot be pressed is only a smudge with a shadow.
-            if prominent, !enabled { content.buttonStyle(Dead()) }
-            else if #available(macOS 26, *) {
-                if prominent { words(content.buttonStyle(.glassProminent)) } else { content.buttonStyle(.glass) }
-            } else {
-                if prominent { words(content.buttonStyle(.borderedProminent)) } else { content.buttonStyle(.bordered) }
+    func makeBody(configuration: Configuration) -> some View { Face(style: self, configuration: configuration) }
+
+    private struct Face: View {
+        let style: GlassButton
+        let configuration: PrimitiveButtonStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            Group {
+                // Glass that cannot be pressed is only a smudge with a shadow.
+                if style.prominent, !enabled { Button(configuration).buttonStyle(Dead()) }
+                else if #available(macOS 26, *) {
+                    if style.prominent { words.buttonStyle(.glassProminent) } else { Button(configuration).buttonStyle(.glass) }
+                } else {
+                    if style.prominent { words.buttonStyle(.borderedProminent) } else { Button(configuration).buttonStyle(.bordered) }
+                }
             }
+            .buttonBorderShape(style.circle ? .circle : .capsule)
+            .tint(style.prominent ? (style.destructive ? Theme.danger : Theme.main) : nil)
         }
-        .buttonBorderShape(circle ? .circle : .capsule)
-        .tint(prominent ? (destructive ? Theme.danger : Theme.main) : nil)
-    }
 
-    private func words(_ button: some View) -> some View { button.foregroundStyle(destructive ? .white : Theme.mainOn) }
+        private var words: some View { Button(configuration).foregroundStyle(style.destructive ? .white : Theme.mainOn) }
+    }
 }
 
 /// The system greys a prominent button that is off in a colour of its own.

@@ -35,18 +35,32 @@ struct MainView: View {
         if desk.items(model) != nil { ItemListPanel() } else { SectionScreen(section: desk.section).id(desk.section) }
     }
 
+    @ViewBuilder private var nothing: some View {
+        if desk.section == .settings { BrandScene(name: .locked) } else { Empty("Choose an item", scene: .locked) }
+    }
+
     private var last: some View {
         ZStack {
             SwiftUI.NavigationStack {
                 Group {
                     if let id = desk.item { ItemView(id: id) }
                     else if let beside = desk.beside { beside.screen }
-                    else { Empty("Choose an item", scene: .locked).page() }
+                    else {
+                        // The toolbar keeps the buttons of the middle column over it only while the last one has something there.
+                        nothing.page().toolbar { SwiftUI.ToolbarItem(placement: .primaryAction) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }.bareItem() }
+                    }
                 }
             }
             .id(desk.open).transition(still ? .identity : .opacity)
         }
         .animation(still ? nil : .smooth(duration: 0.2), value: desk.open)
         .background { Theme.back.ignoresSafeArea() }
+    }
+}
+
+private extension SwiftUI.ToolbarContent {
+    /// No glass under it.
+    @SwiftUI.ToolbarContentBuilder func bareItem() -> some SwiftUI.ToolbarContent {
+        if #available(macOS 26, *) { sharedBackgroundVisibility(.hidden) } else { self }
     }
 }

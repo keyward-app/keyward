@@ -1263,10 +1263,40 @@
     },
     "Erase every account from this phone?": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Erase every account from this Mac?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Erase every account from this phone?"
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Стереть все аккаунты с этого телефона?"
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Стереть все аккаунты с этого Mac?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Стереть все аккаунты с этого телефона?"
+                }
+              }
+            }
           }
         }
       }
@@ -1293,10 +1323,40 @@
     },
     "Every account, key and setting leaves this phone at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every account, key and setting leaves this Mac at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Every account, key and setting leaves this phone at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Все аккаунты, ключи и настройки сразу исчезнут с телефона. Хранилища останутся на серверах. Чтобы вернуться, нужны мастер-пароль и второй шаг входа, поэтому храните их и вне keyward."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Все аккаунты, ключи и настройки сразу исчезнут с Mac. Хранилища останутся на серверах. Чтобы вернуться, нужны мастер-пароль и второй шаг входа, поэтому храните их и вне keyward."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Все аккаунты, ключи и настройки сразу исчезнут с телефона. Хранилища останутся на серверах. Чтобы вернуться, нужны мастер-пароль и второй шаг входа, поэтому храните их и вне keyward."
+                }
+              }
+            }
           }
         }
       }
@@ -1483,10 +1543,40 @@
     },
     "For a phone in the wrong hands: whoever tries to get in erases everything without knowing it.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "For a Mac in the wrong hands: whoever tries to get in erases everything without knowing it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "For a phone in the wrong hands: whoever tries to get in erases everything without knowing it."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для телефона в чужих руках: тот, кто пытается войти, сам всё стирает и не знает об этом."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Для Mac в чужих руках: тот, кто пытается войти, сам всё стирает и не знает об этом."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Для телефона в чужих руках: тот, кто пытается войти, сам всё стирает и не знает об этом."
+                }
+              }
+            }
           }
         }
       }
@@ -1633,10 +1723,40 @@
     },
     "I know my master password and can pass the second step without this phone": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "I know my master password and can pass the second step without this Mac"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "I know my master password and can pass the second step without this phone"
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Я помню мастер-пароль и пройду второй шаг входа без этого телефона"
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Я помню мастер-пароль и пройду второй шаг входа без этого Mac"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Я помню мастер-пароль и пройду второй шаг входа без этого телефона"
+                }
+              }
+            }
           }
         }
       }
@@ -1969,6 +2089,24 @@
     },
     "Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this phone and does not load site icons.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this Mac and does not load site icons."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this phone and does not load site icons."
+                }
+              }
+            }
+          }
+        },
         "ru": {
           "stringUnit": {
             "state": "translated",
@@ -2009,10 +2147,40 @@
     },
     "Make a shortcut with the action “Erase keyward”, then give it to the Action button, or to a tap on the back of the phone: Settings, Accessibility, Touch, Back Tap. It erases without asking.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Make a shortcut with the action “Erase keyward” and give it a key in the Shortcuts app. It erases without asking."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Make a shortcut with the action “Erase keyward”, then give it to the Action button, or to a tap on the back of the phone: Settings, Accessibility, Touch, Back Tap. It erases without asking."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Создайте команду с действием «Стереть keyward» и назначьте её на кнопку действия или на касание задней панели: Настройки, Универсальный доступ, Касание, Касание задней панели. Стирает без вопросов."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Создайте команду с действием «Стереть keyward» и назначьте ей клавиши в приложении «Быстрые команды». Стирает без вопросов."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Создайте команду с действием «Стереть keyward» и назначьте её на кнопку действия или на касание задней панели: Настройки, Универсальный доступ, Касание, Касание задней панели. Стирает без вопросов."
+                }
+              }
+            }
           }
         }
       }
@@ -2859,10 +3027,40 @@
     },
     "Removes every account and key from this phone, without asking.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Removes every account and key from this Mac, without asking."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Removes every account and key from this phone, without asking."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удаляет с телефона все аккаунты и ключи без вопросов."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удаляет с Mac все аккаунты и ключи без вопросов."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Удаляет с телефона все аккаунты и ключи без вопросов."
+                }
+              }
+            }
           }
         }
       }
@@ -2919,10 +3117,40 @@
     },
     "Same as the phone": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Same as the Mac"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Same as the phone"
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Как в телефоне"
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Как в системе"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Как в телефоне"
+                }
+              }
+            }
           }
         }
       }
@@ -3279,10 +3507,40 @@
     },
     "Sign out and erase the vault from this phone?": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out and erase the vault from this Mac?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sign out and erase the vault from this phone?"
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выйти и стереть хранилище с этого телефона?"
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Выйти и стереть хранилище с этого Mac?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Выйти и стереть хранилище с этого телефона?"
+                }
+              }
+            }
           }
         }
       }
@@ -3589,10 +3847,40 @@
     },
     "The faces or fingers on this phone have changed. Use your password, then turn this on again.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The fingers on this Mac have changed. Use your password, then turn this on again."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The faces or fingers on this phone have changed. Use your password, then turn this on again."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На этом телефоне изменились лица или отпечатки. Войдите по паролю и включите это снова."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На этом Mac изменились отпечатки. Войдите по паролю и включите это снова."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "На этом телефоне изменились лица или отпечатки. Войдите по паролю и включите это снова."
+                }
+              }
+            }
           }
         }
       }
@@ -3639,10 +3927,40 @@
     },
     "The file is larger than 100 MB, too large to open on the phone.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The file is larger than 100 MB, too large to open here."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The file is larger than 100 MB, too large to open on the phone."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Файл больше 100 МБ, на телефоне его не открыть."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Файл больше 100 МБ, здесь его не открыть."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Файл больше 100 МБ, на телефоне его не открыть."
+                }
+              }
+            }
           }
         }
       }
@@ -3929,10 +4247,40 @@
     },
     "The time you set is out, so the vault was erased from this phone.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The time you set is out, so the vault was erased from this Mac."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The time you set is out, so the vault was erased from this phone."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заданное вами время истекло, поэтому хранилище стёрто с телефона."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Заданное вами время истекло, поэтому хранилище стёрто с Mac."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Заданное вами время истекло, поэтому хранилище стёрто с телефона."
+                }
+              }
+            }
           }
         }
       }
@@ -3949,20 +4297,80 @@
     },
     "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The vault, the PIN and biometrics are erased from this Mac; you sign in with the master password."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем."
+                }
+              }
+            }
           }
         }
       }
     },
     "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The vault, the PIN and biometrics are erased from this Mac; you sign in with the master password."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем. iOS может и сама закрыть приложение."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Хранилище, PIN и биометрия стираются с телефона, войти можно мастер-паролем. iOS может и сама закрыть приложение."
+                }
+              }
+            }
           }
         }
       }
@@ -4989,10 +5397,40 @@
     },
     "The attachment is larger than 25 MB, too large to open on the phone.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The attachment is larger than 25 MB, too large to open here."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The attachment is larger than 25 MB, too large to open on the phone."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вложение больше 25 МБ, на телефоне его не открыть."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вложение больше 25 МБ, здесь его не открыть."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вложение больше 25 МБ, на телефоне его не открыть."
+                }
+              }
+            }
           }
         }
       }
@@ -5009,10 +5447,40 @@
     },
     "The file is larger than 64 MB, too large to open on the phone.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The file is larger than 64 MB, too large to open here."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The file is larger than 64 MB, too large to open on the phone."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Файл больше 64 МБ, на телефоне его не открыть."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Файл больше 64 МБ, здесь его не открыть."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Файл больше 64 МБ, на телефоне его не открыть."
+                }
+              }
+            }
           }
         }
       }
@@ -5099,10 +5567,40 @@
     },
     "To unlock this file, a phone would need more memory than it can give.": {
       "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "To unlock this file, the app would need more memory than it can give."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "To unlock this file, a phone would need more memory than it can give."
+                }
+              }
+            }
+          }
+        },
         "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чтобы открыть этот файл, телефону нужно больше памяти, чем он может дать."
+          "variations": {
+            "device": {
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Чтобы открыть этот файл, приложению нужно больше памяти, чем оно может дать."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Чтобы открыть этот файл, телефону нужно больше памяти, чем он может дать."
+                }
+              }
+            }
           }
         }
       }

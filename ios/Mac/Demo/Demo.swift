@@ -103,6 +103,25 @@ extension Demo {
         }
     }
 
+    /// A scroll view on glass is left out of the drawing: its content is drawn over it apart.
+    @available(macOS 26, *)
+    @MainActor private static func onGlass(_ view: NSView, _ whole: NSView, _ context: NSGraphicsContext, glass: Bool = false) {
+        if glass, let content = (view as? NSScrollView)?.documentView, let part = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+            content.cacheDisplay(in: content.bounds, to: part)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            part.draw(in: content.convert(content.bounds, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        for one in view.subviews { onGlass(one, whole, context, glass: glass || view is NSGlassEffectView) }
+    }
+
+    /// What lies where, for a part that a picture leaves out.
+    @MainActor private static func tree(_ view: NSView, _ depth: Int) {
+        if view.frame.width > 40, view.frame.height > 40 || depth < 6 { print(String(repeating: " ", count: depth) + "\(type(of: view)) \(view.convert(view.bounds, to: nil)) \(view.isHidden ? "hidden" : "") \(view.alphaValue)") }
+        for one in view.subviews { tree(one, depth + 1) }
+    }
+
     private typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
 
     /// An app may take a picture of its own window as the screen shows it, glass too, but not while the screen is locked:
@@ -122,6 +141,8 @@ extension Demo {
         guard let window = NSApp.windows.first(where: \.isVisible), let view = (window.attachedSheet ?? window).contentView?.superview,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
+        if CommandLine.arguments.contains("-demoTree") { tree(view, 0) }
+        if #available(macOS 26, *), let context = NSGraphicsContext(bitmapImageRep: bitmap) { onGlass(view, view, context) }
         try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
     }
 
