@@ -373,7 +373,8 @@ private struct MemberView: View {
                 } else {
                     Section("Collections") {
                         AccessRows(collections: collections) { member.access[$0] } change: { collection, access in
-                            giving(access != nil && member.access[collection] == nil) { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
+                            // Every access given here comes with the passwords, which another client may have hidden from the member.
+                            giving(access != nil) { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
                         }
                     }
                 }
