@@ -324,6 +324,20 @@ private struct FakeBackend: Backend {
     }
     #endif
 
+    /// Without a zone the screens could not read it, and the day of an item looked unlike that of a real vault.
+    @Test func aLocalVaultWritesWholeDates() async throws {
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), keychain: .inMemory())
+        defer { try? storage.forget() }
+        let account = try Account(id: "", email: "a@example.com", server: Server(selfHosted: "https://vault.example.com"), kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
+        let vault = try await Vault.createLocal(storage: storage, like: account, email: "a@example.com", password: "1234")
+        var draft = ItemDraft(new: .note)
+        draft.name = "Note"
+        try await vault.save(draft)
+        let changed = try #require(try await vault.snapshot().items.first?.changed)
+        let date = try Date(changed, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        #expect(abs(date.timeIntervalSinceNow) < 60)
+    }
+
     @Test func aRealVaultTakesNoCopies() async throws {
         try await device { real in
             await #expect(throws: VaultError.damaged) { try await real.copyIn([], folders: []) }
