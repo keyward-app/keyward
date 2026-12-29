@@ -18,11 +18,11 @@ struct OrganizationsView: View {
                             Monogram(name: organization.name)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: organization.name).lineLimit(1)
-                                Text("Items: \(model.contents(of: organization).items)").font(.footnote).foregroundStyle(.secondary)
+                                Text("Items: \(model.contents(of: organization).items)").font(.kwSmall).foregroundStyle(.secondary)
                             }
                         }
                     }
-                    .swipeActions(allowsFullSwipe: false) {
+                    .rowActions(allowsFullSwipe: false) {
                         if organization.isOwned { Button("Delete", image: .trash) { deleting = organization }.tint(Theme.danger) }
                     }
                 }
@@ -74,7 +74,7 @@ private struct OrganizationItems: View {
             if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
         }
         .overlay { if items.isEmpty { Empty("Nothing here") } }
-        .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
+        .page().barTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }
     }
@@ -152,8 +152,8 @@ private struct MoveItemsView: View {
             Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
-                if item.isTrashed { Text("In the trash").font(.footnote).foregroundStyle(.secondary) }
-                else if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if item.isTrashed { Text("In the trash").font(.kwSmall).foregroundStyle(.secondary) }
+                else if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }
@@ -202,7 +202,7 @@ private struct NewOrganization: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("New organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
             .onAppear { typing = true }
         }
         .interactiveDismissDisabled(busy)
@@ -236,9 +236,9 @@ private struct DeleteOrganization: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: organization.name, size: 56)
-                        Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        Text(verbatim: organization.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                         Text("Everything in it is deleted for all its members, past the trash. This cannot be undone.")
-                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .font(.kwSecond).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
@@ -260,7 +260,7 @@ private struct DeleteOrganization: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Delete the organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         .interactiveDismissDisabled(busy)
     }

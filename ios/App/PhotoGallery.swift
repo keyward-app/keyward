@@ -119,16 +119,16 @@ struct PhotoGrid: View {
     private func tile(_ photo: Attachment) -> some View {
         Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
             .overlay {
-                if locked(photo) { Image(decorative: "lock").font(.title2).foregroundStyle(.secondary) }
+                if locked(photo) { Image(decorative: "lock").font(.kwLead).foregroundStyle(.secondary) }
                 else if !photo.isPhoto {
                     VStack(spacing: 8) {
-                        Image(decorative: "play.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
-                        Text(photo.size, format: .byteCount(style: .file)).font(.caption).foregroundStyle(.secondary)
+                        Image(decorative: "play.circle.fill").font(.kwSign).foregroundStyle(Theme.accent)
+                        Text(photo.size, format: .byteCount(style: .file)).font(.kwNote).foregroundStyle(.secondary)
                     }
                 } else if let image = store.small[photo.id] {
                     Unseen(fills: true) { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }.accessibilityHidden(true)
                 } else if store.failed.contains(photo.id) {
-                    Image(decorative: "photo.badge.exclamationmark").font(.title2).foregroundStyle(.secondary)
+                    Image(decorative: "photo.badge.exclamationmark").font(.kwLead).foregroundStyle(.secondary)
                 } else { ProgressView().tint(Theme.accent) }
             }
             .overlay(alignment: .topTrailing) {
@@ -149,7 +149,7 @@ struct SelectionMark: View {
     var onPicture = false
 
     var body: some View {
-        Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.title2)
+        Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.kwLead)
             .foregroundStyle(on ? Theme.accent : onPicture ? .white : .secondary)
             .background { if on { Circle().fill(Theme.accentOn).padding(4) } else if onPicture { Circle().fill(.black.opacity(0.25)) } }
     }
@@ -171,7 +171,7 @@ struct UploadBadge: View {
                     Button("Remove", image: .xmark, role: .destructive) { model.files.cancel(upload.id) }
                 }
             } label: {
-                Image(decorative: "exclamationmark.arrow.circlepath").font(.title2.weight(.semibold)).foregroundStyle(onPicture ? .white : Theme.rose)
+                Image(decorative: "exclamationmark.arrow.circlepath").font(.kwLead.weight(.semibold)).foregroundStyle(onPicture ? .white : Theme.rose)
                     .frame(width: 48, height: 48).contentShape(.rect)
             }
             .accessibilityLabel(Text("\(upload.name) was not added"))
@@ -182,7 +182,7 @@ struct UploadBadge: View {
                     Circle().trim(from: 0, to: max(0.04, part)).stroke(onPicture ? Color.white : Theme.accent, style: .init(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.2), value: part)
                     // All is sent: the server is writing it down, too late to stop.
-                    if part < 1 { Image(decorative: "xmark").font(.footnote.weight(.bold)).foregroundStyle(onPicture ? .white : Theme.accent) }
+                    if part < 1 { Image(decorative: "xmark").font(.kwSmall.weight(.bold)).foregroundStyle(onPicture ? .white : Theme.accent) }
                 }
                 .frame(width: 34, height: 34).frame(width: 48, height: 48).contentShape(.rect)
             }
@@ -234,7 +234,7 @@ struct PhotoViewer: View {
             round("xmark", "Close") { dismiss() }
             Spacer()
             if photos.count > 1, let index {
-                Text("\(index + 1) of \(photos.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text("\(index + 1) of \(photos.count)").font(.kwSecond.weight(.semibold)).monospacedDigit()
                     .padding(.horizontal, 14).frame(minHeight: 36).background(.ultraThinMaterial, in: .capsule)
             }
             Spacer()
@@ -252,7 +252,7 @@ struct PhotoViewer: View {
                 } else { icon("square.and.arrow.up").opacity(0.4).accessibilityHidden(true) }
                 Spacer()
                 if let index {
-                    Text(verbatim: photos[index].fileName).font(.footnote).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: photos[index].fileName).font(.kwSmall).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 12).frame(minHeight: 32).background(.ultraThinMaterial, in: .capsule)
                 }
                 Spacer()
@@ -271,7 +271,7 @@ struct PhotoViewer: View {
     }
 
     private func icon(_ name: String) -> some View {
-        Image(decorative: name).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+        Image(decorative: name).font(.kwBody.weight(.semibold)).frame(width: 44, height: 44)
             .background(.ultraThinMaterial, in: .circle).contentShape(.circle)
     }
 

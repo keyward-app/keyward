@@ -44,8 +44,8 @@ struct TileCell<Icon: View>: View {
         VStack(spacing: 6) {
             icon
             VStack(spacing: -1) {
-                Text(verbatim: title).font(.caption).lineLimit(1)
-                if let tag { Text(verbatim: tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                Text(verbatim: title).font(.kwNote).lineLimit(1)
+                if let tag { Text(verbatim: tag).font(.kwTiny).foregroundStyle(.secondary).lineLimit(1) }
             }
             .padding(.horizontal, 2)
         }
@@ -131,7 +131,7 @@ struct ItemRowLink: View {
             }
         }
         .contextMenu { ItemMenu(item: item) }
-        .swipeActions {
+        .rowActions {
             if item.canEdit, !item.isTrashed { Button("Move to trash", image: .trash) { model.move(item, .trash) }.tint(Theme.danger) }
         }
         .asksPassword($asking)
@@ -163,7 +163,7 @@ struct ItemRow: View {
             ItemIcon(item: item)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.name).fontWeight(.medium).lineLimit(1)
-                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.kwSecond).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             if item.hasPasskey { Image(decorative: "person.badge.key").foregroundStyle(.secondary).accessibilityLabel(Text("Has a passkey")) }
@@ -184,10 +184,10 @@ struct PlaceView: View {
 
     var body: some View {
         ItemRows(items: items)
-            .page().navigationTitle(place.title).navigationBarTitleDisplayMode(.inline)
+            .page().barTitle(place.title).navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Name, login or site")
             .refreshable { await model.sync() }
-            .toolbar {
+            .bar {
                 if place.draft(.login, model) != nil { NewItemMenu(place: place, new: $new) }
             }
             .sheet(item: $new) { EditorView(draft: $0.draft) }
@@ -210,7 +210,7 @@ struct CodesView: View {
                         HStack(spacing: 14) {
                             ItemIcon(item: item)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(verbatim: item.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                Text(verbatim: item.name).font(.kwSecond).foregroundStyle(.secondary).lineLimit(1)
                                 if item.needsReprompt { link("Open the item to see the code", item) }
                                 else if let totp = item.totp { CodeLine(totp: totp) }
                                 else { link("The secret cannot be read. Open the item", item) }
@@ -222,7 +222,7 @@ struct CodesView: View {
         }
         .page().spokenTitle("Codes").navigationBarTitleDisplayMode(.inline).refreshable { await model.sync() }
         .navigationDestination(for: String.self) { ItemView(id: $0) }
-        .toolbar { Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
+        .bar { Button { scanning = true } label: { Image("qrcode.viewfinder") }.accessibilityLabel(Text("Scan a QR code")) }
         .scansCodes(isPresented: $scanning)
     }
 
@@ -249,7 +249,7 @@ struct CodeLine: View {
                             .font(onMain ? .kwHeroCode : .kwCode).foregroundStyle(onMain ? Theme.mainOn : Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     Spacer()
-                    Text(Int(left.rounded(.up)), format: .number).font(.footnote.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(ring(left)).padding(5)
+                    Text(Int(left.rounded(.up)), format: .number).font(.kwSmall.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(ring(left)).padding(5)
                         .frame(width: 34, height: 34)
                         .background {
                             Circle().stroke(onMain ? Theme.mainInner : Theme.fill, lineWidth: 3)

@@ -43,7 +43,7 @@ struct PasskeysView: View {
                             } label: { row(entry) }
                         }
                     }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    .rowActions(edge: .trailing, allowsFullSwipe: false) {
                         if entry.free, selected == nil { Button("Delete", image: .trash) { asking = [entry] }.tint(Theme.danger) }
                     }
                 }
@@ -57,10 +57,10 @@ struct PasskeysView: View {
                 Empty("No passkeys", detail: Text("Create one on a site and choose keyward to keep it."))
             }
         }
-        .page().navigationTitle("Passkeys").navigationBarTitleDisplayMode(.inline)
+        .page().barTitle("Passkeys").navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }
-        .toolbar {
+        .bar {
             if selected != nil {
                 ToolbarItem(placement: .cancellationAction) {
                     let ids = Set(free.map(\.id)), whole = ids.isSubset(of: selected ?? [])
@@ -75,7 +75,7 @@ struct PasskeysView: View {
         .safeAreaInset(edge: .bottom) {
             if let selected {
                 let chosen = free.filter { selected.contains($0.id) }
-                Button { asking = chosen } label: { Label(chosen.isEmpty ? "Delete" : "Delete \(chosen.count)", image: "trash").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
+                Button { asking = chosen } label: { Label(chosen.isEmpty ? "Delete" : "Delete \(chosen.count)", image: "trash").font(.kwBody.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44) }
                     .glassButton(prominent: true, destructive: true).disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
@@ -91,7 +91,7 @@ struct PasskeysView: View {
             ItemIcon(item: entry.item)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.passkey.rpID).lineLimit(1)
-                Text(verbatim: [entry.passkey.userName ?? "", entry.item.name].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: [entry.passkey.userName ?? "", entry.item.name].filter { !$0.isEmpty }.joined(separator: " · ")).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
             if entry.item.needsReprompt { Image(decorative: "lock").foregroundStyle(.secondary).accessibilityLabel(Text("Asks for the password")) }

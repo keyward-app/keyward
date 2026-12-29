@@ -20,7 +20,7 @@ struct KindSlider: View {
                 ForEach(kinds, id: \.self) { kind in
                     HStack(spacing: 7) {
                         Image(decorative: kind.icon).font(.system(size: 15, weight: .medium))
-                        if kind == chosen { Text(kind.short).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
+                        if kind == chosen { Text(kind.short).font(.kwSmall.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                     }
                     .padding(.horizontal, kind == chosen ? 10 : 0)
                     .foregroundStyle(kind == chosen ? Theme.mainOn : Theme.dim)

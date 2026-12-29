@@ -12,7 +12,7 @@ enum Wipe {
         var failed: (any Error)?
         do { try Platform.eraseKeys() } catch { failed = error }
         let files = FileManager.default
-        for folder in [Shared.base, files.temporaryDirectory] {
+        for folder in [Shared.base, Platform.temporary] {
             for url in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             where (folder != Shared.base || url.lastPathComponent.hasPrefix("vault")) && !(sparing && url.lastPathComponent == "vault-\(decoy)") {
                 do { try files.removeItem(at: url) } catch { failed = failed ?? error }
@@ -40,7 +40,7 @@ enum Wipe {
         let steps = Set(zip(digits, digits.dropFirst()).map { $1 - $0 })
         return steps.count == 1 && [-1, 0, 1].contains(steps.first!) || ["123123", "121212", "112233", "123321", "654321", "1234567890", "1212", "2580"].contains(typed)
     }
-    private static let guards = Keychain(service: "\(Platform.service).guard", accessGroup: Shared.hasGroup ? Shared.group : nil)
+    private static let guards = Platform.keychain("guard")
 
     /// Counts the try before it is checked: closing the app does not give it back.
     @MainActor static func counting(_ unlock: @MainActor () async throws -> Void) async throws {

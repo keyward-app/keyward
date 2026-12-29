@@ -81,7 +81,7 @@ struct SignInView: View {
             Text(verbatim: "Bitwarden").tag(Region.cloud)
             Text("Own server").tag(Region.own)
         }
-        .pickerStyle(.segmented)
+        .segments()
         if region == .own { Field(title: "Server address", text: $address, mono: true, keyboard: .URL, content: .URL) }
         Group {
             Field(title: "Email", text: $email, keyboard: .emailAddress, content: .emailAddress, wrong: mismatch)
@@ -105,7 +105,7 @@ struct SignInView: View {
                 let picker = Picker("Method", selection: $provider) {
                     ForEach(supported, id: \.self) { Text(Self.name($0)).tag($0) }
                 }
-                if supported.count > 3 { picker.pickerStyle(.menu).tint(Theme.accent) } else { picker.pickerStyle(.segmented) }
+                if supported.count > 3 { picker.pickerStyle(.menu).tint(Theme.accent) } else { picker.segments() }
             }
             if onPage {}
             else if sixDigits { CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals) }
@@ -289,7 +289,7 @@ struct LockView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(verbatim: model.account?.email ?? "").lineLimit(1).truncationMode(.middle)
-                        Image(decorative: "chevron.up.chevron.down").font(.footnote)
+                        Image(decorative: "chevron.up.chevron.down").font(.kwSmall)
                     }
                     .frame(minHeight: 44)
                 }
@@ -380,7 +380,7 @@ struct BiometricOffer: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(decorative: biometry.icon).font(.system(size: 48)).foregroundStyle(Theme.secret).frame(width: 104, height: 104).background(Theme.main, in: .circle).padding(.bottom, 4).accessibilityHidden(true)
-            Text("Unlock with \(biometry.name)?").font(.title2.weight(.bold))
+            Text("Unlock with \(biometry.name)?").font(.kwLead.weight(.bold))
             Text("No need to type the master password every time.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             PrimaryButton(title: "Turn on \(biometry.name)", icon: biometry.icon) {

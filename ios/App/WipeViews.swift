@@ -104,7 +104,7 @@ private struct CopyToFalse: View {
                             Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
-                                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
                             }
                             Spacer(minLength: 0)
                         }
@@ -117,7 +117,7 @@ private struct CopyToFalse: View {
             } footer: { Text("Copies are real passwords: whoever opens the false vault can use them. Later changes in one vault never reach the other.") }
         }
         .page().spokenTitle("Copy from my vault").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Copy") {
@@ -216,7 +216,7 @@ private struct TrapSetup: View {
                 } header: { Text("False vault") } footer: { Text("The address it shows. You will fill it right after this.") }
                 Section {
                     HStack {
-                        Text(verbatim: way.isEmpty ? " " : way.map { $0 == "." ? "●" : "▬" }.joined(separator: " ")).font(.title3).lineLimit(1).minimumScaleFactor(0.4)
+                        Text(verbatim: way.isEmpty ? " " : way.map { $0 == "." ? "●" : "▬" }.joined(separator: " ")).font(.kwSub).lineLimit(1).minimumScaleFactor(0.4)
                             .frame(maxWidth: .infinity, minHeight: 72).background(Theme.fill, in: .rect(cornerRadius: Theme.control)).contentShape(.rect)
                             .modifier(Beats { if way.count < 12 { way += $0 } })
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text("Taps and holds")).accessibilityValue(Text(verbatim: "\(way.count)"))
@@ -231,7 +231,7 @@ private struct TrapSetup: View {
         }
         .onAppear { if email.isEmpty { email = model.account?.email ?? "" } }
         .page().spokenTitle(trap ? "Erase code" : "Trap mode").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button(trap ? "Save" : "Turn on", action: save).disabled(busy || code.isEmpty || again.isEmpty || (trap ? old.isEmpty : !understood || email.isEmpty || way.count < 4))

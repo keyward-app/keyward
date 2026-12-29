@@ -54,7 +54,7 @@ struct SessionsView: View {
                     Text("IP address").tag(Session.Grouping.address)
                     Text("Device").tag(Session.Grouping.device)
                 }
-                .pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .segments().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             ForEach(Session.grouped(others, by: by)) { group in
                 Section {
@@ -68,7 +68,7 @@ struct SessionsView: View {
                         Text(verbatim: title(group.id))
                         Spacer()
                         if endsOne, group.sessions.count > 1 {
-                            Button("End all \(group.sessions.count)") { ending = group.sessions }.font(.footnote).disabled(busy)
+                            Button("End all \(group.sessions.count)") { ending = group.sessions }.font(.kwSmall).disabled(busy)
                         }
                     }
                     .textCase(nil)
@@ -108,16 +108,16 @@ struct SessionsView: View {
                 else { Monogram(name: "", icon: symbol(session.family), size: 36) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: session.name ?? name(session.family)).lineLimit(1)
-                    if let line = whereabouts(session) { Text(verbatim: line).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                    if let line = whereabouts(session) { Text(verbatim: line).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
                     if let seen = session.seen, !session.isCurrent {
-                        Text("Active \(seen.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(.secondary)
+                        Text("Active \(seen.formatted(.relative(presentation: .named)))").font(.kwSmall).foregroundStyle(.secondary)
                     } else if let began = session.began, session.seen == nil {
-                        Text("Signed in \(began.formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(.secondary)
+                        Text("Signed in \(began.formatted(date: .abbreviated, time: .omitted))").font(.kwSmall).foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .swipeActions {
+        .rowActions {
             if endsOne, !session.isCurrent { Button("End") { ending = [session] }.tint(Theme.danger) }
         }
     }
@@ -193,7 +193,7 @@ private struct SessionView: View {
             }
         }
         .listSectionSpacing(.compact)
-        .page().navigationTitle(Text(verbatim: session.name ?? name(session.family))).navigationBarTitleDisplayMode(.inline)
+        .page().barTitle(Text(verbatim: session.name ?? name(session.family))).navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("End this session?", isPresented: $asking, titleVisibility: .visible) {
             Button("End", role: .destructive) { Task { busy = true; await end?(); dismiss() } }
         } message: {

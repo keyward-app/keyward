@@ -13,8 +13,8 @@ struct SettingsView: View {
             Section {
                 VStack(spacing: 4) {
                     Monogram(name: model.account?.email ?? "", size: 96, main: true).padding(.bottom, 6)
-                    Text(verbatim: model.account?.email ?? "").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    Text(verbatim: model.account?.server.base.host() ?? "").font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: model.account?.email ?? "").font(.kwSub.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: model.account?.server.base.host() ?? "").font(.kwSecond).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 .accessibilityElement(children: .combine)
@@ -27,7 +27,7 @@ struct SettingsView: View {
                             Monogram(name: other.account.email, size: 36)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: other.account.email).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                                Text(verbatim: other.account.server.base.host() ?? "").font(.footnote).foregroundStyle(.secondary)
+                                Text(verbatim: other.account.server.base.host() ?? "").font(.kwSmall).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                         }
@@ -42,14 +42,14 @@ struct SettingsView: View {
                                 Monogram(name: file.name, icon: "lock.doc.fill", size: 36)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: file.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                                    Text("KeePass, read only").font(.footnote).foregroundStyle(.secondary)
+                                    Text("KeePass, read only").font(.kwSmall).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 0)
                             }
                             .contentShape(.rect)
                         }
                         .buttonStyle(Press())
-                        .swipeActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(Theme.danger) }
+                        .rowActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(Theme.danger) }
                         .contextMenu { Button("Remove from the list", image: .minusCircle, role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
                     }
                 }

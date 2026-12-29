@@ -13,14 +13,14 @@ enum Shared {
     static let hasGroup = Platform.container != nil
 
     static var base: URL {
-        Platform.container ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        Platform.container ?? Platform.home
     }
 
     /// Every account has a slot: its own directory, keychain service and settings.
     /// The first one is unnamed, as it was when there was only one.
     static func storage(_ slot: String) -> VaultStorage {
         VaultStorage(directory: base.appending(path: slot.isEmpty ? "vault" : "vault-\(slot)"),
-                     keychain: Keychain(service: slot.isEmpty ? Platform.service : "\(Platform.service).\(slot)", accessGroup: hasGroup ? group : nil))
+                     keychain: Platform.keychain(slot))
     }
 
     /// The account in use, in the app and in AutoFill.
@@ -99,10 +99,10 @@ enum Shared {
     }
 
     /// Without the app group a suite named after it silently drops every write.
-    static var defaults: UserDefaults { hasGroup ? UserDefaults(suiteName: group)! : .standard }
+    static var defaults: UserDefaults { Platform.domain == Bundle.main.bundleIdentifier ? .standard : UserDefaults(suiteName: Platform.domain)! }
     static func eraseDefaults() {
         let language = Language.current
-        defaults.removePersistentDomain(forName: hasGroup ? group : Bundle.main.bundleIdentifier!)
+        defaults.removePersistentDomain(forName: Platform.domain)
         language.use()
     }
 

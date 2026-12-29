@@ -51,6 +51,8 @@ public enum Palette: String, CaseIterable, Identifiable, Sendable {
     public struct Tones: Sendable {
         /// The ground, a panel on it.
         public let back, cell: Tone
+        /// A group on a panel of a wide screen.
+        public let group: Tone
         /// Under a downloaded sign that is dark.
         public let tile: Tone
         public let text, dim, faint: Tone
@@ -89,6 +91,7 @@ public enum Palette: String, CaseIterable, Identifiable, Sendable {
         func onMain(_ part: Double) -> Tone { tone(main.light.mixed(with: mainOn.light, part), main.dark.mixed(with: mainOn.dark, part)) }
         return Tones(
             back: grey((0.942, v.chroma), (0.165, v.chroma * 1.6)), cell: tone(white, RGB(oklch: 0.232, v.chroma * 2, v.hue)),
+            group: grey((0.962, v.chroma), (0.285, v.chroma * 2.2)),
             tile: tone(white.mixed(with: RGB(oklch: 0.21, 0.025 * tinted, v.hue), 0.05), white),
             text: grey((0.21, 0.025 * tinted), (0.96, 0.006 * tinted)), dim: grey((0.51, 0.02 * tinted), (0.7, 0.018 * tinted)), faint: grey((0.77, 0.012 * tinted), (0.45, 0.014 * tinted)),
             main: main, mainOn: mainOn, mainDim: onMain(0.76), mainInner: onMain(0.12),

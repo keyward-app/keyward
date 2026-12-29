@@ -55,7 +55,7 @@ struct EditorView: View {
             // Pinned: at the top of the form it was out of sight for a person who had scrolled.
             .safeAreaInset(edge: .top) { if let error { FailureCard(failure: error).padding(.horizontal) } }
             .spokenTitle(draft.original == nil ? "New item" : "Edit").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+            .bar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else { Button("Save", action: save).disabled(draft.name.isEmpty) }
@@ -70,7 +70,7 @@ struct EditorView: View {
     private func more(_ title: LocalizedStringKey, _ icon: String, _ count: Int, @ViewBuilder _ form: @escaping () -> some View) -> some View {
         NavigationLink {
             Panels(form: true) { form() }
-                .page().scrollDismissesKeyboard(.interactively).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .page().scrollDismissesKeyboard(.interactively).barTitle(title).navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
                 Label(title, image: icon)
@@ -98,7 +98,7 @@ struct EditorView: View {
                 removable { draft.removedPasskeys.insert(passkey.credentialID) } field: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: passkey.rpID)
-                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.kwSmall).foregroundStyle(.secondary) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -134,7 +134,7 @@ struct EditorView: View {
                         Text("By default").tag(Int?.none)
                         ForEach(SiteRule.allCases, id: \.self) { Text($0.title).tag(Optional($0.rawValue)) }
                     }
-                    .font(.footnote)
+                    .font(.kwSmall)
                 }
             }
             link("Add a site", "plus") { draft.sites.append("") }

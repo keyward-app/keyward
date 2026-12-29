@@ -12,11 +12,11 @@ struct GeneratorView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
+            Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.kwCode).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
             VStack(spacing: 6) {
-                HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.title3.weight(.semibold)).monospacedDigit() }
+                HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.kwSub.weight(.semibold)).monospacedDigit() }
                 Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).tint(Theme.accent).accessibilityLabel(Text("Length"))
             }
             .padding(18).card()
@@ -29,7 +29,7 @@ struct GeneratorView: View {
             Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
             HStack(spacing: 10) {
                 Button { password = Generator.password(options) } label: {
-                    Image(decorative: "arrow.clockwise").font(.title3).frame(width: 38, height: 38)
+                    Image(decorative: "arrow.clockwise").font(.kwSub).frame(width: 38, height: 38)
                 }
                 .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
                 PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
@@ -43,7 +43,7 @@ struct GeneratorView: View {
 
     private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
-            Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? Theme.mainOn : Theme.text)
+            Text(verbatim: sample).font(.kwMono.weight(.semibold)).foregroundStyle(on.wrappedValue ? Theme.mainOn : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
                 .background(on.wrappedValue ? Theme.main : Theme.cell, in: .capsule)
         }
@@ -96,7 +96,7 @@ struct ScannerView: View {
                 pictures = []
                 Task { await read(picked) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 

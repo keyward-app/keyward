@@ -22,11 +22,11 @@ import SwiftUI
 
 /// `Palette.Tones` as the screen takes them.
 struct Colours {
-    let back, cell, tile, text, dim, faint, main, mainOn, mainDim, mainInner, mainRose, warm, warmOn, accent, accentOn, secret, digit, symbol: Color
+    let back, cell, group, tile, text, dim, faint, main, mainOn, mainDim, mainInner, mainRose, warm, warmOn, accent, accentOn, secret, digit, symbol: Color
 
     init(_ palette: Palette) {
         let t = palette.tones
-        (back, cell, tile, text, dim, faint) = (Color(t.back), Color(t.cell), Color(t.tile), Color(t.text), Color(t.dim), Color(t.faint))
+        (back, cell, group, tile, text, dim, faint) = (Color(t.back), Color(t.cell), Color(t.group), Color(t.tile), Color(t.text), Color(t.dim), Color(t.faint))
         (main, mainOn, mainDim, mainInner, mainRose) = (Color(t.main), Color(t.mainOn), Color(t.mainDim), Color(t.mainInner), Color(t.mainRose))
         (warm, warmOn, accent, accentOn) = (Color(t.warm), Color(t.warmOn), Color(t.accent), Color(t.accentOn))
         (secret, digit, symbol) = (Color(t.secret), Color(t.digit), Color(t.symbol))
@@ -42,6 +42,8 @@ extension Color {
 
     static var back: Color { now.back }
     static var cell: Color { now.cell }
+    /// A group on a panel of a wide screen.
+    static var group: Color { now.group }
     static var text: Color { now.text }
     static var dim: Color { now.dim }
     static var faint: Color { now.faint }
@@ -86,17 +88,6 @@ extension Color {
     static let hero: CGFloat = 30
 }
 
-extension Font {
-    static let kwTitle = Font.largeTitle.weight(.bold)
-    static let kwHeading = Font.headline
-    static let kwName = Font.body
-    static let kwBody = Font.body
-    static let kwSmall = Font.footnote
-    static let kwMono = Font.body.monospaced()
-    static let kwCode = Font.system(.title, design: .monospaced).weight(.medium)
-    static let kwHeroCode = Font.system(.largeTitle, design: .monospaced).weight(.medium)
-}
-
 extension Text {
     /// Digits and signs stand out, so that 0 and O are told apart.
     @MainActor init(secret: String) {
@@ -133,7 +124,7 @@ struct PrimaryButton: View {
                 if busy { ProgressView().tint(destructive ? .white : Theme.mainOn) } else if let icon { Image(decorative: icon) }
                 Text(title)
             }
-            .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
+            .font(.kwBody.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
         }
         .glassButton(prominent: true, destructive: destructive)
     }
@@ -154,7 +145,7 @@ struct HeroButton: View {
                 Image(decorative: copied.on ? "checkmark" : icon)
                 Text(copied.on ? "Copied" : title).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .font(.body.weight(.semibold)).foregroundStyle(warm ? Theme.warmOn : Theme.mainOn).padding(.horizontal, 12)
+            .font(.kwBody.weight(.semibold)).foregroundStyle(warm ? Theme.warmOn : Theme.mainOn).padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 50).background(warm ? Theme.warm : Theme.mainInner, in: .capsule).contentShape(.capsule)
         }
         .buttonStyle(Press()).accessibilityHint(Text("Copies the value"))
@@ -185,10 +176,10 @@ struct RoundAction: View {
     var body: some View {
         VStack(spacing: 6) {
             Button(action: action) {
-                Image(decorative: icon).font(.title3).foregroundStyle(Theme.accent).frame(width: 40, height: 44)
+                Image(decorative: icon).font(.kwSub).foregroundStyle(Theme.accent).frame(width: 40, height: 44)
             }
             .glassButton(circle: true).accessibilityLabel(Text(title))
-            Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).accessibilityHidden(true)
+            Text(title).font(.kwNote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
     }
@@ -213,7 +204,7 @@ struct Field: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(title).font(.kwSmall).foregroundStyle(.secondary)
             HStack {
                 Group {
                     if secret && (!shown || captured) { SecureField("", text: $text) }
@@ -221,7 +212,7 @@ struct Field: View {
                     else if keyboard != .default { TextField("", text: $text) }
                     else { TextField("", text: $text, selection: $selection, axis: .vertical) }
                 }
-                .font(mono ? .body.monospaced() : .body).tint(Theme.accent)
+                .font(mono ? .kwMono : .kwBody).tint(Theme.accent)
                 // Two secrets on one screen look like a new password and its repeat: iOS then covers
                 // the form with its own password, and writes it over both.
                 .focused($focused).keyboardType(keyboard).textContentType(content ?? (secret ? .oneTimeCode : nil))
@@ -286,7 +277,7 @@ struct CodeField: View {
         let digits = Array(text)
         let next = focused && i == digits.count
         return Text(verbatim: i < digits.count ? String(digits[i]) : " ")
-            .font(.title2.weight(.semibold).monospacedDigit()).frame(maxWidth: .infinity, minHeight: 58)
+            .font(.kwLead.weight(.semibold).monospacedDigit()).frame(maxWidth: .infinity, minHeight: 58)
             .background(next ? Theme.fill : wrong ? Theme.wrong : Theme.cell, in: .rect(cornerRadius: Theme.control))
             .animation(.easeOut(duration: 0.12), value: next)
     }
@@ -333,7 +324,7 @@ struct ErrorLine: View {
     let text: String?
     var body: some View {
         if let text {
-            Text(text).font(.footnote).foregroundStyle(Theme.rose).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).font(.kwSmall).foregroundStyle(Theme.rose).frame(maxWidth: .infinity, alignment: .leading)
                 .transition(.opacity)
         }
     }
@@ -352,10 +343,10 @@ struct FailureCard: View {
     var body: some View {
         if let failure {
             HStack(alignment: .top, spacing: 12) {
-                Image(decorative: failure.icon).font(.title2).foregroundStyle(Theme.rose).accessibilityHidden(true)
+                Image(decorative: failure.icon).font(.kwLead).foregroundStyle(Theme.rose).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: failure.title).font(.headline)
-                    if !failure.text.isEmpty { Text(verbatim: failure.text).font(.subheadline).foregroundStyle(.secondary) }
+                    Text(verbatim: failure.title).font(.kwHeading)
+                    if !failure.text.isEmpty { Text(verbatim: failure.text).font(.kwSecond).foregroundStyle(.secondary) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -403,44 +394,11 @@ extension View {
     /// Short: it stays in the gap and never reaches what is below.
     func panelShadow() -> some View { shadow(color: Color(light: 0x051230, dark: 0x000000).opacity(0.12), radius: 1.5, y: 1) }
 
-    @ViewBuilder func glassPlate(in shape: some Shape, on: Bool = true) -> some View {
-        if !on { self } else if #available(iOS 26, macOS 26, *) { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
-    }
-
-    /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
-    func glassButton(prominent: Bool = false, destructive: Bool = false, circle: Bool = false) -> some View {
-        modifier(GlassButton(prominent: prominent, destructive: destructive, circle: circle))
-    }
-
     /// Fills the screen and scrolls only when large text leaves no other way.
     func fitted(_ alignment: Alignment = .center) -> some View {
         GeometryReader { space in
             ScrollView { self.frame(maxWidth: .infinity, minHeight: space.size.height, alignment: alignment) }.scrollBounceBehavior(.basedOnSize)
         }
-    }
-}
-
-private struct GlassButton: ViewModifier {
-    let prominent, destructive, circle: Bool
-    @Environment(\.isEnabled) private var enabled
-
-    func body(content: Content) -> some View {
-        Group {
-            // Glass that cannot be pressed is only a smudge with a shadow.
-            if prominent, !enabled { content.buttonStyle(.borderedProminent).foregroundStyle(Theme.faint) }
-            else if #available(iOS 26, macOS 26, *) {
-                if prominent { words(content.buttonStyle(.glassProminent)) } else { content.buttonStyle(.glass) }
-            } else {
-                if prominent { words(content.buttonStyle(.borderedProminent)) } else { content.buttonStyle(.bordered) }
-            }
-        }
-        .buttonBorderShape(circle ? .circle : .capsule)
-        .tint(prominent ? (!enabled ? Theme.fill : destructive ? Theme.danger : Theme.main) : nil)
-    }
-
-    /// The system writes in white, which is lost on the main colour of a palette that is light in the dark.
-    private func words(_ button: some View) -> some View {
-        button.foregroundStyle(destructive ? .white : Theme.mainOn)
     }
 }
 

@@ -52,7 +52,7 @@ private struct SpokenTitle: ViewModifier {
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
 
     func body(content: Content) -> some View {
-        content.navigationTitle(Text(verbatim: String(localized: key, bundle: language.bundle, locale: language.locale)))
+        content.barTitle(Text(verbatim: String(localized: key, bundle: language.bundle, locale: language.locale)))
     }
 }
 

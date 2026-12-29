@@ -29,8 +29,8 @@ struct CodeRow: View {
     var body: some View {
         let isHex = code.allSatisfy(\.isHexDigit), groups = isHex ? stride(from: 0, to: code.count, by: 4).map { String(code.dropFirst($0).prefix(4)) } : [code]
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text(verbatim: groups.joined(separator: " ")).font(.body.monospaced()).textSelection(.enabled)
+            Text(title).font(.kwSmall).foregroundStyle(.secondary)
+            Text(verbatim: groups.joined(separator: " ")).font(.kwMono).textSelection(.enabled)
         }
         .accessibilityElement(children: .combine)
     }
@@ -75,8 +75,8 @@ struct OrganizationView: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: organization.name, size: 96, main: true)
-                        Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                        if organization.isOwned { Text("You are the owner").font(.subheadline).foregroundStyle(.secondary) }
+                        Text(verbatim: organization.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                        if organization.isOwned { Text("You are the owner").font(.kwSecond).foregroundStyle(.secondary) }
                     }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
@@ -146,10 +146,10 @@ struct OrganizationView: View {
             Section {
                 ForEach(invitations) { invitation in
                     VStack(alignment: .leading, spacing: 2) {
-                        if let email = invitation.email { Text(verbatim: email).lineLimit(1).truncationMode(.middle); Text(invitation.role.title).font(.footnote).foregroundStyle(.secondary) } else { Text(invitation.role.title) }
-                        if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.footnote).foregroundStyle(.secondary) }
+                        if let email = invitation.email { Text(verbatim: email).lineLimit(1).truncationMode(.middle); Text(invitation.role.title).font(.kwSmall).foregroundStyle(.secondary) } else { Text(invitation.role.title) }
+                        if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.kwSmall).foregroundStyle(.secondary) }
                     }
-                    .swipeActions(allowsFullSwipe: false) {
+                    .rowActions(allowsFullSwipe: false) {
                         Button("Cancel the invitation", image: .xmark) { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(Theme.danger)
                     }
                     .contextMenu { Button("Cancel the invitation", image: .xmark, role: .destructive) { run { try await $0.cancel(invitation: invitation.id, in: id) } } }
@@ -164,9 +164,9 @@ struct OrganizationView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(verbatim: member.email).lineLimit(1).truncationMode(.middle)
-                    if member.isMe { Text("you").font(.footnote).foregroundStyle(.secondary) }
+                    if member.isMe { Text("you").font(.kwSmall).foregroundStyle(.secondary) }
                 }
-                Text(member.isChanged ? "The keys were replaced" : note).font(.footnote).foregroundStyle(member.isChanged ? Theme.rose : .secondary)
+                Text(member.isChanged ? "The keys were replaced" : note).font(.kwSmall).foregroundStyle(member.isChanged ? Theme.rose : .secondary)
             }
         }
     }
@@ -210,8 +210,8 @@ private struct MemberView: View {
             Section {
                 VStack(spacing: 8) {
                     Monogram(name: member.email, size: 96, main: true)
-                    Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                    Text(member.role.title).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(member.role.title).font(.kwSecond).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
@@ -291,7 +291,7 @@ private struct AdmitView: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: member.email, size: 96, main: true)
-                        Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
@@ -316,7 +316,7 @@ private struct AdmitView: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Waiting for access").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         .interactiveDismissDisabled(busy)
     }
@@ -351,7 +351,7 @@ private struct InviteView: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Invitation").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar {
+            .bar {
                 if made == nil { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
                 else { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             }
@@ -401,7 +401,7 @@ private struct InviteView: View {
                 }
                 // Not a footer: the row would cut the shadow of the buttons at its edge.
                 Text("Works once, until \(made.expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale))). The link is not kept: it is shown only now.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
+                    .font(.kwSmall).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
             }
             .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
@@ -462,7 +462,7 @@ struct JoinView: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Join an organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
             .sheet(isPresented: $scanning) { ScannerView(invitations: true) { link = $0; open($0) } }
             .onAppear { if let scanned, link.isEmpty { link = scanned; open(scanned) } }
         }
@@ -473,8 +473,8 @@ struct JoinView: View {
         Section {
             VStack(spacing: 8) {
                 Monogram(name: invited.organization, size: 72)
-                Text(verbatim: invited.organization).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                Text(invited.role.title).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: invited.organization).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                Text(invited.role.title).font(.kwSecond).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }

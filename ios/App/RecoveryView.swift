@@ -17,7 +17,7 @@ struct WordInputView: View {
                 .onSubmit { focused = next(i) }
                 .accessibilityLabel(Text("Word \(i + 1)"))
         } highlighted: { focused == $0 }
-        .toolbar {
+        .bar {
             ToolbarItemGroup(placement: .keyboard) { suggestions }
         }
     }
@@ -55,8 +55,8 @@ private struct WordGrid<Cell: View>: View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
             ForEach(0..<RecoveryPhrase.wordCount, id: \.self) { i in
                 HStack(spacing: 4) {
-                    Text(verbatim: "\(i + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .trailing)
-                    cell(i).font(.body.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: "\(i + 1)").font(.kwNote.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .trailing)
+                    cell(i).font(.kwMono).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 8).frame(minHeight: 44)
                 .background(highlighted(i) ? Theme.fill : Theme.cell, in: .capsule)
@@ -115,7 +115,7 @@ struct RecoveryCreateView: View {
                 case .check: RecoveryCheckPage(again: { step = .show }, done: { dismiss() })
                 }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .interactiveDismissDisabled(step != .create)
     }
@@ -140,7 +140,7 @@ struct RecoveryCreateView: View {
             WordGrid { Text(verbatim: words[$0]) }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Also write on the paper:").foregroundStyle(.secondary)
-                Text(verbatim: "\(model.account?.email ?? "") · \(phrase.mark)").font(.body.monospaced())
+                Text(verbatim: "\(model.account?.email ?? "") · \(phrase.mark)").font(.kwMono)
             }
             PrimaryButton(title: "I have written them down") { step = .check }
         }
@@ -173,7 +173,7 @@ struct RecoveryCheckView: View {
     var body: some View {
         NavigationStack {
             RecoveryCheckPage(done: { dismiss() })
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }
@@ -233,7 +233,7 @@ struct RecoveryForgotView: View {
                 if let found { choose(found.phrase, found.email) } else { enter }
             }
             .refused(refusals)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close).disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close).disabled(busy) } }
         }
         .interactiveDismissDisabled(busy || saved)
         .onAppear { model.typesPhrase = true }

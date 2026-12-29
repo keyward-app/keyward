@@ -47,8 +47,8 @@ struct AttachmentTabs: View {
                     ForEach(kinds, id: \.kind) { kind, count in
                         Button { withAnimation(still ? .easeOut(duration: 0.16) : .spring(duration: 0.3, bounce: 0.1)) { choose(kind) } } label: {
                             HStack(spacing: 5) {
-                                Text(kind.title).font(.subheadline.weight(.semibold))
-                                Text(count, format: .number).font(.footnote).monospacedDigit()
+                                Text(kind.title).font(.kwSecond.weight(.semibold))
+                                Text(count, format: .number).font(.kwSmall).monospacedDigit()
                             }
                             .foregroundStyle(kind == chosen ? Theme.mainOn : Theme.dim)
                             .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
@@ -80,9 +80,9 @@ struct FileBadge: View {
         Circle().fill(Theme.fill)
             .overlay {
                 if let page { Unseen(fills: true) { Color.white.overlay(alignment: .top) { Image(uiImage: page).resizable().scaledToFill() }.clipped() } }
-                else if attachment.kind == .music { Image(decorative: "play.fill").font(.title3) }
+                else if attachment.kind == .music { Image(decorative: "play.fill").font(.kwSub) }
                 else if type.isEmpty || type.count > 5 { Image(decorative: "doc.fill") }
-                else { Text(verbatim: type).font(.footnote.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 5) }
+                else { Text(verbatim: type).font(.kwSmall.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1).padding(.horizontal, 5) }
             }
             .foregroundStyle(Theme.dim).frame(width: 44, height: 44).clipShape(.circle).accessibilityHidden(true)
     }

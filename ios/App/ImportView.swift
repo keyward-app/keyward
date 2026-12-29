@@ -49,7 +49,7 @@ struct ImportView: View {
             }
             .page()
             .spokenTitle("Import codes").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+            .bar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button(chosen.count == open.count ? "Select none" : "Select all") { chosen = chosen.count == open.count ? [] : Set(open) }
@@ -84,11 +84,11 @@ struct ImportView: View {
                         else if known.contains(i) { Text("Already in keyward") }
                         else if entry.issuer != nil, !entry.account.isEmpty { Text(verbatim: entry.account) }
                     }
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.kwSmall).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if open.contains(i) {
-                    Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.title3)
+                    Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.kwSub)
                         .foregroundStyle(on ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
                 }
             }

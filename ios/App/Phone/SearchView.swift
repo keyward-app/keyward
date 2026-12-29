@@ -81,11 +81,11 @@ struct SearchView: View {
         let recent = Array(model.byUse(model.items).prefix(8))
         return VStack(alignment: .leading, spacing: 12) {
             if !hints.isEmpty {
-                Text("Filters").font(.headline).padding(.horizontal, 4)
+                Text("Filters").font(.kwHeading).padding(.horizontal, 4)
                 Flow(spacing: 8) { ForEach(hints) { chip($0) } }
             }
             if !recent.isEmpty {
-                Text("Recent").font(.headline).padding(.horizontal, 4).padding(.top, 12)
+                Text("Recent").font(.kwHeading).padding(.horizontal, 4).padding(.top, 12)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 0) {
                     ForEach(recent) { item in NavigationLink(value: item.id) { ItemCell(item: item) }.buttonStyle(Press()) }
                 }
@@ -123,12 +123,12 @@ struct SearchView: View {
             tags.append(hint.tag)
         } label: {
             HStack(spacing: 6) {
-                Image(decorative: hint.tag.icon).font(.footnote).foregroundStyle(.secondary)
+                Image(decorative: hint.tag.icon).font(.kwSmall).foregroundStyle(.secondary)
                 Text(verbatim: hint.tag.name).lineLimit(1).frame(maxWidth: 180).fixedSize()
                 if let organization = organization(hint.tag) { Text(verbatim: organization).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 110).fixedSize() }
                 Text(hint.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
             }
-            .font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 40)
+            .font(.kwSecond.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 40)
             .background { Capsule().fill(Theme.cell).panelShadow() }.frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(Press()).foregroundStyle(.primary)

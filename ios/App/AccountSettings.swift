@@ -379,17 +379,17 @@ private struct TwoFactorRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name)
-                Text(isEnabled ? "On" : "Off").font(.footnote).foregroundStyle(.secondary)
+                Text(isEnabled ? "On" : "Off").font(.kwSmall).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if isEnabled {
                 Button { onDisable(provider) } label: {
-                    Text("Turn off").foregroundStyle(Theme.rose).font(.subheadline)
+                    Text("Turn off").foregroundStyle(Theme.rose).font(.kwSecond)
                 }
                 .buttonStyle(.plain)
             } else if let onSetup {
                 Button { onSetup() } label: {
-                    Text("Set up").font(.subheadline)
+                    Text("Set up").font(.kwSecond)
                 }
                 .buttonStyle(.plain)
             }
@@ -443,7 +443,7 @@ private struct AuthenticatorSetupView: View {
                             }
                         }
                         HStack {
-                            Unseen(s.key, touchable: true).font(.body.monospaced()).textSelection(.enabled)
+                            Unseen(s.key, touchable: true).font(.kwMono).textSelection(.enabled)
                             Spacer(minLength: 0)
                             Button { Shared.copy(s.key) } label: {
                                 Image(decorative: "doc.on.doc").foregroundStyle(.secondary)
@@ -469,7 +469,7 @@ private struct AuthenticatorSetupView: View {
         .listSectionSpacing(.compact)
         .page().spokenTitle("Authenticator app").navigationBarTitleDisplayMode(.inline)
         .refused(refusal)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         }
     }
@@ -542,7 +542,7 @@ private struct EmailTwoFactorView: View {
         .listSectionSpacing(.compact)
         .page().spokenTitle("Email").navigationBarTitleDisplayMode(.inline)
         .refused(refusal)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         }
         .onAppear { email = model.account?.email ?? "" }
@@ -588,7 +588,7 @@ private struct RecoveryCodeView: View {
             if let code {
                 Section {
                     HStack {
-                        Unseen(code, touchable: true).font(.body.monospaced()).textSelection(.enabled)
+                        Unseen(code, touchable: true).font(.kwMono).textSelection(.enabled)
                         Spacer(minLength: 0)
                         Button { Shared.copy(code) } label: {
                             Image(decorative: "doc.on.doc").foregroundStyle(.secondary)
@@ -614,7 +614,7 @@ private struct RecoveryCodeView: View {
         .listSectionSpacing(.compact)
         .page().spokenTitle("Recovery code").navigationBarTitleDisplayMode(.inline)
         .refused(refusal)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
         }
     }
@@ -677,7 +677,7 @@ private struct DeleteAccountRow: View {
                 .listSectionSpacing(.compact)
                 .page().spokenTitle("Delete the account").navigationBarTitleDisplayMode(.inline)
                 .refused(refusal)
-                .toolbar {
+                .bar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showing = false } }
                 }
             }
