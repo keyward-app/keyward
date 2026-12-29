@@ -202,7 +202,7 @@ fn may_take_the_place(id: &str, version: &str, publisher: &str, verified: bool) 
         return Err(keyward_core::fault!("err.pluginAlreadyInstalled", "id" => id));
     }
     let was = registry::record(id).unwrap_or_default().publisher;
-    if !was.is_empty() && was != publisher {
+    if !was.is_empty() && !publishers::same_name(&was, publisher) {
         return Err(keyward_core::fault!("err.publisherChanged", "installed" => was, "update" => publisher));
     }
     // An old signed version is still signed: a showcase that offers it again
@@ -326,7 +326,7 @@ pub(crate) async fn look_with(from: &str, fetcher: &dyn net::Fetch) -> anyhow::R
     let was = registry::record(&id);
     let added = was.as_ref().map(|old| consent(Some(old), &rec, true).0).unwrap_or_default();
     // Somebody else's program under the name of the one that is here.
-    card["replaces"] = (over.is_some() && was.clone().unwrap_or_default().publisher != publisher).into();
+    card["replaces"] = (over.is_some() && !publishers::same_name(&was.clone().unwrap_or_default().publisher, &publisher)).into();
     card["seen"] = mark.clone().into();
     card["from"] = from.into();
     card["unverified"] = (!verified).into();
@@ -352,7 +352,7 @@ pub fn waiting(mark: &str) -> Option<Waiting> {
     let s = held.as_ref().filter(|s| s.mark == mark)?;
     let (version, publisher) = (s.rec.version.clone(), s.rec.publisher.clone());
     // One without a record is nobody's.
-    let replaces = s.over.is_some() && s.was.clone().unwrap_or_default().publisher != publisher;
+    let replaces = s.over.is_some() && !publishers::same_name(&s.was.clone().unwrap_or_default().publisher, &publisher);
     Some(Waiting { id: s.id.clone(), version, publisher, replaces })
 }
 
@@ -458,7 +458,7 @@ pub async fn trust_key(shared: &Shared, publisher: &str, key: &str) -> Response 
 /// was none included.
 fn consent(before: Option<&registry::Record>, now: &registry::Record, was_enabled: bool) -> (Vec<String>, bool) {
     let Some(old) = before else { return (Vec::new(), false) };
-    if old.publisher != now.publisher {
+    if !publishers::same_name(&old.publisher, &now.publisher) {
         return (now.permissions.clone(), false);
     }
     let added: Vec<String> =
@@ -631,7 +631,7 @@ pub async fn trust(shared: &Shared, publisher: &str, on: bool) -> Response {
         }
         for (id, _) in registry::installed_versions() {
             let Some(rec) = registry::record(&id) else { continue };
-            if rec.publisher != publisher || !registry::is_enabled(&id) {
+            if !publishers::same_name(&rec.publisher, publisher) || !registry::is_enabled(&id) {
                 continue;
             }
             registry::set_enabled(&id, false);

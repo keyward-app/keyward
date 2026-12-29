@@ -182,7 +182,7 @@ fn check_publisher(
     // Swapping the publisher of an installed plugin is a theft of a name, and
     // the new key being trusted changes nothing about that.
     if let Some(rec) = installed(&offer.id) {
-        if !rec.publisher.is_empty() && rec.publisher != offer.publisher {
+        if !rec.publisher.is_empty() && !publishers::same_name(&rec.publisher, &offer.publisher) {
             return Err(keyward_core::fault!(
                 "err.publisherChanged",
                 "installed" => &rec.publisher,

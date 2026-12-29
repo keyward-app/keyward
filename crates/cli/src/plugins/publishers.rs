@@ -100,7 +100,7 @@ pub fn load_from(dir: &Path) -> Vec<Publisher> {
     };
     for mut p in parsed {
         // The name stands in the sentence of a prompt, whoever wrote it here.
-        if !is_name(&p.id) || out.iter().any(|k| k.id == p.id) {
+        if !is_name(&p.id) || out.iter().any(|k| same_name(&k.id, &p.id)) {
             continue;
         }
         if p.bytes().is_err() {
@@ -113,9 +113,15 @@ pub fn load_from(dir: &Path) -> Vec<Publisher> {
     out
 }
 
+/// Whether two names are one publisher's. "Acme" and "acme" are: a person who
+/// reads them in a prompt cannot be asked to tell them apart.
+pub fn same_name(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
 /// Do we trust such a publisher?
 pub fn trusted(dir: &Path, id: &str) -> Option<Publisher> {
-    load_from(dir).into_iter().find(|p| p.id == id)
+    load_from(dir).into_iter().find(|p| same_name(&p.id, id))
 }
 
 /// A publisher's name: it also stands in the sentence of a prompt.
@@ -134,7 +140,7 @@ pub fn add(dir: &Path, id: &str, key: &str) -> anyhow::Result<Publisher> {
     let p = Publisher { id: id.to_string(), key: key.trim().to_string(), added: stamp(), builtin: false };
     p.bytes()?;
     let mut list: Vec<Publisher> = load_from(dir).into_iter().filter(|k| !k.builtin).collect();
-    if let Some(have) = load_from(dir).into_iter().find(|k| k.id == id) {
+    if let Some(have) = load_from(dir).into_iter().find(|k| same_name(&k.id, id)) {
         if have.key == p.key {
             return Ok(have);
         }
@@ -159,20 +165,20 @@ pub fn add(dir: &Path, id: &str, key: &str) -> anyhow::Result<Publisher> {
 /// part of the build, and rewriting it with a file would mean trust costs
 /// nothing.
 pub fn remove(dir: &Path, id: &str) -> anyhow::Result<()> {
-    if BUILTIN.iter().any(|(k, _)| *k == id) {
+    if BUILTIN.iter().any(|(k, _)| same_name(k, id)) {
         bail!("the publisher \"{id}\" is built into keyward; its trust comes off only with a rebuild");
     }
     // Before the trust goes: a name that comes back with another key has to
     // say so.
     if let Some(gone) = trusted(dir, id) {
         let mut all = former(dir);
-        let keys = all.entry(id.to_string()).or_default();
+        let keys = all.entry(id.to_ascii_lowercase()).or_default();
         keys.retain(|k| *k != gone.key);
         keys.push(gone.key);
         keyward_core::paths::write_private(&dir.join(FORMER_FILE), serde_json::to_string_pretty(&all)?.as_bytes())?;
     }
     let left: Vec<Publisher> =
-        load_from(dir).into_iter().filter(|k| !k.builtin && k.id != id).collect();
+        load_from(dir).into_iter().filter(|k| !k.builtin && !same_name(&k.id, id)).collect();
     std::fs::create_dir_all(dir)?;
     let _ = crate::daemon::restrict(dir);
     keyward_core::paths::write_private(&file(dir), serde_json::to_string_pretty(&left)?.as_bytes())?;
@@ -185,12 +191,19 @@ pub fn remove(dir: &Path, id: &str) -> anyhow::Result<()> {
 const FORMER_FILE: &str = "publishers.former.json";
 
 fn former(dir: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
-    std::fs::read(dir.join(FORMER_FILE)).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default()
+    let kept: std::collections::BTreeMap<String, Vec<String>> =
+        std::fs::read(dir.join(FORMER_FILE)).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
+    // One written before the case of letters stopped counting may have both.
+    let mut out = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for (id, keys) in kept {
+        out.entry(id.to_ascii_lowercase()).or_default().extend(keys);
+    }
+    out
 }
 
 /// Whether this publisher was last trusted with another key.
 pub fn key_changed(dir: &Path, id: &str, key: &str) -> bool {
-    trusted(dir, id).map(|p| p.key).or_else(|| former(dir).get(id)?.last().cloned()).is_some_and(|had| had != key.trim())
+    trusted(dir, id).map(|p| p.key).or_else(|| former(dir).get(&id.to_ascii_lowercase())?.last().cloned()).is_some_and(|had| had != key.trim())
 }
 
 fn stamp() -> String {
@@ -286,6 +299,31 @@ mod tests {
         assert!(trusted(&dir, "neighbour").is_none(), "one stripped of trust stayed trusted");
         let e = remove(&dir, BUILTIN[0].0).unwrap_err().to_string();
         assert!(e.contains("built into keyward"), "got: {e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A prompt that says "Acme" does not say which of two it means.
+    #[test]
+    fn names_that_differ_in_the_case_of_letters_are_one_name() {
+        let dir = temp("case");
+        let key = |n: u8| base64::engine::general_purpose::STANDARD.encode([n; 32]);
+        assert!(add(&dir, "Keyward", &key(1)).is_err(), "the built-in one has its name in every case");
+        assert_eq!(trusted(&dir, "KEYWARD").unwrap().key, BUILTIN[0].1);
+        assert!(remove(&dir, "KeyWard").unwrap_err().to_string().contains("built into keyward"));
+
+        add(&dir, "Acme", &key(1)).unwrap();
+        assert!(add(&dir, "acme", &key(2)).unwrap_err().to_string().contains("already known"));
+        assert_eq!(add(&dir, "ACME", &key(1)).unwrap().id, "Acme", "the same key is no second publisher");
+        assert!(key_changed(&dir, "acme", &key(2)) && !key_changed(&dir, "acme", &key(1)));
+        remove(&dir, "acme").unwrap();
+        assert!(trusted(&dir, "Acme").is_none());
+        assert!(key_changed(&dir, "aCME", &key(2)) && !key_changed(&dir, "aCME", &key(1)), "the former key is remembered for the name");
+
+        // Written past us.
+        let two = serde_json::json!([{ "id": "KEYWARD", "key": key(3) }, { "id": "One", "key": key(4) }, { "id": "one", "key": key(5) }]);
+        std::fs::write(file(&dir), two.to_string()).unwrap();
+        let ids: Vec<_> = load_from(&dir).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, ["keyward", "One"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
