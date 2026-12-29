@@ -18,6 +18,9 @@ private actor FakeDaemon: DaemonCalling {
     var pluginFault: DaemonFault?
     private var gate: (op: String, opens: AsyncStream<Void>)?
     private(set) var asked: [JSON] = []
+    var cards: [JSON] = [["id": "ssh", "title": "SSH", "description": "plugin.ssh.description", "enabled": true, "unverified": false, "permissions": ["entries", "network"]],
+                         ["id": "kube", "enabled": false, "permissions": ["network"]]]
+    func lists(_ cards: [JSON]) { self.cards = cards }
 
     init(_ accounts: DaemonAccount..., open: Set<DaemonAccount> = []) { (known, active, self.open) = (accounts, accounts.first, open) }
     func fails(_ fault: DaemonFault?) { self.fault = fault }
@@ -27,7 +30,7 @@ private actor FakeDaemon: DaemonCalling {
     func holds(_ op: String, _ opens: AsyncStream<Void>) { gate = (op, opens) }
 
     func ops() -> [String] { asked.compactMap { $0["op"].text } }
-    func commands() -> [String] { ops().filter { !["status", "accounts", "plugins"].contains($0) } }
+    func commands() -> [String] { ops().filter { !["status", "accounts", "plugins", "plugin_words"].contains($0) } }
 
     func call(_ request: JSON) async throws -> JSON {
         asked.append(request)
@@ -44,7 +47,9 @@ private actor FakeDaemon: DaemonCalling {
         case "accounts":
             return ["result": "accounts", "accounts": .array(known.map { ["account": ["id": .string($0.email), "email": .string($0.email), "base_url": .string($0.server)]] })]
         case "plugins":
-            return ["result": "plugins", "plugins": [["id": "ssh", "enabled": true], ["id": "kube", "enabled": false]]]
+            return ["result": "plugins", "plugins": .array(cards)]
+        case "plugin_words":
+            return ["result": "plugin_words", "words": ["who": request["id"], "lang": request["lang"]]]
         case "unlock", "biometric_unlock", "pin_unlock":
             if let password = request["password"].text, password != "right" { throw DaemonFault.refused(PluginRefusal("err.badPassword")) }
             open.insert(active!)
@@ -287,6 +292,111 @@ private actor FakeDaemon: DaemonCalling {
         }
         await daemon.pluginFails(.refused(PluginRefusal("err.linkGone")))
         await #expect(throws: PluginRefusal("err.linkGone")) { try await road.call("ui", [:], fill: nil) }
+    }
+
+    @Test func everyStateOfTheDaemonIsToldApart() async {
+        let daemon = FakeDaemon(other, me)
+        let s = session(daemon)
+        #expect(DaemonPlugins.state(s) == .unknown)
+        await s.appUnlocked(me)
+        #expect(DaemonPlugins.state(s) == .otherAccount(daemon: "other@example.test · vault.example.test", app: "me@example.test · vault.example.test", canSwitch: true))
+        await s.switchAccount()
+        #expect(DaemonPlugins.state(s) == .locked(touchID: true, pin: false))
+        await s.unlock(password: "right")
+        guard case .ready(let all) = DaemonPlugins.state(s) else { Issue.record("not open"); return }
+        #expect(all.map(\.id) == ["ssh", "kube"] && all[0].permissions == [.entries, .network] && all[0].about == .key("plugin.ssh.description"))
+        #expect(!all[0].isUnverified && all[1].isUnverified, "a card silent about its signature is not taken for signed")
+        let faults: [(DaemonFault, PluginsState)] = [(.absent, .absent), (.tooOld, .tooOld), (.notTrusted, .notTrusted), (.refused(PluginRefusal("err.peerNotKeyward")), .notTrusted),
+                                                     (.refused(PluginRefusal("err.x")), .failed(.key("err.x"))), (.timeout(sent: true), .failed(.key("err.daemonSilent")))]
+        for (fault, want) in faults {
+            await daemon.fails(fault)
+            await s.refresh()
+            #expect(DaemonPlugins.state(s) == want)
+        }
+        await daemon.fails(nil)
+        await daemon.activates(nil)
+        await s.refresh()
+        #expect(DaemonPlugins.state(s) == .signedOut)
+    }
+
+    @Test func nothingIsTurnedOnThatAsksForMoreThanWasShown() async throws {
+        let daemon = FakeDaemon(me, open: [me])
+        let s = session(daemon)
+        await s.appUnlocked(me)
+        let source = DaemonPlugins(s)
+        await daemon.lists([["id": "kube", "enabled": false, "permissions": ["network", "secrets"]]])
+        await #expect(throws: PluginRefusal(#"err.pluginAsksForOther {"plugin":"kube"}"#)) { try await source.enable("kube", agreed: [.network]) }
+        #expect(await daemon.commands() == [], "not even the finger is asked")
+        #expect(s.plugins.first?.permissions == ["network", "secrets"], "the new ones are on the screen")
+        try await source.enable("kube", agreed: [.secrets, .network])
+        #expect(await daemon.asked.last { $0["op"] == "plugin_enable" } == ["op": "plugin_enable", "id": "kube", "on": true, "agreed": ["secrets", "network"]])
+    }
+
+    @Test func aPluginLosesItsScreensOnlyWhenTheDaemonTurnedItOff() async throws {
+        let daemon = FakeDaemon(me, open: [me])
+        let s = session(daemon)
+        await s.appUnlocked(me)
+        let source = DaemonPlugins(s), before = s.screens(of: "ssh") as AnyObject?
+        try await source.disable("ssh")
+        #expect(await daemon.asked.last { $0["op"] == "plugin_enable" } == ["op": "plugin_enable", "id": "ssh", "on": false])
+        #expect(before != nil && s.screens(of: "ssh") as AnyObject? === before, "this daemon still lists it as on, as after a refused finger")
+        await daemon.lists([["id": "ssh", "enabled": false]])
+        try await source.disable("ssh")
+        #expect(s.screens(of: "ssh") == nil)
+    }
+
+    @Test func aRefusalOfTheDaemonReachesTheScreen() async throws {
+        let s = session(FakeDaemon(me))
+        await s.appUnlocked(me)
+        let source = DaemonPlugins(s)
+        await #expect(throws: PluginRefusal("err.badPassword")) { try await source.unlock(by: .password("wrong")) }
+        await #expect(throws: PluginRefusal("err.pluginOff")) { _ = try await source.screens(of: "ssh") }
+        try await source.unlock(by: .touchID)
+        _ = try await source.screens(of: "ssh")
+        #expect(try await source.words(of: "ssh", language: "ru") == ["who": "ssh", "lang": "ru"])
+    }
+
+    @Test func theStatesFollowWhatIsDoneElsewhere() async {
+        let daemon = FakeDaemon(me, open: [me])
+        let s = session(daemon)
+        await s.appUnlocked(me)
+        let source = DaemonPlugins(s, every: .milliseconds(5))
+        var seen = source.states.makeAsyncIterator()
+        guard case .ready? = await seen.next() else { Issue.record("not open"); return }
+        await daemon.lists([["id": "vaultwarden", "enabled": true]])
+        guard case .ready(let now)? = await seen.next() else { Issue.record("not open"); return }
+        #expect(now.map(\.id) == ["vaultwarden"])
+        await daemon.locksItself()
+        #expect(await seen.next() == .locked(touchID: true, pin: false))
+        withExtendedLifetime(source) {}
+    }
+
+    @Test func oneSlowAnswerDoesNotTakeAnOpenTerminalAway() async {
+        let daemon = FakeDaemon(me, open: [me])
+        let s = session(daemon)
+        await s.appUnlocked(me)
+        let source = DaemonPlugins(s, every: .milliseconds(20))
+        var seen = source.states.makeAsyncIterator()
+        _ = await seen.next()
+        let before = await daemon.ops().count
+        await daemon.fails(.timeout(sent: true))
+        #expect(await seen.next() == .failed(.key("err.daemonSilent")))
+        #expect(await daemon.ops().count >= before + DaemonPlugins.patience, "it was asked again before that was said")
+        withExtendedLifetime(source) {}
+    }
+
+    @Test func anotherAccountOpenedHereShowsNothingOfTheFirst() async throws {
+        let daemon = FakeDaemon(me, open: [me])
+        let s = session(daemon)
+        await s.appUnlocked(me)
+        let (gate, opens) = AsyncStream<Void>.makeStream()
+        await daemon.holds("status", gate)
+        let turning = Task { await s.appUnlocked(other) }
+        while s.account != other { await Task.yield() }
+        #expect(DaemonPlugins.state(s) == .unknown && s.plugins.isEmpty)
+        opens.yield()
+        await turning.value
+        #expect(s.state == .anotherAccount(app: other, daemon: me, canSwitch: false))
     }
 
     /// The other Rust library in the same program answers as well: their symbols do not meet.

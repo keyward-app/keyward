@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// On the phone this keeps a secret out of screenshots. A Mac has no such surface: a program that is allowed
-/// to record the screen sees all of it, so here the content is only drawn.
+/// On the phone this keeps a secret out of screenshots. A Mac has no such surface, so here the
+/// content is only drawn. What can be asked for a whole window `ScreenPictures` asks, and macOS need not heed it: a program that
+/// is allowed to record the screen has to be taken for one that sees the secret.
 struct Unseen<Content: View>: View {
     var touchable = false
     var fills = false

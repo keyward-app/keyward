@@ -313,11 +313,11 @@ async fn run() -> anyhow::Result<()> {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
-            PluginOp::Enable { id } => match change_plugins(&Request::PluginEnable { id, on: true })? {
+            PluginOp::Enable { id } => match change_plugins(&Request::PluginEnable { id, on: true, agreed: None })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },
-            PluginOp::Disable { id } => match change_plugins(&Request::PluginEnable { id, on: false })? {
+            PluginOp::Disable { id } => match change_plugins(&Request::PluginEnable { id, on: false, agreed: None })? {
                 Response::Error { message } => anyhow::bail!("{}", keyward_core::text::render(&message)),
                 _ => {}
             },

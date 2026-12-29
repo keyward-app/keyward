@@ -178,6 +178,16 @@ node scripts/native-vault-contract.mjs
 make run
 ```
 
+The apps for iOS and the native Mac app are in [`ios`](ios). The Rust libraries they link are not in git; build them once, and again when their crates change, then generate the Xcode project:
+
+```sh
+scripts/ios-kdbx-xcframework.sh   # KeePass files, for iOS and the Mac
+scripts/mac-daemon-xcframework.sh # the road to the daemon, for the Mac app alone (crates/daemon-ffi)
+cd ios && xcodegen generate
+```
+
+Without the second one the package has no `KeywardDaemon`: iOS builds, and the target `KeywardMac` does not.
+
 For UI work, the stand in [`ui/stand`](ui/stand) (`npm -w @keyward/stand run dev`) runs the full interface against rich, fake fixtures—no daemon or vault connection required.
 
 ## Licence

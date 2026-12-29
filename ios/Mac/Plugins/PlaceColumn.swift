@@ -8,6 +8,8 @@ struct PlaceColumn: View {
     @Environment(PluginDesk.self) private var plugins
     @Environment(AppModel.self) private var model
 
+    @State private var turningOff: PluginInfo?
+
     private struct Group: Identifiable { let id: Int; var title: PluginText?; var rows: [KeywardPlugins.PlaceRow] = [] }
 
     var body: some View {
@@ -31,8 +33,13 @@ struct PlaceColumn: View {
                     Button { hub.refresh(plugin) } label: { Label("Try again", image: "arrow.clockwise") }
                 }
             } else { Section { HStack { ProgressView().controlSize(.small); Text("Asking the plugin…").foregroundStyle(Theme.dim) } } }
+            // There too when the plugin does not answer.
+            if !trail.canGoUp, let info = hub.plugin(plugin) {
+                Section { Button(role: .destructive) { turningOff = info } label: { Label("Turn off…", image: "xmark").foregroundStyle(Theme.rose) }.disabled(hub.isBusy) }
+            }
         }
         .page()
+        .turnsOff($turningOff)
         .barTitle(title(trail))
         .bar {
             if trail.canGoUp { Button { plugins.up(plugin) } label: { Image("chevron.left") }.help(Text("Back")).accessibilityLabel(Text("Back")).keyboardShortcut(.upArrow, modifiers: .command) }

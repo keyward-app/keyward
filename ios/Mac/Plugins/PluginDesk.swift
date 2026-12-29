@@ -1,3 +1,4 @@
+import KeywardDaemon
 import KeywardKit
 import KeywardPlugins
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 /// The plugins as the window has them: the hub with the daemon behind it, and where a person stands in each plugin.
 @MainActor @Observable final class PluginDesk {
     let hub: PluginHub
+    let session: DaemonSession
     private var trails: [String: PlaceTrail] = [:]
     /// What an action said, for some seconds.
     private(set) var note: Note?
@@ -12,8 +14,9 @@ import SwiftUI
 
     struct Note: Equatable { let id = UUID(); let text: String; let isRefusal: Bool }
 
-    init(_ source: any PluginSource) {
-        hub = PluginHub(source: source, language: Language.current.locale.language.languageCode?.identifier ?? "en")
+    init(_ source: any PluginSource, _ session: DaemonSession) {
+        self.session = session
+        hub = PluginHub(source: source, language: Language.current.locale.language.languageCode?.identifier ?? "en", own: { $0.said })
         hub.onEvent = { [weak self] plugin, event in self?.take(event, of: plugin) }
     }
 
@@ -59,16 +62,6 @@ import SwiftUI
         }
     }
     func hideNote() { note = nil }
-}
-
-/// Until the daemon is spoken to: as on a Mac without one.
-struct NoDaemon: PluginSource {
-    var states: AsyncStream<PluginsState> { AsyncStream { $0.yield(.absent) } }
-    func unlock() async throws {}
-    func switchAccount() async throws {}
-    func enable(_: String, agreed _: [PluginPermission]) async throws {}
-    func screens(of _: String) async throws -> any PluginScreens { throw PluginRefusal("err.pluginOff") }
-    func words(of _: String, language _: String) async throws -> JSON { .null }
 }
 
 /// Words of a plugin in the language of the window. In a screen its store tells whose they are.

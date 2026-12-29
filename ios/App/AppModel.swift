@@ -57,6 +57,8 @@ final class AppModel {
     var problem: String?
 
     private(set) var vault: Vault?
+    /// Told of every opened account, with the master password when it was just typed and nothing when the false vault opens. It is not kept here.
+    @ObservationIgnored var onOpen: ((Account?, String?) -> Void)?
     private var leftAt: Date?
     /// Some account was signed out by time before the first screen.
     private var leftAtLaunch = false
@@ -239,7 +241,7 @@ final class AppModel {
         if try await Wipe.isCode(password) { return try await spring(password) }
         let vault = vault
         try await Wipe.counting { try await vault?.unlock(password: password) }
-        await opened()
+        await opened(typed: password)
     }
     func unlock(pin: String) async throws {
         if try await Wipe.isCode(pin) { return try await spring(pin) }
@@ -266,11 +268,12 @@ final class AppModel {
         return asksOnOpen && biometricOn
     }
 
-    private func opened() async {
+    private func opened(typed password: String? = nil) async {
         guard await vault?.isUnlocked == true else { return }
         Shared.noteUse(slot)
         await reload()
         phase = .unlocked
+        if inDecoy { onOpen?(nil, nil) } else { onOpen?(account, password) }
         hasPIN = await vault?.hasPIN ?? false
         if !biometricOn, Shared.biometry()?.ready == true, !Shared.defaults.bool(forKey: Shared.key("biometricOffered")) {
             Shared.defaults.set(true, forKey: Shared.key("biometricOffered"))

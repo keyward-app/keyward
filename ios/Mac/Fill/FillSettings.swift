@@ -49,12 +49,31 @@ struct FillSettings: View {
 struct MacSettings: View {
     @Environment(PluginDesk.self) private var plugins
     @AppStorage("menuBar", store: Shared.defaults) private var inMenuBar = !Demo.isOn
+    @AppStorage(ScreenPictures.key, store: Shared.defaults) private var allowsCapture = false
 
     var body: some View {
         NavigationLink { FillSettings() } label: { Label("Filling in applications", image: "text.cursor") }
         Toggle(isOn: $inMenuBar) { Label("Show in the menu bar", image: "rectangle.on.rectangle") }
-        if plugins.hub.state == .absent {
-            LabeledContent { Text("No keyward service on this Mac") } label: { Label("Plugins", image: "plug") }
+        Toggle(isOn: $allowsCapture) {
+            Label {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Allow screen capture")
+                    Text("While this is off, keyward asks macOS to leave its windows out of screenshots and recordings. Newer versions of macOS may show them all the same: hide your secrets before you share the screen.").font(.kwSmall).foregroundStyle(.secondary)
+                }
+            } icon: { Image("eye") }
+        }
+        .onChange(of: allowsCapture) { ScreenPictures.apply() }
+        if let word = plugins.hub.state.word { LabeledContent { word } label: { Label("Plugins", image: "plug") } }
+        if ![.unknown, .absent].contains(plugins.hub.state) {
+            @Bindable var session = plugins.session
+            Toggle(isOn: $session.unlocksTogether) {
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("One master password for the service too")
+                        Text("Typed here, it also opens the keyward service with the same account.").font(.kwSmall).foregroundStyle(.secondary)
+                    }
+                } icon: { Image("lock.shield") }
+            }
         }
     }
 }

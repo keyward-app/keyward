@@ -31,6 +31,14 @@ public struct PluginRefusal: Error, Hashable, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }
 
+    /// The other way round: a refusal known as a text.
+    public init(_ text: PluginText) {
+        switch text {
+        case .raw(let words): message = words
+        case .key(let key, let args): message = args.isNull ? key : key + " " + ((try? args.data()).map { String(decoding: $0, as: UTF8.self) } ?? "")
+        }
+    }
+
     /// The code alone, or the sentence's first word.
     public var code: String { String(message.prefix { $0 != " " }) }
 

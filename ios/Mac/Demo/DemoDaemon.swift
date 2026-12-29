@@ -3,7 +3,7 @@ import Foundation
 import KeywardKit
 import KeywardPlugins
 
-/// A daemon of recorded answers: `-demoDaemon absent|old|locked|other|refusing` for its states, else the plugins of the fixtures. It speaks to nothing.
+/// A daemon of recorded answers: `-demoDaemon absent|old|foreign|signedout|failing|locked|other|stranger` for its states, else the plugins of the fixtures. It speaks to nothing.
 final class DemoDaemon: PluginSource, @unchecked Sendable {
     private let lock = NSLock()
     private var state: PluginsState
@@ -12,9 +12,12 @@ final class DemoDaemon: PluginSource, @unchecked Sendable {
     init() {
         state = switch UserDefaults.standard.string(forKey: "demoDaemon") {
         case "absent": .absent
-        case "old": .tooOld(version: "0.4.1")
-        case "locked": .locked
-        case "other": .otherAccount(daemon: "work@example.com", app: "anna@example.com")
+        case "old": .tooOld
+        case "foreign": .notTrusted
+        case "signedout": .signedOut
+        case "failing": .failed(.key("err.daemonSilent"))
+        case "locked": .locked(touchID: true, pin: true)
+        case "other", "stranger": .otherAccount(daemon: "work@example.com · vault.example.com", app: "anna@example.com · vault.bitwarden.com", canSwitch: UserDefaults.standard.string(forKey: "demoDaemon") == "other")
         default: .ready(Self.plugins(on: ["ssh", "kube", "hashicorp"]))
         }
     }
@@ -32,12 +35,17 @@ final class DemoDaemon: PluginSource, @unchecked Sendable {
     }
     private func turn(_ now: PluginsState) { lock.withLock { state = now; _ = tell?.yield(now) } }
 
-    func unlock() async throws { try await pause(); turn(.ready(Self.plugins(on: ["ssh", "kube", "hashicorp"]))) }
-    func switchAccount() async throws { try await pause(); turn(.locked) }
+    func unlock(by _: PluginUnlock) async throws { try await pause(); turn(.ready(Self.plugins(on: ["ssh", "kube", "hashicorp"]))) }
+    func switchAccount() async throws { try await pause(); turn(.locked(touchID: true, pin: false)) }
     func enable(_ id: String, agreed _: [PluginPermission]) async throws {
         try await pause()
         let on = lock.withLock { if case .ready(let all) = state { Set(all.filter(\.isEnabled).map(\.id)) } else { Set<String>() } }
         turn(.ready(Self.plugins(on: on.union([id]))))
+    }
+    func disable(_ id: String) async throws {
+        try await pause()
+        let on = lock.withLock { if case .ready(let all) = state { Set(all.filter(\.isEnabled).map(\.id)) } else { Set<String>() } }
+        turn(.ready(Self.plugins(on: on.subtracting([id]))))
     }
     private func pause() async throws { try await Task.sleep(for: .milliseconds(400)) }
 

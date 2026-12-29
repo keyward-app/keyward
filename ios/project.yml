@@ -92,6 +92,9 @@ targets:
         product: KeywardDesk
       - package: KeywardKit
         product: KeywardPlugins
+      # In the package only after scripts/mac-daemon-xcframework.sh. For this target alone: iOS needs neither.
+      - package: KeywardKit
+        product: KeywardDaemon
       - package: SwiftTerm
     settings:
       base:
