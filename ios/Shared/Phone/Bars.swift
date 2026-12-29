@@ -9,11 +9,29 @@ extension View {
     func barTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(title) }
     @_disfavoredOverload func barTitle(_ title: String) -> some View { navigationTitle(title) }
 
-    /// One of two or three short words.
-    func segments() -> some View { pickerStyle(.segmented) }
-
     /// What a row can do besides opening. With a mouse these are in the menu of a right click.
     func rowActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
         swipeActions(edge: edge, allowsFullSwipe: allowsFullSwipe, content: content)
     }
+}
+
+extension View {
+    func grows(from id: some Hashable, in space: Namespace.ID) -> some View { navigationTransition(.zoom(sourceID: id, in: space)) }
+
+    /// What rises under a held finger.
+    func liftShape(_ shape: some Shape) -> some View { contentShape([.dragPreview, .contextMenuPreview], shape) }
+    func alwaysSearchable(_ text: Binding<String>) -> some View { searchable(text: text, placement: .navigationBarDrawer(displayMode: .always)) }
+}
+
+/// One of two or three short words.
+struct Segments<Value: Hashable, Content: View>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Value
+    let content: Content
+
+    init(_ title: LocalizedStringKey, selection: Binding<Value>, @ViewBuilder content: () -> Content) {
+        (self.title, _selection, self.content) = (title, selection, content())
+    }
+
+    var body: some View { Picker(title, selection: $selection) { content }.pickerStyle(.segmented) }
 }

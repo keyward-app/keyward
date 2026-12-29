@@ -269,7 +269,7 @@ private struct KeePassList: View {
             if !listing.trash.isEmpty { Section("Recycle bin") { rows(listing.trash) } }
         }
         .listSectionSpacing(.compact).page().navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        .alwaysSearchable($query)
         .overlay {
             if file.entries.isEmpty {
                 Empty("This file has no entries")

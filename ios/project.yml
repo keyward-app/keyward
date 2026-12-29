@@ -70,7 +70,45 @@ targets:
     entitlements:
       path: AutoFill/KeywardAutoFill.entitlements
       properties: *entitlements
+  KeywardMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "15.0"
+    # The folders named Phone hold what only iOS has; Mac/Platform has the same names for a Mac.
+    sources:
+      - { path: App, excludes: [Phone, Info.plist, Keyward.entitlements] }
+      - { path: Shared, excludes: [Phone] }
+      - { path: Resources, excludes: [Fonts] }
+      - { path: Mac, excludes: [Info.plist] }
+    dependencies:
+      - package: KeywardKit
+      - package: KeywardKit
+        product: KeywardKdbx
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.keyward.mac
+        PRODUCT_NAME: keyward
+        PRODUCT_MODULE_NAME: KeywardMac
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconMac
+        # No entitlement here needs a provisioning profile, so a certificate alone is enough.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: Apple Development
+        DEVELOPMENT_TEAM: P88VJ36PP7
+        ENABLE_HARDENED_RUNTIME: true
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: keyward
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, ru]
+        LSApplicationCategoryType: public.app-category.utilities
+        ATSApplicationFontsPath: .
+        ITSAppUsesNonExemptEncryption: false
 schemes:
   Keyward:
     build: { targets: { Keyward: all } }
+    run: { config: Debug }
+  KeywardMac:
+    build: { targets: { KeywardMac: all } }
     run: { config: Debug }

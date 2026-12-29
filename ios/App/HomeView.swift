@@ -50,7 +50,7 @@ struct TileCell<Icon: View>: View {
             .padding(.horizontal, 2)
         }
         .foregroundStyle(.primary).frame(maxWidth: .infinity).frame(height: height, alignment: .top).contentShape(.rect)
-            .contentShape([.dragPreview, .contextMenuPreview], IconShape())
+            .liftShape(IconShape())
     }
 }
 

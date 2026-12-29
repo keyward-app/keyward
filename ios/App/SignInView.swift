@@ -77,11 +77,10 @@ struct SignInView: View {
 
     @ViewBuilder private var credentials: some View {
         heading("Sign in", returning ? "The time you set is out, so the vault was erased from this phone." : "Bitwarden, Vaultwarden or your own server.")
-        Picker("Server", selection: $region) {
+        Segments("Server", selection: $region) {
             Text(verbatim: "Bitwarden").tag(Region.cloud)
             Text("Own server").tag(Region.own)
         }
-        .segments()
         if region == .own { Field(title: "Server address", text: $address, mono: true, keyboard: .URL, content: .URL) }
         Group {
             Field(title: "Email", text: $email, keyboard: .emailAddress, content: .emailAddress, wrong: mismatch)
@@ -102,10 +101,8 @@ struct SignInView: View {
         } else {
             heading("Two-step login", Self.hint(provider))
             if supported.count > 1 {
-                let picker = Picker("Method", selection: $provider) {
-                    ForEach(supported, id: \.self) { Text(Self.name($0)).tag($0) }
-                }
-                if supported.count > 3 { picker.pickerStyle(.menu).tint(Theme.accent) } else { picker.segments() }
+                let names = ForEach(supported, id: \.self) { Text(Self.name($0)).tag($0) }
+                if supported.count > 3 { Picker("Method", selection: $provider) { names }.pickerStyle(.menu).tint(Theme.accent) } else { Segments("Method", selection: $provider) { names } }
             }
             if onPage {}
             else if sixDigits { CodeField(text: $code, wrong: failure != nil, filled: submitCode).refused(refusals) }

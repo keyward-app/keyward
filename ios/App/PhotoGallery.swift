@@ -224,7 +224,7 @@ struct PhotoViewer: View {
         .overlay(alignment: .bottom) { if !bare { bottom } }
         .environment(\.colorScheme, .dark)
         .statusBarHidden(bare)
-        .navigationTransition(.zoom(sourceID: current, in: space))
+        .grows(from: current, in: space)
         .task(id: current) { await prepare() }
         .onDisappear(perform: dropShared)
     }

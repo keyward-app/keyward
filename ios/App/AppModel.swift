@@ -649,6 +649,12 @@ final class AppModel {
     /// The phone itself was locked: no key waits in memory for the time to run out.
     func phoneLocked() async { await closeOverdue(away: .infinity) }
 
+    /// Another program is in front on a Mac. Only "at once" locks here; the rest is up to `watchIdle`.
+    func left() async {
+        await noteUse(at: .now)
+        await closeOverdue(away: 0)
+    }
+
     /// iOS says that the phone is locked some seconds after the screen goes dark; asleep, the app would not hear it.
     private func stayAwake() {
         let awake = StayAwake()

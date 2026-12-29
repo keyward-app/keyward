@@ -49,12 +49,12 @@ struct SessionsView: View {
                 }
             }
             if others.count > 1, sessions.contains(where: { $0.address != nil }) {
-                Picker("Group by", selection: $grouping) {
+                Segments("Group by", selection: $grouping) {
                     Text("Place").tag(Session.Grouping.place)
                     Text("IP address").tag(Session.Grouping.address)
                     Text("Device").tag(Session.Grouping.device)
                 }
-                .segments().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             ForEach(Session.grouped(others, by: by)) { group in
                 Section {

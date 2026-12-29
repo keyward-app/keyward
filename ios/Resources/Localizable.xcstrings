@@ -7226,6 +7226,46 @@
           }
         }
       }
+    },
+    "Choose an item": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите запись"
+          }
+        }
+      }
+    },
+    "Show the rest": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать остальное"
+          }
+        }
+      }
+    },
+    "Changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменено"
+          }
+        }
+      }
+    },
+    "Main navigation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Главная навигация"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

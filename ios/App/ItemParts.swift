@@ -52,6 +52,9 @@ enum ItemGroup: CaseIterable {
     /// Holds nothing to guard. The rest asks before it opens: the question cannot be shown over the group's own screen.
     var isOpen: Bool { self == .sites }
 
+    /// Shown on the card itself where there is room.
+    var isInline: Bool { self != .attachments && self != .history }
+
     var title: LocalizedStringKey {
         switch self {
         case .sites: "Sites"
@@ -100,31 +103,42 @@ struct ItemGroupView: View {
 
     private var list: some View {
         Panels {
-            switch group {
-            case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
-            case .passkeys:
-                ForEach(item.passkeys.sorted { ($0.rpID, $0.credentialID) < ($1.rpID, $1.credentialID) }, id: \.credentialID) { passkey in
-                    NavigationLink { PasskeyView(item: item, passkey: passkey, allow: allow) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: passkey.rpID)
-                            if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.kwSmall).foregroundStyle(.secondary) }
-                        }
-                    }
-                }
-            case .fields:
-                ForEach(Array(item.fields.filter { $0.kind != .linked }.enumerated()), id: \.offset) { _, field in
-                    ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
-                }
-            case .notes: ValueRow(title: Text("Note"), unseen: true, value: item.notes ?? "") { $0() }
-            case .attachments: EmptyView()
-            case .history:
-                ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
-                    ValueRow(title: Text(verbatim: entry.date.day), secret: true, value: entry.password) { $0() }
-                }
-            }
+            ItemGroupRows(item: item, group: group, allow: allow)
         }
         .overlay { if group == .passkeys, item.passkeys.isEmpty { Empty("Nothing here") } }
         .page().barTitle(group.title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What a group holds, but for the files.
+struct ItemGroupRows: View {
+    let item: Item
+    let group: ItemGroup
+    let allow: (@escaping () -> Void) -> Void
+
+    var body: some View {
+        switch group {
+        case .sites: ForEach(Array(item.sites.enumerated()), id: \.offset) { _, site in SiteRow(site: site) }
+        case .passkeys:
+            ForEach(item.passkeys.sorted { ($0.rpID, $0.credentialID) < ($1.rpID, $1.credentialID) }, id: \.credentialID) { passkey in
+                NavigationLink { PasskeyView(item: item, passkey: passkey, allow: allow) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: passkey.rpID)
+                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.kwSmall).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+        case .fields:
+            ForEach(Array(item.fields.filter { $0.kind != .linked }.enumerated()), id: \.offset) { _, field in
+                ValueRow(title: Text(verbatim: field.name), secret: field.kind == .hidden, value: field.value) { $0() }
+            }
+        case .notes: ValueRow(title: Text("Note"), unseen: true, value: item.notes ?? "") { $0() }
+        case .attachments: EmptyView()
+        case .history:
+            ForEach(Array(item.passwordHistory.enumerated()), id: \.offset) { _, entry in
+                ValueRow(title: Text(verbatim: entry.date.day), secret: true, value: entry.password) { $0() }
+            }
+        }
     }
 }
 
@@ -197,7 +211,7 @@ struct PasskeyView: View {
     }
 }
 
-private extension String {
+extension String {
     /// A moment as servers write it.
     var date: Date? { (try? Date(self, strategy: .iso8601)) ?? (try? Date(self, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
 
