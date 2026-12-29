@@ -13,6 +13,8 @@ struct BrowserSettings: View {
     /// Why the list could not be read; a refusal of a command stands apart from it.
     @State private var silence: String?
     @State private var leaving: BrowserPairing?
+    /// Browsers that another install has connected.
+    @State private var foreign: [String] = []
 
     private static let store = URL(string: "https://chromewebstore.google.com/detail/keyward/codlckblccbcnadacdnoieimkmdieajg")!
 
@@ -45,7 +47,7 @@ struct BrowserSettings: View {
                     LabeledContent { one.isReady ? Text("Finds keyward") : Text("Does not find keyward") } label: { Text(verbatim: one.browser) }
                 }
                 if bridges.isEmpty { Text("No browser that works with the extension was found.").foregroundStyle(Theme.dim) }
-                if isOurs, bridges.contains(where: { !$0.isReady }) { Button("Connect the browsers") { Task { await connect() } }.disabled(asking.isBusy) }
+                if isOurs, bridges.contains(where: { !$0.isReady }) { Button("Connect the browsers") { Task { await connect(false) } }.disabled(asking.isBusy) }
                 Link(destination: Self.store) { Label("Get the extension", image: "arrow.up.right") }
             } header: { Text("On this Mac") } footer: { Text("Passkeys are given to Google Chrome and Arc.") }
         }
@@ -62,6 +64,10 @@ struct BrowserSettings: View {
             Button("Unpair", role: .destructive) { Task { await change { try await plugins.admin.unpair(one) } } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("It gets no more passkeys until it is paired again.") }
+        .confirmationDialog("Connect them to this app instead?", isPresented: Binding { !foreign.isEmpty } set: { if !$0 { foreign = [] } }, titleVisibility: .visible) {
+            Button("Connect the browsers") { Task { await connect(true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Another install has connected these browsers: \(foreign.formatted()). What it told them is kept in ~/.keyward/backup.") }
     }
 
     private func named(_ one: BrowserPairing) -> some View {
@@ -92,9 +98,11 @@ struct BrowserSettings: View {
         let service = plugins.service
         (bridges, isOurs) = await Task.detached { (service.bridges(), { if case .ours = $0 { true } else { false } }(service.state())) }.value
     }
-    private func connect() async {
+    private func connect(_ replacing: Bool) async {
         let service = plugins.service
-        await asking.run(plugins) { try await Task.detached { try service.connectBrowsers() }.value }
+        await asking.run(plugins) {
+            do { try await Task.detached { try service.connectBrowsers(replacing: replacing) }.value } catch ServiceFault.anotherBridge(let browsers) where !replacing { foreign = browsers }
+        }
         await look()
     }
 }

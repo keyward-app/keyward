@@ -51,37 +51,48 @@ actor DemoAdmin: DaemonCalling {
     }
 }
 
-/// `-demoService`: a Mac made of a folder in the temporary directory and a launchd that is a flag.
+/// `-demoService none|old|stopped|update|silent|newer|byHand|unfinished`: a Mac made of a folder in the temporary directory and a launchd that is a set.
 final class DemoMac: ServiceSystem, @unchecked Sendable {
     private let lock = NSLock()
-    private var loaded = false
+    private var jobs: Set<String> = [], isSilent = false, isByHand = false
+    private var command = URL.temporaryDirectory
 
     static func service() -> ServiceInstaller {
         let root = URL.temporaryDirectory.appending(path: "keyward-demo-service"), files = FileManager.default, mac = DemoMac()
         try? files.removeItem(at: root)
-        let home = root.appending(path: "home"), app = root.appending(path: "app"), bin = home.appending(path: ".local/bin")
+        let home = root.appending(path: "home"), app = root.appending(path: "app"), bin = home.appending(path: ".local/bin"), stamp = root.appending(path: "service.json")
         for folder in [app, bin, home.appending(path: "Library/Application Support/Google/Chrome"), home.appending(path: "Library/Application Support/Arc/User Data")] { try? files.createDirectory(at: folder, withIntermediateDirectories: true) }
-        func carry(_ build: String) {
+        func carry(_ build: String, _ at: Int) {
             for (file, name) in [("keyward", "me.loper.cli"), ("keyward-passkey-host", "me.loper.passkey-host")] { try? Data("\(name) \(build)".utf8).write(to: app.appending(path: file)) }
+            try? Data("{\"version\":\"1.0.0\",\"at\":\(at),\"commit\":\"\(build)\"}".utf8).write(to: stamp)
         }
-        carry("one")
-        let service = ServiceInstaller(places: ServicePlaces(home: home, carried: app), system: mac)
+        carry("one", 2)
+        mac.command = bin.appending(path: "keyward")
+        let service = ServiceInstaller(places: ServicePlaces(home: home, carried: app, stamp: stamp), system: mac)
         switch UserDefaults.standard.string(forKey: "demoService") {
         case "none": break
+        case "byHand": mac.isByHand = true
         case "old":
-            try? Data("me.loper.cli old".utf8).write(to: bin.appending(path: "keyward"))
-            mac.loaded = true
+            try? Data("me.loper.cli old".utf8).write(to: mac.command)
+            mac.jobs = [ServicePlaces.label]
         case let asked:
             try? service.install()
-            if asked == "stopped" { mac.loaded = false }
-            if asked == "update" { carry("two") }
+            if asked == "stopped" { mac.jobs = [] }
+            if asked == "silent" { mac.isSilent = true }
+            if asked == "update" { carry("two", 3) }
+            if asked == "newer" { carry("zero", 1) }
+            if asked == "unfinished" { try? Data(#"{"folder":"gone"}"#.utf8).write(to: home.appending(path: ".keyward/service/journal.json")) }
         }
         return service
     }
 
-    func isLoaded(_: String) -> Bool { lock.withLock { loaded } }
-    func load(_: URL, _: String) { lock.withLock { loaded = true } }
-    func unload(_: String) { lock.withLock { loaded = false } }
+    func isLoaded(_ label: String) -> Bool { lock.withLock { jobs.contains(label) } }
+    func load(_: URL, _ label: String) { lock.withLock { _ = jobs.insert(label) } }
+    func unload(_ label: String) { lock.withLock { _ = jobs.remove(label) } }
+    func answer(at _: URL) -> ServiceAnswer? {
+        lock.withLock { isByHand || (!jobs.isEmpty && !isSilent) ? ServiceAnswer(pid: 4242, hash: try? Data(contentsOf: command), version: "1.0.0") : nil }
+    }
+    func wait(_: Duration) {}
     func identity(of program: URL) -> CodeIdentity? {
         guard let body = try? Data(contentsOf: program), let name = String(decoding: body, as: UTF8.self).split(separator: " ").first else { return nil }
         return CodeIdentity(identifier: String(name), hash: body, isOurs: true)

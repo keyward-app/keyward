@@ -45,6 +45,9 @@ struct ServiceSettings: View {
     @State private var asking = Asking()
     @State private var replaces = false
     @State private var stops = false
+    @State private var removes = false
+    @State private var returns = false
+    @State private var hasPrevious = false
 
     var body: some View {
         Panels {
@@ -72,22 +75,37 @@ struct ServiceSettings: View {
             Button("Stop", role: .destructive) { act { try $0.stop() } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("ssh keys, plugins and passkeys in browsers do not work until it runs again. It starts by itself at the next login.") }
+        .confirmationDialog("Remove the service?", isPresented: $removes, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { act { try $0.uninstall() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("ssh keys, plugins, passkeys in browsers and the “keyward” command stop working. Accounts and settings stay in ~/.keyward.") }
+        .confirmationDialog("Bring back the former service?", isPresented: $returns, titleVisibility: .visible) {
+            Button("Bring back") { act { try $0.bringBack() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The programs, the browsers and the start at login become what they were before the last change. ssh and plugins stop for a moment, and the vault is locked.") }
     }
 
     @ViewBuilder private func actions(_ state: ServiceState) -> some View {
         let carries = plugins.service.carriesService
         switch state {
         case .none:
-            if carries { button("Install the service", "arrow.down") { act { try $0.install() } } }
-            else { nothing }
-        case .another(let runs):
+            if carries { button("Install the service", "arrow.down") { act { try $0.install() } } } else { nothing }
+            former
+        case .another(_, let life):
             if carries { button("Replace it with the one of this app…", "arrow.right.arrow.left") { replaces = true } } else { nothing }
-            if !runs { plain("Start") { act { try $0.start() } } }
-        case .ours(let isCurrent, let runs):
-            if !isCurrent { button("Update the service", "arrow.clockwise") { act { try $0.install() } } }
-            if runs { plain("Stop…") { stops = true } } else { plain("Start") { act { try $0.start() } } }
+            if life != .runs { plain("Start") { act { try $0.start() } } }
+            former
+        case .ours(let build, let life):
+            if build == .older { button("Update the service", "arrow.clockwise") { act { try $0.install() } } }
+            if life != .stopped { plain("Stop…") { stops = true } }
+            if life != .runs { plain("Start") { act { try $0.start() } } }
+            former
+            plain("Remove the service…") { removes = true }
+        case .unfinished: button("Put the former service back", "arrow.uturn.backward") { act { try $0.recover() } }
+        case .byHand, .otherHome, .unknown: plain("Look again") { Task { await look() } }
         }
     }
+    @ViewBuilder private var former: some View { if hasPrevious { plain("Bring back the former service…") { returns = true } } }
     private var nothing: some View { Text("This build of the app carries no service to install.").foregroundStyle(Theme.dim) }
     private func button(_ title: LocalizedStringKey, _ icon: String, _ work: @escaping () -> Void) -> some View { PrimaryButton(title: title, icon: icon, busy: asking.isBusy, action: work) }
     private func plain(_ title: LocalizedStringKey, _ work: @escaping () -> Void) -> some View { Button(title, action: work).glassButton().disabled(asking.isBusy) }
@@ -103,7 +121,7 @@ struct ServiceSettings: View {
     }
     private func look() async {
         let service = plugins.service
-        state = await Task.detached { service.state() }.value
+        (state, hasPrevious) = await Task.detached { (service.state(), service.hasPrevious) }.value
     }
 }
 
@@ -111,18 +129,29 @@ private extension ServiceState {
     var title: Text {
         switch self {
         case .none: Text("There is no keyward service on this Mac.")
-        case .ours(_, true): Text("The service is running")
-        case .ours(_, false): Text("The service is stopped")
+        case .ours(_, .runs): Text("The service is running")
+        case .ours(_, .stopped): Text("The service is stopped")
+        case .ours(_, .silent): Text("The service does not answer")
         case .another: Text("A service of another install is here")
+        case .byHand: Text("A service started by hand is running")
+        case .otherHome: Text("The service keeps its data elsewhere")
+        case .unfinished: Text("A change of the service was broken off")
+        case .unknown: Text("The service could not be looked at")
         }
     }
-    var about: Text {
+    @MainActor var about: Text {
         switch self {
         case .none(hasData: false): Text("Without it this app shows your vault all the same, but there are no plugins, and ssh cannot use your keys.")
         case .none(hasData: true): Text("An earlier one has left its accounts and settings. A new one goes on with them.")
-        case .ours(isCurrent: true, _): Text("It is the one that came with this app.")
-        case .ours(isCurrent: false, _): Text("This app carries another build of it. Updating restarts and locks it.")
-        case .another: Text("This app has not installed it and leaves it alone. You can go on using it.")
+        case .ours(_, .silent): Text("The system has started it, and it says nothing. Start it again, or bring the former one back.")
+        case .ours(.current, _): Text("It is the one that came with this app.")
+        case .ours(.older, _): Text("This app carries a newer one. Updating restarts and locks it.")
+        case .ours(.notOlder, _): Text("It is newer than the one this app carries, so it stays.")
+        case .another(let found, _): Text("This app has not installed it and leaves it alone. You can go on using it.") + Text(verbatim: found.map { "\n~/" + $0 }.joined())
+        case .byHand(let pid): Text("Process \(String(pid)) holds the place of the service, and the system did not start it. Stop it there where it was started.")
+        case .otherHome(let folder): Text("It is told to use \(folder), and this app looks in ~/.keyward. It is not replaced, so that your accounts are not left behind.")
+        case .unfinished(let backup): Text("What was here before is kept in \(backup).")
+        case .unknown(let fault): Text(verbatim: fault.said)
         }
     }
 }
@@ -133,8 +162,17 @@ extension ServiceFault {
         case .nothingToInstall: String(spoken: "This build of the app carries no service to install.")
         case .notOurs(let file): String(spoken: "“\(file)” in this app is not signed by the maker of the app. Nothing was installed.")
         case .anotherInstall: String(spoken: "Another service is here by now. Nothing was changed.")
-        case .notStarted: String(spoken: "The service did not start. What was here before is in its place.")
-        case .notStopped: String(spoken: "The service did not stop. What was here before is in its place.")
+        case .anotherBridge(let browsers): String(spoken: "Another install has connected these browsers: \(browsers.formatted()). Nothing was changed.")
+        case .notNewer: String(spoken: "The service that is here is newer. Nothing was changed.")
+        case .byHand(let pid): String(spoken: "Process \(String(pid)) holds the place of the service. Stop it there where it was started.")
+        case .otherHome(let folder): String(spoken: "The service that is here keeps its data in \(folder). Nothing was changed.")
+        case .busy: String(spoken: "Another copy of the app is changing the service right now.")
+        case .noJob: String(spoken: "The system has no service to start.")
+        case .notStarted: String(spoken: "The service did not start.")
+        case .notStopped: String(spoken: "The service did not stop.")
+        case .undone(let why): String(spoken: "\(why.said) What was here before is in its place.")
+        case .notUndone(let why, let backup): String(spoken: "\(why.said) The former service could not be put back. Its programs are in \(backup).")
+        case .launchd(let why): String(spoken: "The system did not carry it out: \(why)")
         case .files(let why): why
         }
     }

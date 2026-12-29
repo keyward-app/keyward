@@ -12313,16 +12313,6 @@
         }
       }
     },
-    "This app carries another build of it. Updating restarts and locks it.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В этом приложении другая её сборка. При обновлении служба перезапустится и заблокируется."
-          }
-        }
-      }
-    },
     "This app has not installed it and leaves it alone. You can go on using it.": {
       "localizations": {
         "ru": {
@@ -12349,26 +12339,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Здесь уже стоит другая служба. Ничего не изменено."
-          }
-        }
-      }
-    },
-    "The service did not start. What was here before is in its place.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Служба не запустилась. На месте осталось то, что было раньше."
-          }
-        }
-      }
-    },
-    "The service did not stop. What was here before is in its place.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Служба не остановилась. На месте осталось то, что было раньше."
           }
         }
       }
@@ -12449,6 +12419,336 @@
           "stringUnit": {
             "state": "translated",
             "value": "При перезагрузке"
+          }
+        }
+      }
+    },
+    "Remove the service…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить службу…"
+          }
+        }
+      }
+    },
+    "Put the former service back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть прежнюю службу на место"
+          }
+        }
+      }
+    },
+    "Look again": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посмотреть снова"
+          }
+        }
+      }
+    },
+    "Bring back the former service…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть прежнюю службу…"
+          }
+        }
+      }
+    },
+    "The service does not answer": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба не отвечает"
+          }
+        }
+      }
+    },
+    "A service started by hand is running": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает служба, запущенная вручную"
+          }
+        }
+      }
+    },
+    "The service keeps its data elsewhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба хранит данные в другом месте"
+          }
+        }
+      }
+    },
+    "A change of the service was broken off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замена службы оборвалась"
+          }
+        }
+      }
+    },
+    "The service could not be looked at": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось узнать состояние службы"
+          }
+        }
+      }
+    },
+    "The system has started it, and it says nothing. Start it again, or bring the former one back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Система её запустила, но она молчит. Запустите её снова или верните прежнюю."
+          }
+        }
+      }
+    },
+    "This app carries a newer one. Updating restarts and locks it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом приложении есть более новая. При обновлении служба перезапустится и заблокируется."
+          }
+        }
+      }
+    },
+    "It is newer than the one this app carries, so it stays.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она новее той, что есть в этом приложении, поэтому остаётся."
+          }
+        }
+      }
+    },
+    "Process %@ holds the place of the service, and the system did not start it. Stop it there where it was started.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место службы занял процесс %@, и запустила его не система. Остановите его там, где он запущен."
+          }
+        }
+      }
+    },
+    "It is told to use %@, and this app looks in ~/.keyward. It is not replaced, so that your accounts are not left behind.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ей задана папка %@, а это приложение смотрит в ~/.keyward. Служба не заменяется, чтобы ваши аккаунты не остались в стороне."
+          }
+        }
+      }
+    },
+    "What was here before is kept in %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "То, что было раньше, сохранено в %@."
+          }
+        }
+      }
+    },
+    "Another install has connected these browsers: %@. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти браузеры подключила другая установка: %@. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "The service that is here is newer. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь стоит более новая служба. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "Process %@ holds the place of the service. Stop it there where it was started.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Место службы занял процесс %@. Остановите его там, где он запущен."
+          }
+        }
+      }
+    },
+    "The service that is here keeps its data in %@. Nothing was changed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба, которая здесь стоит, хранит данные в %@. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "Another copy of the app is changing the service right now.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Службу сейчас меняет другая копия приложения."
+          }
+        }
+      }
+    },
+    "The system has no service to start.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В системе нет службы, которую можно запустить."
+          }
+        }
+      }
+    },
+    "The service did not start.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба не запустилась."
+          }
+        }
+      }
+    },
+    "The service did not stop.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба не остановилась."
+          }
+        }
+      }
+    },
+    "%@ What was here before is in its place.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ На месте осталось то, что было раньше."
+          }
+        }
+      }
+    },
+    "%@ The former service could not be put back. Its programs are in %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Прежнюю службу вернуть не удалось. Её программы лежат в %2$@."
+          }
+        }
+      }
+    },
+    "The system did not carry it out: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Система этого не выполнила: %@"
+          }
+        }
+      }
+    },
+    "Remove the service?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить службу?"
+          }
+        }
+      }
+    },
+    "ssh keys, plugins, passkeys in browsers and the “keyward” command stop working. Accounts and settings stay in ~/.keyward.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перестанут работать ключи ssh, плагины, passkey в браузерах и команда «keyward». Аккаунты и настройки останутся в ~/.keyward."
+          }
+        }
+      }
+    },
+    "Bring back the former service?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть прежнюю службу?"
+          }
+        }
+      }
+    },
+    "Bring back": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вернуть"
+          }
+        }
+      }
+    },
+    "The programs, the browsers and the start at login become what they were before the last change. ssh and plugins stop for a moment, and the vault is locked.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Программы, браузеры и запуск при входе станут такими, как до последнего изменения. ssh и плагины ненадолго остановятся, хранилище заблокируется."
+          }
+        }
+      }
+    },
+    "Connect them to this app instead?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключить их к этому приложению?"
+          }
+        }
+      }
+    },
+    "Another install has connected these browsers: %@. What it told them is kept in ~/.keyward/backup.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти браузеры подключила другая установка: %@. Её записи для них сохранятся в ~/.keyward/backup."
           }
         }
       }
