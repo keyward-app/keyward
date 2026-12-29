@@ -267,7 +267,10 @@ public struct ServiceInstaller: Sendable {
     public func keep() throws {
         try locked {
             guard exists(journal) else { return }
-            if let under: Journal = read(journal), exists(places.backups.appending(path: under.folder).appending(path: Self.kept)) { return try told { try commit(under.folder) } }
+            if let under: Journal = read(journal), let kept: Kept = read(places.backups.appending(path: under.folder).appending(path: Self.kept)) {
+                // All of it was put back already: the copy is of what is here, and the former one is still the one before it.
+                return try told { if isBack(kept, under.folder) { try forget(under) } else { try commit(under.folder) } }
+            }
             // Which copy was the one is not known any more: all of them stay.
             var all = try backups() ?? Shelf()
             all.others += copies.filter { $0 != all.last && !all.others.contains($0) }
@@ -360,6 +363,11 @@ public struct ServiceInstaller: Sendable {
             let now = mark(places.home.appending(path: one.path))
             return now != one.name.map { mark(folder.appending(path: $0)) } ?? "nothing" && now != under.puts?[one.path]
         }.map(\.path)
+    }
+    /// Whether every place holds what was there before the change.
+    private func isBack(_ kept: Kept, _ name: String) -> Bool {
+        let folder = places.backups.appending(path: name)
+        return kept.files.allSatisfy { mark(places.home.appending(path: $0.path)) == $0.name.map { mark(folder.appending(path: $0)) } ?? "nothing" }
     }
     /// Whether the whole change is on the disk and launchd has its jobs and no others.
     private func isWhole(_ under: Journal) throws -> Bool {
@@ -467,14 +475,17 @@ public struct ServiceInstaller: Sendable {
         }
         for label in kept.jobs where try !system.isLoaded(label) { try system.load(places.plist(label), label) }
         if !kept.jobs.isEmpty, kept.answered != false, !answers(nil, nil) { throw ServiceFault.notStarted }
-        try told {
-            if var all = try backups(), all.last == under.folder {
-                all.last = under.last
-                try put(JSONEncoder().encode(all), shelf)
-            }
-            try remove(journal)
+        try told { try forget(under) }
+    }
+
+    /// The change never was, and its copy is of no use.
+    private func forget(_ under: Journal) throws {
+        if var all = try backups(), all.last == under.folder {
+            all.last = under.last
+            try put(JSONEncoder().encode(all), shelf)
         }
-        try? remove(folder)
+        try remove(journal)
+        try? remove(places.backups.appending(path: under.folder))
         tidy()
     }
 

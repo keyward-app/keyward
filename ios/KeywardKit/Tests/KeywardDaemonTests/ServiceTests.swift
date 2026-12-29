@@ -339,6 +339,22 @@ private struct PowerOut: Error {}
         #expect(read(places.command) == "me.loper.cli one")
     }
 
+    @Test func keepingWhatWasPutBackDoesNotForgetTheOneBeforeIt() throws {
+        defer { done() }
+        try installer.install()
+        try carry("two", at: 2)
+        try installer.install()
+        try carry("three", at: 3)
+        let mac = mac
+        let failing = ServiceInstaller(places: places, system: mac) { if $0 == "take keyward" { mac.told.withLock { $0.broken = ["two", "three"] } } }
+        #expect(throws: ServiceFault.self) { try failing.install() }
+        #expect(read(places.command) == "me.loper.cli two" && files.fileExists(atPath: journal.path))
+        try installer.keep()
+        #expect(read(places.command) == "me.loper.cli two" && !files.fileExists(atPath: journal.path))
+        try installer.bringBack()
+        #expect(read(places.command) == "me.loper.cli one")
+    }
+
     @Test func aJobThatIsNotLetGoLeavesEverything() throws {
         defer { done() }
         try oldInstall()
