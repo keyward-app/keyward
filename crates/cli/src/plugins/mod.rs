@@ -275,6 +275,10 @@ struct Seen {
 
 /// One at a time: a person reads one card.
 static SEEN: std::sync::Mutex<Option<Seen>> = std::sync::Mutex::new(None);
+/// Packages are unpacked one at a time, and the one that waited is let go
+/// first: together with `SEEN` that keeps to one unpacked package, however many
+/// are asked for.
+static UNPACKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// How long a card may be read.
 const SEEN_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
@@ -284,6 +288,14 @@ fn seen() -> std::sync::MutexGuard<'static, Option<Seen>> {
         *held = None;
     }
     held
+}
+
+/// Lets a package go that nobody came back for: up to 256 MiB would lie in
+/// memory until the next one.
+async fn let_go(mark: String, after: std::time::Duration) {
+    tokio::time::sleep(after).await;
+    let mut held = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    held.take_if(|s| s.mark == mark && s.since.elapsed() >= after);
 }
 
 /// Take a package in and show what it is. Installing it is `put`, and that
@@ -299,8 +311,11 @@ pub async fn look(from: &str) -> Response {
 pub(crate) async fn look_with(from: &str, fetcher: &dyn net::Fetch) -> anyhow::Result<Value> {
     *seen() = None;
     let dir = package::root();
+    let _one;
     let (parcel, fetched) = if remote::is_url(from) {
         let f = remote::fetch(&dir, fetcher, &sources::list(), from, catalog::now(), &registry::record).await?;
+        _one = UNPACKING.lock().await;
+        *seen() = None;
         (f.open()?, Some(f))
     } else {
         // Whose directory a relative path would start from is not the
@@ -308,6 +323,8 @@ pub(crate) async fn look_with(from: &str, fetcher: &dyn net::Fetch) -> anyhow::R
         if !std::path::Path::new(from).is_absolute() {
             return Err(keyward_core::fault!("err.pathMissing", "path" => from));
         }
+        _one = UNPACKING.lock().await;
+        *seen() = None;
         (parcel::Parcel::read(std::path::Path::new(from))?, None)
     };
     let pkg = package::read_parcel(&parcel)?;
@@ -343,7 +360,8 @@ pub(crate) async fn look_with(from: &str, fetcher: &dyn net::Fetch) -> anyhow::R
     card["publisher"] = publisher.into();
     card["installed_version"] = over.clone().unwrap_or_default().into();
     card["added_permissions"] = added.into();
-    *seen() = Some(Seen { mark, parcel, id, rec, was, key, over, since: std::time::Instant::now() });
+    *seen() = Some(Seen { mark: mark.clone(), parcel, id, rec, was, key, over, since: std::time::Instant::now() });
+    tokio::spawn(let_go(mark, SEEN_FOR));
     Ok(card)
 }
 
@@ -1194,6 +1212,21 @@ mod tests {
         assert!(!same_rights(&of(&["entries"]), &of(&["entries", "network"])), "one more than shown");
         assert!(!same_rights(&of(&["entries", "network"]), &of(&["entries"])), "the screen was an old one");
         assert!(matches!(words("../../etc", "en"), Response::Error { .. }), "a path is no plugin");
+    }
+
+    #[tokio::test]
+    async fn a_package_nobody_came_back_for_does_not_stay_in_memory() {
+        let offer = |mark: &str| Seen {
+            mark: mark.into(),
+            parcel: parcel::Parcel::read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/probe")).unwrap(),
+            id: "probe".into(), rec: Default::default(), was: None, key: None, over: None, since: std::time::Instant::now(),
+        };
+        let _alone = crate::daemon::mac_tests::ALONE.lock().await;
+        *seen() = Some(offer("let-go"));
+        let_go("another".into(), std::time::Duration::ZERO).await;
+        assert!(SEEN.lock().unwrap().is_some(), "another package's time is not this one's");
+        let_go("let-go".into(), std::time::Duration::from_millis(5)).await;
+        assert!(SEEN.lock().unwrap().is_none());
     }
 
     #[tokio::test]

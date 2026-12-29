@@ -220,10 +220,34 @@ impl Parcel {
         self.check_at(dest)
     }
 
-    /// Whether what lies there is this package.
+    /// Whether what lies there is this package and nothing more. We wrote no
+    /// links, so one is somebody else's. A file at a time: a second copy of the
+    /// whole is not needed to compare.
     fn check_at(&self, dest: &Path) -> anyhow::Result<()> {
-        if Self::folder(dest)? != *self {
-            return Err(keyward_core::fault!("err.packageNotAsShown"));
+        let other = || keyward_core::fault!("err.packageNotAsShown");
+        if !std::fs::symlink_metadata(dest)?.is_dir() {
+            return Err(other());
+        }
+        let mut same = 0;
+        let mut stack = vec![(dest.to_path_buf(), String::new())];
+        while let Some((dir, at)) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).with_context(|| format!("cannot read {}", dir.display()))? {
+                let entry = entry?;
+                let name = format!("{at}{}", entry.file_name().to_str().ok_or_else(other)?);
+                let kind = entry.file_type()?;
+                if kind.is_dir() {
+                    stack.push((entry.path(), format!("{name}/")));
+                    continue;
+                }
+                let body = self.0.get(&name).filter(|_| kind.is_file()).ok_or_else(other)?;
+                if read_file(&entry.path(), body.len() as u64, false).map_err(|_| other())? != *body {
+                    return Err(other());
+                }
+                same += 1;
+            }
+        }
+        if same != self.0.len() {
+            return Err(other());
         }
         Ok(())
     }
