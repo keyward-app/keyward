@@ -80,6 +80,9 @@ struct SettingsView: View {
                 NavigationLink { LookSettings() } label: { Label("Look and language", image: "paintbrush") }
                 NavigationLink { ClipboardSettings() } label: { Label("Clipboard", image: "doc.on.clipboard") }
                 NavigationLink { TrapSettings() } label: { Label("Trap mode", image: "theatermasks") }
+                #if os(macOS)
+                MacSettings()
+                #endif
                 if !Shared.hasGroup {} else if fills { Label("AutoFill is on", image: "checkmark.circle") }
                 else { Button { ASSettingsHelper.openCredentialProviderAppSettings() } label: { Label("Turn on AutoFill in Settings", image: "text.cursor") } }
             }

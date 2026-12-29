@@ -172,6 +172,8 @@ struct NavigationStack<Root: View>: View {
 struct SearchField: View {
     @Binding var text: String
     var prompt: LocalizedStringKey = "Name, login or site"
+    /// Ready for typing as soon as it is there.
+    var takesFocus = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -184,6 +186,6 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, 12).frame(height: 34).background(focused ? Theme.text.opacity(0.12) : Theme.fill, in: .capsule)
-        .contentShape(.capsule).onTapGesture { focused = true }
+        .contentShape(.capsule).onTapGesture { focused = true }.onAppear { if takesFocus { focused = true } }
     }
 }

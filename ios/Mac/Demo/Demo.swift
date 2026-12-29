@@ -1,15 +1,18 @@
 import Foundation
+import KeywardDesk
 import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
     static let isOn = UserDefaults.standard.string(forKey: "demo") != nil
+    static let takesHotKey = UserDefaults.standard.bool(forKey: "demoHotKey")
     #else
     static let isOn = false
+    static let takesHotKey = false
     #endif
     static let domain = "app.keyward.mac.demo"
     static let folder = FileManager.default.temporaryDirectory.appending(path: "\(domain)-\(ProcessInfo.processInfo.processIdentifier)")
@@ -47,38 +50,58 @@ extension Demo {
         for (from, to) in [("demoLook", "appearance"), ("demoPalette", "palette")] { if let value = asked.string(forKey: from) { defaults.set(value, forKey: to) } }
     }
 
-    @MainActor static func open(_ model: AppModel, _ desk: Desk) async {
+    @MainActor static func open(_ model: AppModel, _ desk: Desk, _ filler: Filler) async {
         guard isOn, model.phase == .signedOut else { return }
         let asked = UserDefaults.standard, what = asked.string(forKey: "demo")
         let size = (asked.string(forKey: "demoSize") ?? "1180x760").split(separator: "x").compactMap { Double($0) }
         if size.count == 2 {
-            NSApp.windows.first?.setContentSize(NSSize(width: size[0], height: size[1]))
+            NSApp.windows.first(where: MainWindow.isMain)?.setContentSize(NSSize(width: size[0], height: size[1]))
         }
         if what != "signin" {
             do {
                 let vault = try await Vault.createDemo(storage: Shared.storage, email: "anna@example.com", password: "demo", file: Data(items.utf8),
                                                        files: ["Passport": [("passport.pdf", 482_113), ("visa.jpg", 1_920_400)]],
-                                                       organization: "Studio", collection: "Common", shared: ["Figma", "Studio Wi-Fi"], trashed: ["Old forum"])
+                                                       organization: "Studio", collection: "Common", shared: ["Figma", "Studio Wi-Fi"], trashed: ["Old forum"], aged: ["Notion": "2024-05-20T10:00:00.000Z"])
                 await model.signedIn(vault)
             } catch { model.problem = describe(error); return }
             model.offersBiometric = false
             model.space = .all
             if what == "locked" { await model.lockByHand() } else {
-                let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites]
+                let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites,
+                                                         "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
                 if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name.hasPrefix(name) }?.id }
                 if let page = asked.string(forKey: "demoPage").flatMap({ page($0, model) }) { desk.show(page, UUID()) }
                 if asked.bool(forKey: "demoFind") { desk.find() }
                 if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
+                if let name = asked.string(forKey: "demoMerge") {
+                    while desk.safety.health == nil { try? await Task.sleep(for: .milliseconds(50)) }
+                    model.items.first { $0.name.hasPrefix(name) }.map { desk.merge($0.id) }
+                }
             }
         }
-        if let keys = asked.string(forKey: "demoKeys") { await press(keys.split(separator: ",").map(String.init), model, desk) }
+        if asked.bool(forKey: "demoGenerate") { desk.generates = true }
+        if let state = asked.string(forKey: "demoFill") { filler.demo(state) }
+        if let panel = filler.shownWindow, let keys = asked.string(forKey: "demoKeys") { press(keys.split(separator: ",").map(String.init), in: panel, filler) }
+        else if let keys = asked.string(forKey: "demoKeys") { await press(keys.split(separator: ",").map(String.init), model, desk) }
         if let path = asked.string(forKey: "demoShot") {
             try? await Task.sleep(for: .seconds(2))
-            picture(to: URL(fileURLWithPath: path))
+            picture(of: filler.shownWindow, to: URL(fileURLWithPath: path))
             // An open sheet would hold up the usual way out.
             exit(0)
+        }
+    }
+
+    /// Straight into the panel: it is not to take the keyboard from whoever sits here.
+    @MainActor private static func press(_ keys: [String], in panel: NSWindow, _ filler: Filler) {
+        let codes: [String: UInt16] = ["down": 125, "up": 126, "esc": 53, "tab": 48, "return": 36]
+        for key in keys {
+            let word = key.replacing("cmd+", with: "")
+            guard let code = codes[word], let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: key.hasPrefix("cmd+") ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                       windowNumber: panel.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code) else { continue }
+            panel.sendEvent(event)
+            print(key, "| chosen", filler.picker?.item?.name ?? "-", "| mode", filler.picker?.mode.map { "\($0)" } ?? "-", "| phase", filler.flow.phase, "| panel", panel.isVisible)
         }
     }
 
@@ -95,7 +118,7 @@ extension Demo {
             try? await Task.sleep(for: .milliseconds(200))
             let word = key.replacing("cmd+", with: "").replacing("comma", with: ","), command = key.hasPrefix("cmd+")
             let (text, code) = named[word] ?? (word, 0)
-            guard let window = NSApp.windows.first(where: \.isVisible),
+            guard let window = mainWindow,
                   let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { return }
             if command, NSApp.mainMenu?.performKeyEquivalent(with: event) == true { print(key, "taken by the menu", terminator: " ") } else { NSApp.postEvent(event, atStart: false) }
@@ -124,6 +147,7 @@ extension Demo {
         case "look": AnyView(LookSettings())
         case "clipboard": AnyView(ClipboardSettings())
         case "trap": AnyView(TrapSettings())
+        case "filling": AnyView(FillSettings())
         case "generator": AnyView(GeneratorView())
         case "recovery": AnyView(RecoveryCodeView())
         case "twofactor": AnyView(TwoFactorView())
@@ -162,12 +186,14 @@ extension Demo {
         return unsafeBitCast(found, to: Capture.self)(.null, 8, UInt32(shown.windowNumber), 1)?.takeRetainedValue().cropping(to: .infinite).map { NSBitmapImageRep(cgImage: $0) }
     }
 
-    @MainActor private static func picture(to file: URL) {
-        if let window = NSApp.windows.first(where: \.isVisible), let seen = screen(window) {
+    @MainActor private static var mainWindow: NSWindow? { NSApp.windows.first { $0.isVisible && MainWindow.isMain($0) } }
+
+    @MainActor private static func picture(of asked: NSWindow?, to file: URL) {
+        if let window = asked ?? mainWindow, let seen = screen(window) {
             try? seen.representation(using: .png, properties: [:])?.write(to: file)
             return
         }
-        guard let window = NSApp.windows.first(where: \.isVisible), let view = (window.attachedSheet ?? window).contentView?.superview,
+        guard let window = asked ?? mainWindow, let view = (window.attachedSheet ?? window).contentView?.superview,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
         if CommandLine.arguments.contains("-demoTree") { tree(view, 0) }
@@ -175,15 +201,26 @@ extension Demo {
         try? bitmap.representation(using: .png, properties: [:])?.write(to: file)
     }
 
+    /// The month so many months from now, for cards that run out: an invented one must not get old.
+    private static func month(_ ahead: Int) -> String {
+        let date = Calendar(identifier: .gregorian).date(byAdding: .month, value: ahead, to: .now) ?? .now
+        let parts = Calendar(identifier: .gregorian).dateComponents([.month, .year], from: date)
+        return "\"expMonth\":\"\(parts.month ?? 1)\",\"expYear\":\"\(parts.year ?? 2030)\""
+    }
+
     private static let items = """
     {"folders":[{"id":"h","name":"Home"},{"id":"w","name":"Work"},{"id":"t","name":"Travel"}],"items":[
     {"type":1,"name":"GitHub","favorite":true,"folderId":"w","notes":"The recovery codes are in the safe.","login":{"username":"anna-dev","password":"mR7#kv2!Qz9pLw","totp":"JBSWY3DPEHPK3PXP","uris":[{"uri":"https://github.com"},{"uri":"https://gist.github.com"}]},"fields":[{"type":0,"name":"Team","value":"Platform"},{"type":1,"name":"Token","value":"example-token-1234"}],"passwordHistory":[{"password":"old-password-1","lastUsedDate":"2026-03-04T10:00:00.000Z"}]},
     {"type":1,"name":"Google","favorite":true,"folderId":"h","login":{"username":"anna@example.com","password":"tidal-Copper-94-lantern","totp":"GEZDGNBVGY3TQOJQ","uris":[{"uri":"https://accounts.google.com"}]}},
-    {"type":1,"name":"Spotify","folderId":"h","login":{"username":"anna@example.com","password":"password1","uris":[{"uri":"https://spotify.com"}]}},
+    {"type":1,"name":"Spotify","folderId":"h","login":{"username":"anna@example.com","password":"kitten12","uris":[{"uri":"https://spotify.com"}]}},
     {"type":1,"name":"Netflix","folderId":"h","login":{"username":"anna@example.com","password":"Vq8-river-stone","uris":[{"uri":"https://netflix.com"}]}},
     {"type":1,"name":"Notion","folderId":"w","login":{"username":"anna@example.com","password":"k2N!paperplane77","uris":[{"uri":"https://notion.so"}]}},
     {"type":1,"name":"Booking","folderId":"t","reprompt":1,"login":{"username":"anna@example.com","password":"harbor-Lamp-20","uris":[{"uri":"https://booking.com"}]},"notes":"Loyalty number inside."},
     {"type":3,"name":"Visa Gold","folderId":"h","card":{"cardholderName":"ANNA EXAMPLE","brand":"Visa","number":"4111111111111111","expMonth":"8","expYear":"2030","code":"123"}},
+    {"type":3,"name":"Travel card","folderId":"t","card":{"cardholderName":"ANNA EXAMPLE","brand":"Mastercard","number":"5555555555554444",\(month(2)),"code":"456"}},
+    {"type":3,"name":"Old debit card","card":{"cardholderName":"ANNA EXAMPLE","brand":"Visa","number":"4012888888881881",\(month(-5)),"code":"789"}},
+    {"type":1,"name":"Airbnb","folderId":"t","login":{"username":"anna@example.com","password":"kitten12","uris":[{"uri":"https://airbnb.com"}]}},
+    {"type":1,"name":"GitHub (from the browser)","notes":"Work account.","login":{"username":"anna-dev","password":"older-Pass-word-55","uris":[{"uri":"https://github.com/login"}]},"fields":[{"type":0,"name":"Team","value":"Core"},{"type":1,"name":"Deploy key","value":"example-deploy-77"}]},
     {"type":4,"name":"Passport","folderId":"t","identity":{"firstName":"Anna","lastName":"Example","passportNumber":"X0000000","email":"anna@example.com","phone":"+1 555 0100","city":"Springfield","country":"US"}},
     {"type":2,"name":"Alarm at home","folderId":"h","notes":"Panel by the door. Thirty seconds to type the code.","secureNote":{"type":0}},
     {"type":5,"name":"Home server","folderId":"w","sshKey":{"privateKey":"not a real key","publicKey":"ssh-ed25519 AAAAexample anna@example","keyFingerprint":"SHA256:example"}},
