@@ -9,6 +9,20 @@ public protocol PluginRoad: Sendable {
     func call(_ op: String, _ payload: JSON, fill: ScreenFill?) async throws -> JSON
 }
 
+/// Why the road itself did not carry a request there and back.
+public enum RoadFault: Error, Hashable, Sendable {
+    /// Nothing of it reached the daemon: it surely was not carried out.
+    case notSent(PluginText)
+    /// It was sent and no answer came: it may have been carried out.
+    case lost(PluginText)
+
+    public var text: PluginText {
+        switch self {
+        case .notSent(let text), .lost(let text): text
+        }
+    }
+}
+
 /// A link's two lanes: a long wait for output does not hold the keystrokes behind it.
 public enum Lane: String, Codable, CodingKeyRepresentable, Sendable { case input, output }
 
@@ -16,6 +30,9 @@ public enum Lane: String, Codable, CodingKeyRepresentable, Sendable { case input
 public struct PluginRefusal: Error, Hashable, Sendable {
     public let message: String
     public init(_ message: String) { self.message = message }
+
+    /// The code alone, or the sentence's first word.
+    public var code: String { String(message.prefix { $0 != " " }) }
 
     /// The code and its arguments as a text to look up, or the sentence as it is.
     public var text: PluginText {
@@ -35,11 +52,15 @@ public enum LinkFault: Error, Hashable, Sendable {
     case broken
     /// The answer opened and is not what was asked for; where, as a path of keys.
     case unreadable(String)
+    /// An action was sent and its answer is lost: whether it was carried out is not known, and it was not sent again.
+    /// Read the screen anew and let the person decide.
+    case uncertain
 
     public var text: PluginText {
         switch self {
         case .closed, .broken: .key("err.channelFailed")
         case .unreadable: .key("err.answerUnreadable")
+        case .uncertain: .key("err.actionUncertain")
         }
     }
 }

@@ -42,6 +42,7 @@ extension Error {
         switch self {
         case let e as PluginRefusal: e.text
         case let e as LinkFault: e.text
+        case let e as RoadFault: e.text
         case let e as PlacesFault: .raw(e.description)
         default: .raw(localizedDescription)
         }

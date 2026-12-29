@@ -16,6 +16,10 @@ private actor FakePlugin: PluginRoad {
     func answers(_ answer: @escaping @Sendable (JSON) async -> JSON) { self.answer = answer }
     func spoils(_ times: Int = 1, _ spoil: @escaping @Sendable (JSON) throws -> JSON) { (self.spoil, spoils) = (spoil, times) }
     func lock() { links = [:] }
+    /// Faults before a request is opened, and after its work is done.
+    private var fails: [any Error] = [], losesAnswer: [any Error] = []
+    func fails(_ faults: [any Error]) { fails = faults }
+    func losesAnswers(_ faults: [any Error]) { losesAnswer = faults }
 
     func call(_ op: String, _ payload: JSON, fill: ScreenFill?) async throws -> JSON {
         switch op {
@@ -36,17 +40,22 @@ private actor FakePlugin: PluginRoad {
             return ["link": .string("link\(made)"), "public": .string(plugin.base64EncodedString())]
         case "ui":
             let id = payload["link"].text ?? "", lane = payload["lane"].text ?? ""
-            guard var link = links[id] else { throw PluginRefusal("err.linkGone") }
+            if let fault = fails.popLast() { throw fault }
+            guard var link = links[id] else { throw PluginRefusal("err.linkNotOpened") }
             let n = link.opened[lane, default: 0]
             let nonce = Data(count: 4) + withUnsafeBytes(of: n.bigEndian) { Data($0) }
             let bytes = Data(base64Encoded: payload["sealed"].text ?? "") ?? Data()
             guard let plain = try? AES.GCM.open(.init(combined: nonce + bytes), using: link.keys["page to plugin \(lane)"]!, authenticating: Data(lane.utf8))
-            else { throw PluginRefusal("err.channelFailed") }
+            else { throw PluginRefusal("err.linkNotOpened") }
             link.opened[lane] = n + 1
             links[id] = link
             let request = try JSONDecoder().decode(JSON.self, from: plain)
             carried.append(request)
             let said = try await answer(request).data()
+            if let fault = losesAnswer.popLast() {
+                links[id] = nil
+                throw fault
+            }
             let box = try AES.GCM.seal(said, using: link.keys["plugin to page \(lane)"]!, nonce: .init(data: nonce), authenticating: Data(lane.utf8))
             let sealed: JSON = ["sealed": .string((box.ciphertext + box.tag).base64EncodedString())]
             guard spoils > 0 else { return sealed }
@@ -155,12 +164,45 @@ private actor FakePlugin: PluginRoad {
         let road = SealedScreens(road: plugin)
         await plugin.answers { _ in ["body": []] }
         await plugin.spoils { _ in ["sealed": "AAAA"] }
-        await #expect(throws: LinkFault.broken) { try await road.act("delete") }
+        await #expect(throws: LinkFault.uncertain) { try await road.act("delete") }
         #expect(await plugin.carried.count == 1)
         // A screen may be asked again, and the broken link is not used for it.
         await plugin.spoils { _ in ["plain": "in the clear"] }
         _ = try await road.view("")
         #expect(await plugin.made == 3)
+    }
+
+    /// Locked while it was at work, dead, silent, or the daemon gone with the answer: it may have been carried out.
+    @Test(arguments: [PluginRefusal("err.linkGone"), PluginRefusal("err.channelFailed"), PluginRefusal(#"err.pluginSilent {"plugin":"kube"}"#),
+                      PluginRefusal("Broken pipe"), RoadFault.lost(.key("err.x"))] as [any Error])
+    func anActionThatMayHaveRunIsNeverSentAgain(_ fault: any Error) async throws {
+        let plugin = FakePlugin()
+        await plugin.answers { _ in [:] }
+        let road = SealedScreens(road: plugin)
+        await plugin.losesAnswers([fault])
+        await #expect(throws: LinkFault.uncertain) { try await road.act("delete") }
+        #expect(await plugin.carried.count == 1)
+        // A screen is asked again by itself: reading twice is harmless.
+        await plugin.answers { _ in ["body": []] }
+        await plugin.losesAnswers([fault])
+        _ = try await road.view("")
+        #expect(await plugin.carried.count == 3)
+    }
+
+    @Test func anActionThatSurelyDidNotRunIsSentOnceMore() async throws {
+        let plugin = FakePlugin()
+        await plugin.answers { _ in [:] }
+        let road = SealedScreens(road: plugin)
+        let unsent = RoadFault.notSent(.key("err.x"))
+        await plugin.fails([unsent])
+        _ = try await road.act("delete")
+        #expect(await plugin.carried.count == 1)
+        await plugin.fails([unsent, unsent])
+        await #expect(throws: unsent) { try await road.act("delete") }
+        // The daemon's word before the plugin was asked is passed on as it is.
+        await plugin.fails([PluginRefusal(#"err.pluginDisabled {"plugin":"kube"}"#)])
+        await #expect(throws: PluginRefusal.self) { try await road.act("delete") }
+        #expect(await plugin.carried.count == 1)
     }
 
     @Test func aFailedDecryptionEndsTheLinkAndTheKeysGo() async throws {
