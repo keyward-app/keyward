@@ -849,10 +849,10 @@ fn cli_may(req: &Request) -> Admit {
 
 /// What the native Mac app may ask for.
 ///
-/// It has a vault of its own and shows the daemon's plugins; an item, its
-/// value, an export, an installation are not among the things it comes for.
-/// The plugins are reached through their declared screens alone: `ui_link` and
-/// `ui`, sealed between the app and the plugin.
+/// It has a vault of its own, shows the daemon's plugins and manages them, the
+/// browsers and the daemon's rules; an item, its value, an export are not among
+/// the things it comes for. The plugins are reached through their declared
+/// screens alone: `ui_link` and `ui`, sealed between the app and the plugin.
 fn mac_may(req: &Request) -> Admit {
     match req {
         Request::Ping
