@@ -1065,6 +1065,24 @@ fn guard_with(
     }
 }
 
+/// Puts an item's values where the caller asked and says whose they are.
+///
+/// The mark is written last and by the daemon alone: whatever the caller put
+/// under that name is replaced, so a plugin can rely on it when it decides
+/// which server the values may go to.
+fn fill(
+    payload: &mut serde_json::Value,
+    into: String,
+    values: Vec<serde_json::Value>,
+    entry_id: &str,
+    fields: &[String],
+) -> anyhow::Result<()> {
+    let map = payload.as_object_mut().ok_or_else(|| keyward_core::fault!("err.pluginPayloadNotObject"))?;
+    map.insert(into, serde_json::Value::Array(values));
+    map.insert("filled_from".into(), serde_json::json!({ "entry_id": entry_id, "fields": fields }));
+    Ok(())
+}
+
 /// The lock on one particular field of an item.
 ///
 /// Private ssh keys and fields under `reprompt` ask the sensor every time: the
@@ -2298,11 +2316,8 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
                     Err(e) => return Response::error(e),
                 }
             }
-            match payload.as_object_mut() {
-                Some(map) => {
-                    map.insert(into, serde_json::Value::Array(values));
-                }
-                None => return Response::error(keyward_core::fault!("err.pluginPayloadNotObject")),
+            if let Err(e) = fill(&mut payload, into, values, &entry_id, &fields) {
+                return Response::error(e);
             }
             crate::plugins::call(shared, &plugin, &action, payload, peer).await
         }
@@ -3112,7 +3127,7 @@ mod tests {
         ASKED.store(0, Ordering::Relaxed);
         let start = Instant::now();
         let mut window = None;
-        let mut ask = |peer: &Peer, window: &mut Option<Instant>| {
+        let ask = |peer: &Peer, window: &mut Option<Instant>| {
             guard_with(peer, "touch.passwordToApp", false, 300, ASK_ALWAYS, FOREIGN, start, window, touched).unwrap();
             ASKED.load(Ordering::Relaxed)
         };
@@ -3418,5 +3433,20 @@ mod tests {
         handle(Request::SwitchAccount { id: other_id }, &shared, &app).await;
         let st = shared.lock().await;
         assert!(st.new_phrase.is_none(), "switching account must drop the pending phrase");
+    }
+
+    #[test]
+    fn filled_values_say_whose_they_are_and_the_caller_cannot() {
+        use serde_json::json;
+        let mine = json!({ "entry_id": "a", "fields": ["share 1"] });
+        for (payload, into) in [
+            (json!({ "filled_from": { "entry_id": "forged" } }), "shares"),
+            (json!({}), "filled_from"),
+        ] {
+            let mut payload = payload;
+            fill(&mut payload, into.into(), vec![json!("s1")], "a", &["share 1".into()]).unwrap();
+            assert_eq!(payload["filled_from"], mine);
+        }
+        assert!(fill(&mut json!([]), "shares".into(), vec![], "a", &[]).is_err());
     }
 }
