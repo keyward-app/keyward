@@ -771,12 +771,12 @@
         }
       }
     },
-    "The server sent a code to %@. After the change you sign in with this address; the master password stays the same.": {
+    "If the server sends mail, a code has come to %@. A server without mail does not check it: type any digits then. After the change you sign in with this address; the master password stays the same.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер отправил код на %@. После смены вы входите с этим адресом, мастер-пароль остаётся прежним."
+            "value": "Если сервер отправляет почту, на %@ пришёл код. Сервер без почты его не проверяет: тогда введите любые цифры. После смены вы входите с этим адресом, мастер-пароль остаётся прежним."
           }
         }
       }
@@ -791,22 +791,32 @@
         }
       }
     },
-    "The server sends a code to the new address. Nothing changes until you type it in.": {
+    "A server that sends mail sends a code to the new address. Not every server does, so check the address yourself: you sign in with it from then on.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сервер отправит код на новый адрес. Пока вы его не введёте, ничего не изменится."
+            "value": "Если сервер отправляет почту, на новый адрес придёт код. Так делает не каждый сервер, поэтому проверьте адрес сами: дальше вы входите с ним."
           }
         }
       }
     },
-    "Send the code": {
+    "New email once more": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отправить код"
+            "value": "Новая почта ещё раз"
+          }
+        }
+      }
+    },
+    "The addresses do not match": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адреса не совпадают"
           }
         }
       }
@@ -831,12 +841,12 @@
         }
       }
     },
-    "The session has ended. Sign in with the new address and the same master password.": {
+    "The session has ended. Sign in with %@ and the same master password.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сеанс завершён. Войдите с новым адресом и прежним мастер-паролем."
+            "value": "Сеанс завершён. Войдите с адресом %@ и прежним мастер-паролем."
           }
         }
       }
@@ -2307,12 +2317,12 @@
         }
       }
     },
-    "A table for other apps. SSH keys, passkeys, old passwords and the data of cards and identities do not fit into it: of cards and identities only the name, the notes and your own fields go in. For a full copy take JSON.": {
+    "A table for other password managers. Left out: items of organizations, the trash, attachments, SSH keys, passkeys, old passwords and what is on cards and in identities. Hidden fields become plain ones. Do not open it in a spreadsheet: a value may run there as a formula. JSON keeps more.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Таблица для других программ. Ключи SSH, ключи доступа, прежние пароли и данные карт и личных данных в неё не помещаются: от карт и личных данных попадут только название, заметки и свои поля. Для полной копии возьмите JSON."
+            "value": "Таблица для других менеджеров паролей. Не войдут: записи организаций, корзина, вложения, SSH-ключи, ключи доступа, старые пароли и данные карт и удостоверений. Скрытые поля станут обычными. Не открывайте файл в электронной таблице: значение может сработать там как формула. JSON сохраняет больше."
           }
         }
       }
@@ -4703,7 +4713,7 @@
               "mac": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "The vault, the PIN and biometrics are erased from this Mac; you sign in with the master password."
+                  "value": "When keyward is started anew, the vault, the PIN and biometrics are erased from this Mac; you sign in with the master password. Sleep and a locked screen only lock the vault."
                 }
               },
               "other": {
@@ -4721,7 +4731,7 @@
               "mac": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем."
+                  "value": "При новом запуске keyward хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем. Сон и блокировка экрана только закрывают хранилище."
                 }
               },
               "other": {
@@ -5435,12 +5445,22 @@
         }
       }
     },
-    "Never, only when the app closes": {
+    "Never by time": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Никогда, только при закрытии приложения"
+            "value": "Никогда по времени"
+          }
+        }
+      }
+    },
+    "The vault still locks when the Mac sleeps, its screen is locked, another person takes it, or keyward quits.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище всё равно закрывается, когда Mac засыпает, экран блокируется, входит другой пользователь или keyward завершается."
           }
         }
       }
@@ -7035,6 +7055,16 @@
         }
       }
     },
+    "Delete the collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить коллекцию"
+          }
+        }
+      }
+    },
     "At first only you have access. Give it to others in the list of members.": {
       "localizations": {
         "ru": {
@@ -7065,12 +7095,12 @@
         }
       }
     },
-    "“%@” is deleted for everyone with all its items, %lld, past the trash. This cannot be undone. What is still needed has to be moved out first.": {
+    "“%@” is deleted for everyone with all its items, %lld, past the trash. Items that do not open here and those added in the meantime go too. This cannot be undone: move out first what is still needed.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "«%@» удаляется у всех вместе со всеми записями (%lld), минуя корзину. Отменить это нельзя. Что ещё нужно, сначала перенесите."
+            "value": "«%@» удаляется у всех вместе со всеми записями (%lld), минуя корзину. Записи, которые здесь не открылись, и добавленные за это время тоже удалятся. Отменить это нельзя: сначала перенесите то, что ещё нужно."
           }
         }
       }

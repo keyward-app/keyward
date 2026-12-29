@@ -66,6 +66,7 @@ struct OrganizationView: View {
     @State private var leaving = false
     @State private var naming: CollectionNaming?
     @State private var dropping: Snapshot.Named?
+    @State private var erasing: Snapshot.Named?
 
     private var collections: [Snapshot.Named] { model.snapshot?.collections.filter { $0.organizationID == id } ?? [] }
     private var byEmail: Bool { model.vault?.invitations == .email }
@@ -114,9 +115,9 @@ struct OrganizationView: View {
             Button("Cancel", role: .cancel) {}
         } message: { collection in
             let inside = model.snapshot?.items.filter { $0.collectionIDs.contains(collection.id) } ?? []
-            if byEmail { Text("“\(collection.name)” goes, its items stay in the organization. Those in no other collection, \(inside.count { $0.collectionIDs.count == 1 }), are then seen only by the owner and administrators.") }
-            else { Text("“\(collection.name)” is deleted for everyone with all its items, \(inside.count), past the trash. This cannot be undone. What is still needed has to be moved out first.") }
+            Text("“\(collection.name)” goes, its items stay in the organization. Those in no other collection, \(inside.count { $0.collectionIDs.count == 1 }), are then seen only by the owner and administrators.")
         }
+        .sheet(item: $erasing, onDismiss: { Task { await load() } }) { EraseCollection(organizationID: id, collection: $0) }
         .confirmationDialog("Leave the organization?", isPresented: $leaving, titleVisibility: .visible) {
             if let me = sharing?.me { Button("Leave", role: .destructive) { run { try await $0.remove(me, from: id) } } }
         } message: { Text("Its items disappear from your devices. Only a new invitation brings you back.") }
@@ -143,7 +144,7 @@ struct OrganizationView: View {
 
     @ViewBuilder private func actions(_ collection: Snapshot.Named, deletable: Bool) -> some View {
         if collection.isRenamable { Button("Rename", image: .pencil) { naming = CollectionNaming(collection: collection) } }
-        if deletable { Button("Delete", image: .trash, role: .destructive) { dropping = collection } }
+        if deletable { Button("Delete", image: .trash, role: .destructive) { if byEmail { dropping = collection } else { erasing = collection } } }
     }
 
     /// Members, invitations and those who wait.
@@ -222,6 +223,45 @@ struct OrganizationView: View {
             do { try await model.write(work); await load() } catch { let refused = Failure(error); await load(); failure = refused }
             busy = false
         }
+    }
+}
+
+/// On keyward's own server the items go with their collection, so they are counted as the server has them now.
+struct EraseCollection: View {
+    let organizationID: String
+    let collection: Snapshot.Named
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var count: Int?
+    @State private var failure: Failure?
+
+    var body: some View {
+        if let count {
+            ErasingView(title: "Delete the collection", text: "“\(collection.name)” is deleted for everyone with all its items, \(count), past the trash. Items that do not open here and those added in the meantime go too. This cannot be undone: move out first what is still needed.") { password in
+                guard let vault = model.vault else { throw VaultError.locked }
+                try await vault.check(password: password)
+                try await model.write(in: vault) { try await $0.deleteCollection(collection.id, in: organizationID) }
+            }
+        } else {
+            NavigationStack {
+                Panels {
+                    Section {
+                        if let failure { FailureCard(failure: failure).bare() } else { HStack { Spacer(); ProgressView(); Spacer() }.bare() }
+                    }
+                }
+                .page().spokenTitle("Delete the collection").navigationBarTitleDisplayMode(.inline)
+                .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            }
+            .task { await look() }
+        }
+    }
+
+    private func look() async {
+        do {
+            try await model.write { try await $0.sync() }
+            guard let snapshot = model.snapshot, snapshot.collections.contains(where: { $0.id == collection.id }) else { return dismiss() }
+            count = snapshot.items.count { $0.collectionIDs.contains(collection.id) }
+        } catch { if !Task.isCancelled { failure = Failure(error) } }
     }
 }
 

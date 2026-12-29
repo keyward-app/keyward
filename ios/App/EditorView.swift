@@ -6,6 +6,7 @@ struct EditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
+    @State private var making: Task<Void, Never>?
     @State private var error: Failure?
     @State private var scanning = false
     @State private var generating = false
@@ -18,7 +19,7 @@ struct EditorView: View {
                     Field(title: "Name", text: $draft.name, boxed: false)
                     if draft.kind != .sshKey { ForEach(names.filter { !["password", "totp"].contains($0) }, id: \.self) { input($0, clears: true) } }
                 }
-                if draft.kind == .sshKey { SSHKeySections(draft: $draft, error: $error) }
+                if draft.kind == .sshKey { SSHKeySections(draft: $draft, error: $error, making: $making) }
                 if names.contains("password") {
                     Section {
                         input("password")
@@ -59,13 +60,14 @@ struct EditorView: View {
             .bar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if busy { ProgressView() } else { Button("Save", action: save).disabled(draft.name.isEmpty || draft.kind == .sshKey && draft.original == nil && draft.values["privateKey"]?.isEmpty != false) }
+                    if busy { ProgressView() } else { Button("Save", action: save).disabled(making != nil || draft.name.isEmpty || draft.kind == .sshKey && draft.original == nil && draft.values["privateKey"]?.isEmpty != false) }
                 }
             }
             .sheet(isPresented: $scanning) { ScannerView { draft.values["totp"] = $0 } }
             .sheet(isPresented: $generating) { NavigationStack { GeneratorView { draft.values["password"] = $0 } } }
         }
         .interactiveDismissDisabled()
+        .onDisappear { making?.cancel(); making = nil }
     }
 
     private func more(_ title: LocalizedStringKey, _ icon: String, _ count: Int, @ViewBuilder _ form: @escaping () -> some View) -> some View {

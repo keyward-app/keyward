@@ -162,6 +162,7 @@ extension Demo {
         case "organization": model.snapshot?.organizations.first.map { AnyView(OrganizationView(id: $0.id, deleting: .constant(nil))) }
         case "collection-new": AnyView(NameCollection(organizationID: "", collection: nil))
         case "collection-rename": model.snapshot?.collections.first.map { AnyView(NameCollection(organizationID: $0.organizationID ?? "", collection: $0)) }
+        case "collection-delete": model.snapshot?.collections.first.map { AnyView(EraseCollection(organizationID: $0.organizationID ?? "", collection: $0)) }
         case "email": AnyView(ChangeEmailView())
         case "email-code": AnyView(ChangeEmailView(asked: "new@example.com"))
         case "purge": AnyView(PurgeView())

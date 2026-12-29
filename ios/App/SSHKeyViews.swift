@@ -5,7 +5,8 @@ import SwiftUI
 struct SSHKeySections: View {
     @Binding var draft: ItemDraft
     @Binding var error: Failure?
-    @State private var busy = false
+    /// Held by the form: it does not save meanwhile, and stops this when it closes.
+    @Binding var making: Task<Void, Never>?
     @State private var importing = false
 
     private func value(_ name: String) -> String { draft.values[name] ?? "" }
@@ -22,13 +23,13 @@ struct SSHKeySections: View {
         }
         Section {
             Button { make(.ed25519) } label: { Label("Make an Ed25519 key", image: "key.horizontal") }
-            Button { make(.rsa4096) } label: { HStack { Label("Make an RSA 4096 key", image: "key.horizontal"); if busy { Spacer(); ProgressView() } } }
+            Button { make(.rsa4096) } label: { HStack { Label("Make an RSA 4096 key", image: "key.horizontal"); if making != nil { Spacer(); ProgressView() } } }
             Button { importing = true } label: { Label("Import a private key", image: "square.and.arrow.down") }
             if !value("privateKey").isEmpty, value("publicKey").isEmpty || value("keyFingerprint").isEmpty {
                 Button { take { [text = value("privateKey")] in try SSHKey.read(text) } } label: { Label("Work out the public key", image: "arrow.clockwise") }
             }
         } footer: { Text("Ed25519 is short and suits almost every server. RSA is for old ones.") }
-        .disabled(busy)
+        .disabled(making != nil)
         .sheet(isPresented: $importing) { ImportSSHKey { put($0) } }
     }
 
@@ -43,10 +44,12 @@ struct SSHKeySections: View {
     private func make(_ algorithm: SSHKey.Algorithm) { take { [name = draft.name] in try SSHKey.generate(algorithm, comment: name) } }
 
     private func take(_ work: @escaping @Sendable () throws -> SSHKey) {
-        busy = true; error = nil
-        Task {
-            do { put(try await Task.detached(operation: work).value) } catch { self.error = Failure(error) }
-            busy = false
+        error = nil
+        making = Task {
+            let made = await Task.detached(operation: work).result
+            guard !Task.isCancelled else { return }
+            do { put(try made.get()) } catch { self.error = Failure(error) }
+            making = nil
         }
     }
 

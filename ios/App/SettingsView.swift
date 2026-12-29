@@ -142,7 +142,7 @@ struct UnlockingSettings: View {
                     Text("1 hour").tag(3600.0)
                     Text("4 hours").tag(14400.0)
                     #if os(macOS)
-                    Text("Never, only when the app closes").tag(-1.0)
+                    Text("Never by time").tag(-1.0)
                     #else
                     Text("When the app closes").tag(-1.0)
                     #endif
@@ -152,7 +152,13 @@ struct UnlockingSettings: View {
                     Text("Sign out").tag(true)
                 } label: { Label("When it is out", image: "hourglass.bottomhalf.filled") }
             } footer: {
-                if !signsOut { Text("Only for \(model.account?.email ?? "").") }
+                #if os(macOS)
+                let staysOpen = !signsOut && lockSeconds < 0
+                #else
+                let staysOpen = false
+                #endif
+                if staysOpen { Text("The vault still locks when the Mac sleeps, its screen is locked, another person takes it, or keyward quits.") }
+                else if !signsOut { Text("Only for \(model.account?.email ?? "").") }
                 else if lockSeconds < 0 { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.") }
                 else { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password.") }
             }

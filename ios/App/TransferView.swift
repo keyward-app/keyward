@@ -57,7 +57,7 @@ struct ExportView: View {
                     Text(verbatim: "CSV").tag(true)
                 }
             } footer: {
-                if table { Text("A table for other apps. SSH keys, passkeys, old passwords and the data of cards and identities do not fit into it: of cards and identities only the name, the notes and your own fields go in. For a full copy take JSON.") }
+                if table { Text("A table for other password managers. Left out: items of organizations, the trash, attachments, SSH keys, passkeys, old passwords and what is on cards and in identities. Hidden fields become plain ones. Do not open it in a spreadsheet: a value may run there as a formula. JSON keeps more.") }
             }
             Section {
                 if !table { Toggle(isOn: $lock) { Label("Lock with a password", image: "lock.doc") } }

@@ -638,6 +638,7 @@ struct RecoveryCodeView: View {
 struct ChangeEmailView: View {
     @Environment(AppModel.self) private var model
     @State private var email = ""
+    @State private var again = ""
     @State private var password = ""
     @State private var code = ""
     /// The address the code went to.
@@ -645,38 +646,44 @@ struct ChangeEmailView: View {
     @State private var busy = false
     @State private var failure: Failure?
     @State private var refusal = 0
-    @State private var doneAlert = false
 
     var body: some View {
         Panels {
             if let asked {
                 Section {
                     TextField("Code from the letter", text: $code).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
-                } footer: { Text("The server sent a code to \(asked). After the change you sign in with this address; the master password stays the same.") }
+                } footer: { Text("If the server sends mail, a code has come to \(asked). A server without mail does not check it: type any digits then. After the change you sign in with this address; the master password stays the same.") }
             } else {
                 Section {
                     TextField("New email", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
+                    TextField("New email once more", text: $again).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
                     SecureField("Master password", text: $password).textContentType(.password).disabled(busy)
-                } footer: { Text("The server sends a code to the new address. Nothing changes until you type it in.") }
+                } footer: { Text("A server that sends mail sends a code to the new address. Not every server does, so check the address yourself: you sign in with it from then on.") }
             }
             if let failure {
                 Section { FailureCard(failure: failure).bare() }
             }
             Section {
-                PrimaryButton(title: asked == nil ? "Send the code" : "Change the email", busy: busy) { Task { await submit() } }
-                    .bare().disabled(asked == nil ? typed.isEmpty || password.isEmpty : code.isEmpty)
+                PrimaryButton(title: asked == nil ? "Continue" : "Change the email", busy: busy) { Task { await submit() } }
+                    .bare().disabled(asked == nil ? typed.isEmpty || again.isEmpty || password.isEmpty : code.isEmpty)
                 if asked != nil { Button("Another address") { (asked, code, failure) = (nil, "", nil) }.disabled(busy) }
             }
         }
         .listSectionSpacing(.compact)
         .page().spokenTitle("Change the email").navigationBarTitleDisplayMode(.inline)
         .refused(refusal)
-        .alert("Email changed", isPresented: $doneAlert) {
-            Button("Sign in") { Task { await model.signOut() } }
-        } message: { Text("The session has ended. Sign in with the new address and the same master password.") }
     }
 
-    private var typed: String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    private var typed: String { Self.plain(email) }
+    private static func plain(_ email: String) -> String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    /// The server may have accepted before the answer was lost.
+    private static func isUncertain(_ error: any Error) -> Bool {
+        switch error {
+        case APIError.unreachable, APIError.unreadable, APIError.status(500...): true
+        default: false
+        }
+    }
 
     private func submit() async {
         guard let vault = model.vault else { return }
@@ -685,18 +692,19 @@ struct ChangeEmailView: View {
         do {
             if let asked {
                 try await vault.changeEmail(to: asked, code: code, password: password)
-                model.keyChanged()
                 password = ""
-                doneAlert = true
+                await model.emailChanged(to: asked)
             } else if !typed.contains("@") {
                 refuse(Failure(title: String(spoken: "This is not an email address"), text: ""))
+            } else if typed != Self.plain(again) {
+                refuse(Failure(title: String(spoken: "The addresses do not match"), text: ""))
             } else if typed == model.account?.email.lowercased() {
                 refuse(Failure(title: String(spoken: "This is the address you have now"), text: ""))
             } else {
                 try await vault.requestEmailChange(to: typed, password: password)
                 asked = typed
             }
-        } catch APIError.unreachable where asked != nil {
+        } catch where asked != nil && Self.isUncertain(error) {
             refuse(Failure(title: String(spoken: "The server does not answer"), text: String(spoken: "The address may have changed all the same. If the old one no longer signs you in, use the new one with the same master password."), icon: "wifi.exclamationmark"))
         } catch { refuse(Failure(error)) }
     }
@@ -744,7 +752,7 @@ private struct DeleteAccountRow: View {
 }
 
 /// What cannot be undone asks for the master password and a typed word.
-private struct ErasingView: View {
+struct ErasingView: View {
     let title: String.LocalizationValue
     let text: LocalizedStringKey
     let erase: (String) async throws -> Void
