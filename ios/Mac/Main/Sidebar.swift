@@ -143,7 +143,8 @@ private struct SidebarRow: View {
             HStack(spacing: 10) {
                 Image(decorative: icon ?? section.icon ?? section.place?.icon ?? "folder").foregroundStyle(chosen ? Theme.mainOn : Theme.accent).frame(width: 20)
                 (name.map { Text(verbatim: $0) } ?? section.short).fontWeight(chosen ? .medium : .regular).lineLimit(1)
-                Spacer(minLength: 0)
+                    // Not a spacer: it would take the gap of the row twice.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if isOff { Text("Off").font(.kwSmall).foregroundStyle(chosen ? Theme.mainDim : Theme.dim) }
                 if let level { Image(level.sign).foregroundStyle(level == .critical ? (chosen ? Theme.mainRose : Theme.rose) : chosen ? Theme.mainOn : Theme.text).accessibilityLabel(level == .critical ? Text("Critical") : Text("Needs attention")) }
                 if count > 0 { (guessed ? Text(verbatim: "≈") + Text(count, format: .number) : Text(count, format: .number)).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? AnyShapeStyle(Theme.mainDim) : AnyShapeStyle(.secondary)) }
