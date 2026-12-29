@@ -3,7 +3,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -67,7 +67,7 @@ extension Demo {
                 let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites]
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
-                if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name == name }?.id }
+                if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name.hasPrefix(name) }?.id }
                 if let page = asked.string(forKey: "demoPage").flatMap({ page($0, model) }) { desk.show(page, UUID()) }
                 if asked.bool(forKey: "demoFind") { desk.find() }
                 if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
