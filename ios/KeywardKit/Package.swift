@@ -1,4 +1,5 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
 
 let package = Package(
@@ -33,3 +34,19 @@ let package = Package(
         .testTarget(name: "KeywardPluginsTests", dependencies: ["KeywardPlugins", "KeywardKit"], exclude: ["Tools"], resources: [.copy("Fixtures")]),
     ]
 )
+
+// The road to keyward's daemon, for the Mac app only. Its library is built by scripts/mac-daemon-xcframework.sh; without
+// it the package is as it was, so that iOS needs neither the script nor the library.
+if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Frameworks/Daemonffi.xcframework") {
+    package.products.append(.library(name: "KeywardDaemon", targets: ["KeywardDaemon"]))
+    package.targets += [
+        .binaryTarget(name: "daemonffiFFI", path: "Frameworks/Daemonffi.xcframework"),
+        .target(name: "KeywardDaemon", dependencies: [
+            .target(name: "daemonffiFFI", condition: .when(platforms: [.macOS])), "KeywardKit", "KeywardPlugins",
+        ], linkerSettings: [.linkedFramework("Security", .when(platforms: [.macOS])), .linkedFramework("AppKit", .when(platforms: [.macOS]))]),
+        // KeywardKdbx too: both Rust libraries in one program is what the app links.
+        .testTarget(name: "KeywardDaemonTests", dependencies: ["KeywardDaemon", "KeywardKdbx", "KeywardKit", "KeywardPlugins"]),
+        // The signed client of scripts/mac-daemon-stand.sh. No product: the app does not carry it.
+        .executableTarget(name: "daemon-stand", dependencies: ["KeywardDaemon", "KeywardKdbx", "KeywardKit", "KeywardPlugins"], path: "Tools/daemon-stand"),
+    ]
+}
