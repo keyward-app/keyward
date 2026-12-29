@@ -232,7 +232,7 @@ struct SignInView: View {
         failure = nil
         mismatch = false
         // The keyboard would cover the answer.
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Platform.hideKeyboard()
         Task {
             do { try await work() } catch ASWebAuthenticationSessionError.canceledLogin {} catch {
                 withAnimation(.easeOut(duration: 0.2)) {

@@ -651,12 +651,11 @@ final class AppModel {
 
     /// iOS says that the phone is locked some seconds after the screen goes dark; asleep, the app would not hear it.
     private func stayAwake() {
-        let app = UIApplication.shared
-        var id = UIBackgroundTaskIdentifier.invalid
-        id = app.beginBackgroundTask { app.endBackgroundTask(id) }
+        let awake = StayAwake()
+        awake.begin()
         Task {
             try? await Task.sleep(for: .seconds(20))
-            app.endBackgroundTask(id)
+            awake.end()
         }
     }
 

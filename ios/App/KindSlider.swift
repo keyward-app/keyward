@@ -87,6 +87,6 @@ private extension ItemKind {
 
 private extension View {
     @ViewBuilder func lens() -> some View {
-        if #available(iOS 26, *) { glassEffect(.regular.tint(Theme.main), in: .capsule) } else { background(Theme.main, in: .capsule) }
+        if #available(iOS 26, macOS 26, *) { glassEffect(.regular.tint(Theme.main), in: .capsule) } else { background(Theme.main, in: .capsule) }
     }
 }

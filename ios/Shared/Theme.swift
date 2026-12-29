@@ -34,16 +34,7 @@ struct Colours {
 }
 
 extension Color {
-    init(_ tone: Palette.Tone) {
-        let (light, dark) = (UIColor(tone.light), UIColor(tone.dark))
-        self.init(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
-    }
-
     init(light: UInt32, dark: UInt32) { self.init(Palette.Tone(light: Palette.RGB(light), dark: Palette.RGB(dark))) }
-}
-
-private extension UIColor {
-    convenience init(_ c: Palette.RGB) { self.init(red: c.red, green: c.green, blue: c.blue, alpha: 1) }
 }
 
 @MainActor enum Theme {
@@ -281,7 +272,7 @@ struct CodeField: View {
         }
         .contentShape(.rect).onTapGesture { focused = true }
         .contextMenu {
-            Button("Paste", image: .docOnClipboard) { if let copied = UIPasteboard.general.string { text = copied } }
+            Button("Paste", image: .docOnClipboard) { if let copied = Platform.pasted { text = copied } }
         }
         .onAppear { focused = true }
         .onChange(of: wrong) { if wrong { focused = true } }
@@ -404,8 +395,6 @@ extension View {
     /// Actions are of the colour of the text; the accent is for small signs, such as a switch.
     func paletteTint() -> some View { tint(Theme.text).toggleStyle(SwitchToggleStyle(tint: Theme.accent)) }
 
-    func page() -> some View { scrollContentBackground(.hidden).background { Backdrop() } }
-
     /// The shadow belongs to the shape, not to the text on it.
     func card() -> some View {
         background { RoundedRectangle(cornerRadius: Theme.card).fill(Theme.cell).panelShadow() }
@@ -415,7 +404,7 @@ extension View {
     func panelShadow() -> some View { shadow(color: Color(light: 0x051230, dark: 0x000000).opacity(0.12), radius: 1.5, y: 1) }
 
     @ViewBuilder func glassPlate(in shape: some Shape, on: Bool = true) -> some View {
-        if !on { self } else if #available(iOS 26, *) { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
+        if !on { self } else if #available(iOS 26, macOS 26, *) { glassEffect(.regular, in: shape) } else { background(.ultraThinMaterial, in: shape) }
     }
 
     /// The system's own glass button: `glassEffect(.interactive())` inside a label takes the touch from the button.
@@ -439,7 +428,7 @@ private struct GlassButton: ViewModifier {
         Group {
             // Glass that cannot be pressed is only a smudge with a shadow.
             if prominent, !enabled { content.buttonStyle(.borderedProminent).foregroundStyle(Theme.faint) }
-            else if #available(iOS 26, *) {
+            else if #available(iOS 26, macOS 26, *) {
                 if prominent { words(content.buttonStyle(.glassProminent)) } else { content.buttonStyle(.glass) }
             } else {
                 if prominent { words(content.buttonStyle(.borderedProminent)) } else { content.buttonStyle(.bordered) }
@@ -453,18 +442,6 @@ private struct GlassButton: ViewModifier {
     private func words(_ button: some View) -> some View {
         button.foregroundStyle(destructive ? .white : Theme.mainOn)
     }
-}
-
-/// The list or the form of a screen: its groups are panels of the palette.
-struct Panels<Content: View>: View {
-    var form = false
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if form { Form { rows } } else { List { rows } }
-    }
-
-    private var rows: some View { Group { content }.listRowBackground(Theme.cell).listRowSeparatorTint(Theme.text.opacity(0.09)).listItemTint(Theme.dim) }
 }
 
 /// Rows on one sheet, split by hairlines.

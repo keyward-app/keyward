@@ -1,7 +1,7 @@
 import AuthenticationServices
 import KeywardKit
 import LocalAuthentication
-import UIKit
+import SwiftUI
 
 enum Shared {
     static let group = "group.app.keyward.ios"
@@ -10,18 +10,17 @@ enum Shared {
     /// A free personal team cannot sign an app group, so when the container is
     /// absent we fall back to this app's own sandbox — the vault still works,
     /// only AutoFill (which needs the shared container) does not.
-    static let hasGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+    static let hasGroup = Platform.container != nil
 
     static var base: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        Platform.container ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
 
     /// Every account has a slot: its own directory, keychain service and settings.
     /// The first one is unnamed, as it was when there was only one.
     static func storage(_ slot: String) -> VaultStorage {
         VaultStorage(directory: base.appending(path: slot.isEmpty ? "vault" : "vault-\(slot)"),
-                     keychain: Keychain(service: slot.isEmpty ? "app.keyward" : "app.keyward.\(slot)", accessGroup: hasGroup ? group : nil))
+                     keychain: Keychain(service: slot.isEmpty ? Platform.service : "\(Platform.service).\(slot)", accessGroup: hasGroup ? group : nil))
     }
 
     /// The account in use, in the app and in AutoFill.
@@ -140,10 +139,7 @@ enum Shared {
     /// Stays on this device unless the user shares it, and wipes itself.
     @MainActor static func copy(_ text: String) {
         let seconds = defaults.object(forKey: "clipboardSeconds") as? Double ?? 30
-        var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: !defaults.bool(forKey: "clipboardShared")]
-        if seconds > 0 { options[.expirationDate] = Date.now.addingTimeInterval(seconds) }
-        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: options)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Platform.copy(text, for: seconds, shared: defaults.bool(forKey: "clipboardShared"))
     }
 }
 

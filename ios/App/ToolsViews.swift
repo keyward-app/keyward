@@ -2,7 +2,6 @@ import AuthenticationServices
 import KeywardKit
 import PhotosUI
 import SwiftUI
-import VisionKit
 
 struct GeneratorView: View {
     var use: ((String) -> Void)?
@@ -72,7 +71,7 @@ struct ScannerView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
+                if Scanner.isAvailable {
                     Scanner(read: read).ignoresSafeArea(edges: .bottom)
                 } else {
                     ContentUnavailableView("The camera is not available", image: "camera", description: Text("Allow the camera in Settings, or paste the code."))
@@ -187,27 +186,4 @@ private struct CodeScanning: ViewModifier {
 
 extension View {
     func scansCodes(isPresented: Binding<Bool>) -> some View { modifier(CodeScanning(isPresented: isPresented)) }
-}
-
-private struct Scanner: UIViewControllerRepresentable {
-    let read: (String) -> Void
-
-    func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], isHighlightingEnabled: true)
-        scanner.delegate = context.coordinator
-        try? scanner.startScanning()
-        return scanner
-    }
-
-    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) { context.coordinator.read = read }
-    func makeCoordinator() -> Coordinator { Coordinator(read) }
-
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        var read: (String) -> Void
-        init(_ read: @escaping (String) -> Void) { self.read = read }
-
-        func dataScanner(_ scanner: DataScannerViewController, didAdd added: [RecognizedItem], allItems: [RecognizedItem]) {
-            for case .barcode(let code) in added { if let text = code.payloadStringValue { read(text); return } }
-        }
-    }
 }
