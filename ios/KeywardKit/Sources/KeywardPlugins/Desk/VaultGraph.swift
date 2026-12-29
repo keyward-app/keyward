@@ -29,6 +29,9 @@ public struct VaultParts: Sendable {
         public init(id: String, organization: String, email: String, role: OrganizationRole, isMe: Bool, access: [String: Access], isWaiting: Bool = false) {
             (self.id, self.organization, self.email, self.role, self.isMe, self.access, self.isWaiting) = (id, organization, email, role, isMe, access, isWaiting)
         }
+        public init(_ member: Member, in organization: String) {
+            self.init(id: member.id, organization: organization, email: member.email, role: member.role, isMe: member.isMe, access: member.access, isWaiting: member.isWaiting)
+        }
     }
     let items: [Entry], folders: [Named], collections: [Named], organizations: [Named]
     let reused: [String: [String]], levels: [String: (level: HealthLevel, reason: HealthReason)]

@@ -16,6 +16,9 @@ import Observation
     /// Before the first output of a shell opened again: the plugin replays what it kept.
     @ObservationIgnored public var onRestart: () -> Void = {}
 
+    /// Puts agreed text into the terminal, which knows whether the shell wants its pastes marked.
+    @ObservationIgnored public var onPaste: (Paste) -> Void = { _ in }
+
     @ObservationIgnored public let node: ScreenTerminal
     @ObservationIgnored private let call: Call
     @ObservationIgnored private var stream: String?

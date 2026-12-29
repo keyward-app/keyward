@@ -3,7 +3,10 @@ import KeywardKit
 import Testing
 @testable import KeywardPlugins
 
-@MainActor private func settle() async { for _ in 0..<300 { await Task.yield() } }
+@MainActor private func settle() async {
+    for _ in 0..<300 { await Task.yield() }
+    try? await Task.sleep(for: .milliseconds(20))
+}
 
 /// A shell that answers when the test says so, and remembers what it was asked, in order.
 @MainActor private final class Shell {
@@ -29,11 +32,18 @@ import Testing
     }
     func opened() { opening?.resume(); opening = nil }
     func wrote() { let all = writes; writes = []; all.forEach { $0.resume() } }
-    func say(_ state: String, _ data: String = "", cursor: Int = 0, more: String = "") throws {
+    func say(_ state: String, _ data: String = "", cursor: Int = 0, more: String = "") async throws {
         let reply: ScreenReply = try JSON(parsing: #"{"data":{"state":"\#(state)","data":"\#(Data(data.utf8).base64EncodedString())","cursor":{"at":\#(cursor)}\#(more)}}"#).read()
-        reads.removeFirst().resume(returning: reply)
+        try await asked().resume(returning: reply)
     }
-    func fail(_ why: String) { reads.removeFirst().resume(throwing: PluginRefusal(why)) }
+    func fail(_ why: String) async throws { try await asked().resume(throwing: PluginRefusal(why)) }
+    /// The read that waits for an answer; on a busy machine it may still be on its way.
+    private func asked() async throws -> CheckedContinuation<ScreenReply, any Error> {
+        let until = ContinuousClock.now + .seconds(10)
+        while reads.isEmpty, ContinuousClock.now < until { try await Task.sleep(for: .milliseconds(2)) }
+        try #require(!reads.isEmpty, "nobody reads")
+        return reads.removeFirst()
+    }
     var typed: [String] { calls.filter { $0.op == "write" }.compactMap { $0.payload["data"].text.flatMap { Data(base64Encoded: $0) }.map { String(decoding: $0, as: UTF8.self) } } }
     func count(_ op: String) -> Int { calls.count { $0.op == op } }
 }
@@ -54,9 +64,9 @@ import Testing
         session.open(cols: 80, rows: 24)
         await settle()
         #expect(shell.calls[0].payload["cols"] == 80 && shell.calls[0].payload["host"] == "h")
-        try shell.say("open", "one", cursor: 3)
+        try await shell.say("open", "one", cursor: 3)
         await settle()
-        try shell.say("open", "two", cursor: 6)
+        try await shell.say("open", "two", cursor: 6)
         await settle()
         let reads = shell.calls.filter { $0.op == "read" }
         #expect(out == "onetwo" && reads.map { $0.payload["cursor"] } == [0, ["at": 3], ["at": 6]])
@@ -67,7 +77,7 @@ import Testing
         let session = try session()
         session.open(cols: 80, rows: 24)
         await settle()
-        try shell.say("open")
+        try await shell.say("open")
         await settle()
         shell.holdsWrites = true
         session.type(Data("a".utf8))
@@ -84,7 +94,7 @@ import Testing
         let session = try session()
         session.open(cols: 80, rows: 24)
         await settle()
-        try shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:x"}"#)
+        try await shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:x"}"#)
         await settle()
         #expect(session.ask?.code == "SHA256:x")
         session.type(Data("\r".utf8))
@@ -95,11 +105,11 @@ import Testing
         await settle()
         #expect(shell.count("trust") == 1 && shell.calls.last?.payload["answer"] == true && session.ask == nil)
         // The plugin may tell of the same question once more before it has taken the answer.
-        try shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:x"}"#)
+        try await shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:x"}"#)
         await settle()
         #expect(session.ask == nil)
         // Another key is another question.
-        try shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:y"}"#)
+        try await shell.say("verify", more: #","ask":{"text":{"raw":"Unknown key"},"code":"SHA256:y"}"#)
         await settle()
         #expect(session.ask?.code == "SHA256:y")
     }
@@ -108,7 +118,7 @@ import Testing
         let session = try session()
         session.open(cols: 80, rows: 24)
         await settle()
-        try shell.say("open")
+        try await shell.say("open")
         await settle()
         session.resize(cols: 80, rows: 24)
         await settle()
@@ -152,7 +162,7 @@ import Testing
         let session = try session()
         session.open(cols: 80, rows: 24)
         await settle()
-        shell.fail("err.sshExit {\"code\":1}")
+        try await shell.fail("err.sshExit {\"code\":1}")
         await settle()
         #expect(session.state == .closed && session.error == .key("err.sshExit", args: ["code": 1]))
         session.again()
