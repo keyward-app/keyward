@@ -861,7 +861,9 @@ fn mac_may(req: &Request) -> Admit {
         Request::Plugin { action, .. } if matches!(action.as_str(), "ui" | "ui_link") => Admit::Yes,
         // An action of a declared screen that the daemon fills with an item's
         // fields; the finger is asked where they are read.
-        Request::PluginWithFields { plugin, action, .. } if plugin == "hashicorp" && matches!(action.as_str(), "ui_unseal" | "ui_generate_root") => {
+        Request::PluginWithFields { plugin, action, into, .. }
+            if plugin == "hashicorp" && into == "shares" && matches!(action.as_str(), "ui_unseal" | "ui_generate_root") =>
+        {
             Admit::Yes
         }
         // The id goes into the prompt's sentence, so it has to be an id.
@@ -3084,6 +3086,10 @@ mod tests {
         };
         assert_eq!(admit(&mac(), &filled("hashicorp", "ui_unseal")), Admit::Yes);
         assert_eq!(admit(&mac(), &filled("hashicorp", "ui_generate_root")), Admit::Yes);
+        // The values go where the screens put them and into no other argument.
+        let Request::PluginWithFields { plugin, action, payload, entry_id, fields, .. } = filled("hashicorp", "ui_unseal") else { unreachable!() };
+        let elsewhere = Request::PluginWithFields { plugin, action, payload, entry_id, fields, into: "addr".into() };
+        assert_eq!(admit(&mac(), &elsewhere), Admit::No(REFUSED_MAC));
         for (id, op) in [("hashicorp", "unseal"), ("hashicorp", "secret_write"), ("hashicorp", "ui"), ("ssh", "ui_unseal"), ("other", "ui_generate_root")] {
             assert_eq!(admit(&mac(), &filled(id, op)), Admit::No(REFUSED_MAC), "{id} {op}");
         }

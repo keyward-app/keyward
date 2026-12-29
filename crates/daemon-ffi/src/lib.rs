@@ -53,15 +53,17 @@ impl Answer {
     pub fn size(&self) -> u64 {
         self.0.len() as u64
     }
+}
 
-    /// Copies the answer out. `false` when the buffer is not of its size.
-    pub fn copy(&self, into: &mut [u8]) -> bool {
-        if into.len() != self.0.len() {
-            return false;
-        }
-        into.copy_from_slice(&self.0);
-        true
+/// Copies the answer out. `false` when the buffer is not of its size. Not a
+/// method: UniFFI 0.33 writes a Swift protocol the class then does not satisfy.
+#[uniffi::export]
+pub fn copy_answer(answer: &Answer, into: &mut [u8]) -> bool {
+    if into.len() != answer.0.len() {
+        return false;
     }
+    into.copy_from_slice(&answer.0);
+    true
 }
 
 /// One request to the daemon. Blocks until its answer, for up to a minute and
@@ -80,10 +82,10 @@ mod tests {
         let answer = Answer(Zeroizing::new(b"abc".to_vec()));
         assert_eq!(answer.size(), 3);
         let mut right = [0u8; 3];
-        assert!(answer.copy(&mut right));
+        assert!(copy_answer(&answer, &mut right));
         assert_eq!(&right, b"abc");
-        assert!(!answer.copy(&mut [0u8; 2]));
-        assert!(!answer.copy(&mut [0u8; 4]));
+        assert!(!copy_answer(&answer, &mut [0u8; 2]));
+        assert!(!copy_answer(&answer, &mut [0u8; 4]));
     }
 
     /// The test's own program carries no certificate, so nobody at the socket
