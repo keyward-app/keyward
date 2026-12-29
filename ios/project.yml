@@ -110,6 +110,10 @@ targets:
         CODE_SIGN_IDENTITY: keyward-dev
         DEVELOPMENT_TEAM: ""
         ENABLE_HARDENED_RUNTIME: true
+      configs:
+        Release:
+          # Xcode adds get-task-allow of its own to what it does not archive, and any program could then read the open vault as a debugger.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: false
     info:
       path: Mac/Info.plist
       properties:
