@@ -42,6 +42,10 @@ protocol ItemRecord: Sendable {
     var passkeys: [Passkey] { get }
     var passwordHistory: [(password: String, date: String)] { get }
     var attachments: [Attachment] { get }
+    /// ISO 8601.
+    var passwordChanged: String? { get }
+    /// Nil when something in it does not open.
+    func mergeSource() -> MergeSource?
 }
 
 /// An item: what lists and search need is open, secrets are opened when asked for.
@@ -144,6 +148,8 @@ public struct ItemDraft: Sendable {
     /// Of a new item only, as an import brings them.
     public var passkeys: [Passkey] = []
     public var passwordHistory: [(password: String, date: String)] = []
+    /// Of a stored login only.
+    var joined: MergedIn?
 
     public init(new kind: ItemKind, organizationID: String? = nil, collectionIDs: [String] = []) {
         self.kind = kind

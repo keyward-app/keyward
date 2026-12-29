@@ -30,6 +30,8 @@ struct BitwardenRecord: ItemRecord {
         }
     }
 
+    var passwordChanged: String? { raw["login"]["passwordRevisionDate"].text }
+
     var attachments: [Attachment] {
         raw["attachments"].array.compactMap { a in
             guard let id = a["id"].text,
@@ -114,7 +116,7 @@ extension ItemDraft {
             if original != nil, (original?.value(field) ?? "") == value { continue }
             if kind == .login, field == "password", let old = part["password"].text {
                 body["passwordHistory"] = .array(Array(([["password": .string(old), "lastUsedDate": .string(date)]]
-                    + body["passwordHistory"].array).prefix(5)))
+                    + body["passwordHistory"].array).prefix(joined == nil ? 5 : .max)))
                 part["passwordRevisionDate"] = .string(date)
             }
             part[field] = try seal(value)
@@ -144,6 +146,13 @@ extension ItemDraft {
             })
         }
         if forgetsHistory { body["passwordHistory"] = [] }
+        if let joined, kind == .login {
+            if !joined.passkeys.isEmpty { part["fido2Credentials"] = .array(part["fido2Credentials"].array + (try joined.passkeys.map { try Passkey.rewritten($0, key.seal) })) }
+            if !joined.history.isEmpty {
+                let old = try joined.history.map { JSON.object(["password": try seal($0.password), "lastUsedDate": .string($0.date.isEmpty ? date : $0.date)]) }
+                body["passwordHistory"] = .array(MergedIn.ordered(body["passwordHistory"].array + old, by: "lastUsedDate"))
+            }
+        }
         body[kind.part] = part
 
         let before = original?.fields ?? []
