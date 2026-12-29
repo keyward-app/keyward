@@ -21,10 +21,12 @@ public struct PluginInfo: Hashable, Sendable, Identifiable {
     /// The package carries no signature.
     public let isUnverified: Bool
     public let isEnabled: Bool
+    /// Installed by a person; the others are part of the service.
+    public let isRemovable: Bool
 
-    public init(id: String, title: String, icon: String, version: String, about: PluginText, permissions: [PluginPermission], added: [PluginPermission] = [], isUnverified: Bool = false, isEnabled: Bool) {
+    public init(id: String, title: String, icon: String, version: String, about: PluginText, permissions: [PluginPermission], added: [PluginPermission] = [], isUnverified: Bool = false, isEnabled: Bool, isRemovable: Bool = false) {
         (self.id, self.title, self.icon, self.version, self.about) = (id, title, icon, version, about)
-        (self.permissions, self.added, self.isUnverified, self.isEnabled) = (permissions, added, isUnverified, isEnabled)
+        (self.permissions, self.added, self.isUnverified, self.isEnabled, self.isRemovable) = (permissions, added, isUnverified, isEnabled, isRemovable)
     }
 }
 

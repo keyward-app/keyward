@@ -90,7 +90,7 @@ extension PluginInfo {
         self.init(id: plugin.id, title: card["title"].text ?? plugin.id, icon: card["icon"].text ?? "", version: card["version"].text ?? "",
                   about: .key(card["description"].text ?? ""), permissions: plugin.permissions.map(PluginPermission.init(rawValue:)),
                   // A card that is silent about it is not taken for signed.
-                  isUnverified: card["unverified"] != .bool(false), isEnabled: plugin.isOn)
+                  isUnverified: card["unverified"] != .bool(false), isEnabled: plugin.isOn, isRemovable: card["origin"].text == "external")
     }
 }
 
