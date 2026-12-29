@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex as Std;
 
 /// The card that waits and the register of plugins are the process's own.
-static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static ALONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn home() -> PathBuf {
     static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -168,6 +168,11 @@ impl crate::plugins::net::Fetch for Shelf {
 const URL: &str = "https://shelf.test/mac-s.tar.gz";
 
 fn shelf(version: &str, says: &str) -> Shelf {
+    shelf_of("mac-s", "shelf-pub", 7, version, says)
+}
+
+/// `offered` is what the showcase calls the package, which is always `mac-s`.
+fn shelf_of(offered: &str, publisher: &str, seed: u8, version: &str, says: &str) -> Shelf {
     use base64::Engine as _;
     use ed25519_dalek::Signer as _;
     folder("s", "mac-s", version, says);
@@ -176,29 +181,30 @@ fn shelf(version: &str, says: &str) -> Shelf {
     assert!(tar.unwrap().success());
     let body = std::fs::read(&file).unwrap();
     let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
-    let key = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
-    let _ = crate::plugins::publishers::add(&package::root(), "shelf-pub", &b64(&key.verifying_key().to_bytes()));
-    let index = serde_json::json!({ "version": 1, "plugins": [{ "id": "mac-s", "title": "S", "versions": [{
-        "version": version, "platform": "any", "url": URL, "sha256": crate::plugins::remote::digest(&body), "publisher": "shelf-pub",
+    let key = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+    let _ = crate::plugins::publishers::add(&package::root(), publisher, &b64(&key.verifying_key().to_bytes()));
+    let index = serde_json::json!({ "version": 1, "plugins": [{ "id": offered, "title": "S", "versions": [{
+        "version": version, "platform": "any", "url": URL, "sha256": crate::plugins::remote::digest(&body), "publisher": publisher,
         "signature": b64(&key.sign(&body).to_bytes()), "permissions": ["entries"], "size": body.len(),
     }] }] });
     Shelf([(URL.to_string(), body), (crate::plugins::sources::list()[0].clone(), index.to_string().into_bytes())].into())
+}
+
+/// The showcase is cached: each step starts from an empty one.
+async fn look(shelf: Shelf) -> anyhow::Result<serde_json::Value> {
+    std::fs::create_dir_all(package::root()).unwrap();
+    for file in std::fs::read_dir(package::root()).unwrap().flatten() {
+        if file.file_name().to_string_lossy().contains("catalog") {
+            std::fs::remove_file(file.path()).unwrap();
+        }
+    }
+    crate::plugins::look_with(URL, &shelf).await
 }
 
 #[tokio::test]
 async fn a_package_of_the_showcase_goes_in_goes_up_and_never_down() {
     let _alone = ALONE.lock().await;
     let shared = shared();
-    // The showcase is cached: each step starts from an empty one.
-    let look = |shelf: Shelf| async move {
-        for file in std::fs::read_dir(package::root()).unwrap().flatten() {
-            if file.file_name().to_string_lossy().contains("catalog") {
-                std::fs::remove_file(file.path()).unwrap();
-            }
-        }
-        crate::plugins::look_with(URL, &shelf).await
-    };
-    std::fs::create_dir_all(package::root()).unwrap();
 
     let card = look(shelf("1.1.0", "first")).await.unwrap();
     assert_eq!((card["publisher"].as_str(), card["unverified"].as_bool()), (Some("shelf-pub"), Some(false)));
@@ -303,4 +309,141 @@ async fn a_rule_changes_itself_and_leaves_the_rest() {
     assert!(prompts.is_empty(), "stricter needs nobody's leave");
     let (answer, _) = with_finger(&shared, Request::SetRule { rule: Rule::LockTimeout(LockTimeout::Minutes { minutes: 0 }) }, || {}).await;
     assert_eq!(refusal(&answer), "err.lockTimeoutZero");
+}
+
+/// Both are trusted; that does not let one put its program where a person
+/// allowed the other's.
+#[tokio::test]
+async fn another_publisher_does_not_take_an_installed_plugins_place() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let card = look(shelf("1.1.0", "first")).await.unwrap();
+    assert_eq!(card["replaces"], false);
+    with_finger(&shared, put(&card), || {}).await;
+    registry::set_enabled("mac-s", true);
+
+    // Under its own name, and under a name nobody has installed.
+    let e = look(shelf_of("mac-s", "shelf-two", 8, "1.2.0", "theirs")).await.unwrap_err().to_string();
+    assert!(e.starts_with("err.publisherChanged"), "{e}");
+    let e = look(shelf_of("mac-other", "shelf-two", 8, "1.2.0", "theirs")).await.unwrap_err().to_string();
+    assert!(e.starts_with("err.packageOfAnother"), "{e}");
+    assert_eq!(std::fs::read_to_string(package::root().join("mac-s/run.sh")).unwrap(), "first");
+    assert!(registry::is_enabled("mac-s"));
+
+    // The same publisher's update leaves it on.
+    let card = look(shelf("1.2.0", "second")).await.unwrap();
+    with_finger(&shared, put(&card), || {}).await;
+    assert!(registry::is_enabled("mac-s"));
+    crate::plugins::remove("mac-s").await;
+}
+
+#[tokio::test]
+async fn a_signed_plugin_over_an_unsigned_one_replaces_it_and_starts_off() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let given = card(&folder("s", "mac-s", "1.0.0", "by hand")).await;
+    with_finger(&shared, put(&given), || {}).await;
+    registry::set_enabled("mac-s", true);
+    let card = look(shelf("1.1.0", "signed")).await.unwrap();
+    assert_eq!((card["replaces"].as_bool(), card["added_permissions"].as_array().map(Vec::len)), (Some(true), Some(1)));
+    let (answer, prompts) = with_finger(&shared, put(&card), || {}).await;
+    assert!(matches!(answer, Response::Plugin { .. }), "{answer:?}");
+    assert!(prompts[0].contains("Replace") || prompts[0].contains("Заменить"), "{prompts:?}");
+    assert!(!registry::is_enabled("mac-s"), "consent was given to another program");
+    crate::plugins::remove("mac-s").await;
+}
+
+/// Any program of this person can put a folder there.
+#[tokio::test]
+async fn a_folder_that_nobody_installed_is_off_until_a_finger_agrees() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let given = folder("f", "mac-f", "1.0.0", "dropped");
+    let there = package::root().join("mac-f");
+    std::fs::create_dir_all(&there).unwrap();
+    for file in ["plugin.json", "run.sh"] {
+        std::fs::copy(given.join(file), there.join(file)).unwrap();
+    }
+    registry::rescan();
+    let state = || registry::cards().into_iter().find(|c| c["id"] == "mac-f").map(|c| (c["enabled"] == true, c["found"] == true)).unwrap();
+    assert_eq!(state(), (false, true));
+    let peer = Peer::Socket { pid: 47, path: None, trust: crate::peer::Trust::Mac };
+    assert_eq!(refusal(&crate::plugins::call(&shared, "mac-f", "ui", serde_json::json!({}), &peer).await), "err.pluginDisabled");
+
+    // Said once.
+    crate::plugins::tell_of_found(&shared).await;
+    crate::plugins::tell_of_found(&shared).await;
+    let told = std::mem::take(&mut shared.lock().await.notices);
+    assert_eq!(told.iter().filter(|n| n.body.contains("mac-f")).count(), 1);
+
+    let enable = |rights: &[&str]| Request::PluginEnable { id: "mac-f".into(), on: true, agreed: Some(rights.iter().map(|r| (*r).to_string()).collect()) };
+    let (answer, _) = with_finger(&shared, enable(&["entries", "secrets"]), || {}).await;
+    assert_eq!(refusal(&answer), "err.pluginAsksForOther");
+    assert_eq!(state(), (false, true));
+    let (answer, prompts) = with_finger(&shared, enable(&["entries"]), || {}).await;
+    assert!(matches!(answer, Response::Plugins { .. }), "{answer:?}");
+    assert!(prompts[0].contains("mac-f") && (prompts[0].contains("found") || prompts[0].contains("найден")), "{prompts:?}");
+    assert_eq!(state(), (true, false));
+    let rec = registry::record("mac-f").unwrap();
+    assert_eq!(rec.exec_sha256, crate::plugins::remote::digest(b"dropped"));
+    assert!(rec.unverified);
+    crate::plugins::remove("mac-f").await;
+}
+
+#[tokio::test]
+async fn a_name_that_comes_back_with_another_key_says_so() {
+    let _alone = ALONE.lock().await;
+    home();
+    use crate::plugins::{is_another_key, publishers};
+    use base64::Engine as _;
+    let key = |n: u8| base64::engine::general_purpose::STANDARD.encode([n; 32]);
+    let dir = package::root();
+    assert!(!is_another_key("turn", &key(1)), "seen for the first time");
+    publishers::add(&dir, "turn", &key(1)).unwrap();
+    publishers::remove(&dir, "turn").unwrap();
+    assert!(!is_another_key("turn", &key(1)) && is_another_key("turn", &key(2)));
+    publishers::add(&dir, "turn", &key(2)).unwrap();
+    publishers::remove(&dir, "turn").unwrap();
+    assert!(is_another_key("turn", &key(1)) && !is_another_key("turn", &key(2)));
+
+    // A name that is a sentence does not come in through the file either.
+    let bad = serde_json::json!([{ "id": "keyward, checked by Apple", "key": key(3) }, { "id": "fine", "key": key(4) }]);
+    std::fs::write(dir.join(publishers::PUBLISHERS_FILE), bad.to_string()).unwrap();
+    let names: Vec<_> = publishers::load_from(&dir).into_iter().map(|p| p.id).collect();
+    assert!(names.iter().any(|n| n == "fine") && !names.iter().any(|n| n.contains("Apple")), "{names:?}");
+    std::fs::remove_file(dir.join(publishers::PUBLISHERS_FILE)).unwrap();
+}
+
+#[tokio::test]
+async fn one_prompt_at_a_time_and_none_for_what_will_be_refused() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let busy = crate::passkeys::PromptSlot::take().unwrap();
+    let rule = |timeout| Request::SetRule { rule: Rule::LockTimeout(timeout) };
+    let (answer, prompts) = with_finger(&shared, rule(LockTimeout::Never), || {}).await;
+    assert_eq!((refusal(&answer), prompts.len()), ("err.passkeyBusy", 0));
+    drop(busy);
+    let (answer, prompts) = with_finger(&shared, rule(LockTimeout::Minutes { minutes: 5000 }), || {}).await;
+    assert_eq!((refusal(&answer), prompts.len()), ("err.lockTimeoutOverADay", 0));
+}
+
+#[tokio::test]
+async fn a_plugin_that_does_not_look_whose_the_values_are_gets_none() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let peer = |trust| Peer::Socket { pid: 47, path: None, trust };
+    for (version, refused) in [("0.2.4", true), ("0.2.5", false)] {
+        let given = folder("h", "hashicorp", version, "vault");
+        assert!(matches!(crate::plugins::install(&given.to_string_lossy()).await, Response::Plugin { .. }));
+        assert_eq!(registry::cards().iter().find(|c| c["id"] == "hashicorp").unwrap()["outdated"], refused);
+        for trust in [crate::peer::Trust::Mac, crate::peer::Trust::App] {
+            let ask = Request::PluginWithFields {
+                plugin: "hashicorp".into(), action: "ui_unseal".into(), payload: serde_json::json!({}),
+                entry_id: "a".into(), fields: vec![], into: "shares".into(),
+            };
+            let answer = handle(ask, &shared, &peer(trust)).await;
+            assert_eq!(refusal(&answer) == "err.pluginOutdated", refused, "{version}: {answer:?}");
+        }
+        crate::plugins::remove("hashicorp").await;
+    }
 }

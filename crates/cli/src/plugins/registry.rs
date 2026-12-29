@@ -7,6 +7,10 @@
 //! what it remembers is precisely the ones that are off: a new plugin has to be
 //! off, and a line forgotten in the file must not switch anybody on by
 //! accident.
+//!
+//! An external plugin without a record of its installation is off whatever the
+//! list says: any program of this person can put a folder there, and nobody has
+//! agreed to that one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock, RwLock};
@@ -48,7 +52,7 @@ struct Persisted {
 /// from the publisher that an update was signed by whoever signed what is
 /// installed, and from the permissions that an update does not ask for more
 /// than a person allowed.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     #[serde(default)]
     pub version: String,
@@ -76,6 +80,17 @@ struct Registry {
     installed: BTreeMap<String, Record>,
 }
 
+impl Registry {
+    /// Put in through the daemon, which knows what it put in.
+    fn is_recorded(&self, id: &str) -> bool {
+        self.installed.get(id).is_some_and(|rec| !rec.manifest_sha256.is_empty() && !rec.exec_sha256.is_empty())
+    }
+
+    fn is_on(&self, id: &str) -> bool {
+        !self.disabled.contains(id) && (self.is_recorded(id) || self.builtin.iter().any(|p| p.manifest().id == id))
+    }
+}
+
 fn reg() -> &'static RwLock<Registry> {
     static REG: OnceLock<RwLock<Registry>> = OnceLock::new();
     REG.get_or_init(|| {
@@ -101,9 +116,10 @@ fn load() -> Persisted {
     match serde_json::from_str(&raw) {
         Ok(p) => p,
         Err(e) => {
-            // A damaged file means "everything is on" rather than a panic:
-            // the register keeps a convenience, not secrets.
-            tracing::warn!(error = %e, path = %path.display(), "the plugin register did not parse");
+            // Without its records everything is off. The file is kept: the next
+            // change would write over what a person may want to look at.
+            tracing::error!(error = %e, path = %path.display(), "the plugin register did not parse; the plugins are off");
+            let _ = std::fs::copy(&path, path.with_extension("json.broken"));
             Persisted::default()
         }
     }
@@ -122,7 +138,7 @@ fn save(disabled: &BTreeSet<String>, installed: &BTreeMap<String, Record>) {
         installed: installed.clone(),
     })
     .unwrap_or_default();
-    if let Err(e) = std::fs::write(&path, body) {
+    if let Err(e) = keyward_core::paths::write_private(&path, body.as_bytes()) {
         tracing::warn!(error = %e, path = %path.display(), "the plugin register was not saved");
     }
 }
@@ -205,8 +221,13 @@ pub fn cards() -> Vec<Value> {
     }
     for (id, e) in &r.external {
         let mut m = e.manifest();
-        m.enabled = !r.disabled.contains(id);
+        m.enabled = r.is_on(id);
+        let outdated = super::is_outdated(id, &m.version);
         let mut card = serde_json::to_value(m).unwrap_or(Value::Null);
+        // It lies there and nobody installed it.
+        card["found"] = Value::Bool(!r.is_recorded(id));
+        // Too old for this daemon to trust it with what it asks for.
+        card["outdated"] = Value::Bool(outdated);
         // Whoever asks for consent out of this list has to be able to say it.
         card["unverified"] = Value::Bool(r.installed.get(id).is_none_or(|rec| rec.unverified));
         out.push(card);
@@ -234,7 +255,7 @@ pub fn installed_versions() -> BTreeMap<String, String> {
 /// One plugin's card.
 pub fn card(id: &str) -> Option<Value> {
     let r = reg().read().ok()?;
-    let enabled = !r.disabled.contains(id);
+    let enabled = r.is_on(id);
     let manifest = r
         .builtin
         .iter()
@@ -270,7 +291,7 @@ pub fn taken(id: &str) -> bool {
 }
 
 pub fn is_enabled(id: &str) -> bool {
-    reg().read().is_ok_and(|r| !r.disabled.contains(id))
+    reg().read().is_ok_and(|r| r.is_on(id))
 }
 
 /// Everything that is on: events go to these.
@@ -283,11 +304,28 @@ pub fn enabled_entries() -> Vec<Entry> {
         }
     }
     for (id, e) in &r.external {
-        if !r.disabled.contains(id) {
+        if r.is_on(id) {
             out.push(Entry::External(Arc::clone(e)));
         }
     }
     out
+}
+
+/// Whether an external plugin lies there that nobody installed.
+pub fn is_found(id: &str) -> bool {
+    reg().read().is_ok_and(|r| r.external.contains_key(id) && !r.is_recorded(id))
+}
+
+/// Those of them that a person has not been told of. Told once: they go into
+/// the list of what is off, which a daemon of before this rule obeys too.
+pub fn newly_found() -> Vec<String> {
+    let Ok(mut r) = reg().write() else { return Vec::new() };
+    let ids: Vec<String> = r.external.keys().filter(|id| !r.is_recorded(id) && !r.disabled.contains(*id)).cloned().collect();
+    if !ids.is_empty() {
+        r.disabled.extend(ids.iter().cloned());
+        save(&r.disabled, &r.installed);
+    }
+    ids
 }
 
 /// Switch on or off. The state outlives a restart of the daemon.

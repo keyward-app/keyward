@@ -358,6 +358,14 @@ pub async fn run(source: Source) -> anyhow::Result<()> {
     // are taken before the interface manages to rewrite it without those
     // keys.
     crate::plugins::migrate_settings();
+    crate::plugins::tell_of_found(&shared).await;
+    if Settings::broken().is_some() {
+        let notice = keyward_core::proto::Notice {
+            title: keyward_core::text::message("notice.settingsBroken.title", &[]),
+            body: keyward_core::text::message("notice.settingsBroken.body", &[]),
+        };
+        push_notice(&shared, notice).await;
+    }
     // The first event: without it the table of routes would stay empty until
     // the vault was first opened, and with an open vault ssh would stop working
     // until the first sync.
@@ -992,22 +1000,35 @@ where
     let changed = || Response::error(keyward_core::fault!("err.changedMeanwhile"));
     macro_rules! finger {
         ($prompt:expr) => {
+            // One prompt at a time, with the passkeys': over another one a
+            // person would read the one and touch for the other.
+            let slot = match crate::passkeys::PromptSlot::take() {
+                Ok(slot) => slot,
+                Err(e) => return Response::error(e),
+            };
             if let Err(e) = ask($prompt).await {
                 return Response::error(e);
             }
+            drop(slot);
         };
     }
     match req {
         Request::PluginEnable { id, on, agreed } => {
-            finger!(t(why, &[("plugin", &id)]));
+            let found = on && plugins::registry::is_found(&id);
+            finger!(t(if found { "touch.macPluginOnFound" } else { why }, &[("plugin", &id)]));
             plugins::enable(shared, &id, on, agreed).await
         }
         Request::PluginPut { seen } => {
-            let Some((id, version, publisher)) = plugins::waiting(&seen) else {
+            let Some(new) = plugins::waiting(&seen) else {
                 return Response::error(keyward_core::fault!("err.packageNotAsShown"));
             };
-            let args = [("plugin", id.as_str()), ("version", version.as_str()), ("publisher", publisher.as_str())];
-            finger!(t(if publisher.is_empty() { "touch.macPluginPutUnsigned" } else { why }, &args));
+            let args = [("plugin", new.id.as_str()), ("version", new.version.as_str()), ("publisher", new.publisher.as_str())];
+            let why = match () {
+                () if new.replaces => "touch.macPluginReplace",
+                () if new.publisher.is_empty() => "touch.macPluginPutUnsigned",
+                () => why,
+            };
+            finger!(t(why, &args));
             plugins::put(&seen).await
         }
         Request::PluginRemove { id } => {
@@ -1016,6 +1037,7 @@ where
         }
         Request::PluginTrust { publisher, trust: true, words: Some(words) } => {
             let Some(key) = plugins::shown_key(&publisher, &words) else { return changed() };
+            let why = if plugins::is_another_key(&publisher, &key) { "touch.macTrustChanged" } else { why };
             finger!(t(why, &[("publisher", &publisher), ("words", &words.join(" "))]));
             plugins::trust_key(shared, &publisher, &key).await
         }
@@ -1039,6 +1061,10 @@ where
         }
         Request::SetRule { rule } => {
             let before = shared.lock().await.settings.clone();
+            // Nobody touches for what will be refused.
+            if let Err(e) = with_rule(before.clone(), rule).validate() {
+                return Response::error(e);
+            }
             // Stricter needs nobody's leave.
             if let Some((key, value)) = loosens(&before, rule) {
                 finger!(t(key, &[("value", &value)]));
@@ -1070,17 +1096,21 @@ fn loosens(now: &keyward_core::settings::Settings, rule: keyward_core::proto::Ru
     }
 }
 
-/// One rule, put into the settings as they are now: another window may have
-/// saved its own meanwhile.
-async fn set_rule(shared: &Shared, rule: keyward_core::proto::Rule) -> Response {
+fn with_rule(mut settings: keyward_core::settings::Settings, rule: keyward_core::proto::Rule) -> keyward_core::settings::Settings {
     use keyward_core::proto::Rule;
-    let mut st = shared.lock().await;
-    let mut settings = st.settings.clone();
     match rule {
         Rule::SshOutlivesLock(on) => settings.ssh_outlives_lock = on,
         Rule::LockTimeout(t) => settings.lock_timeout = t,
         Rule::ClipboardClear(s) => settings.clipboard_clear_seconds = s,
     }
+    settings
+}
+
+/// One rule, put into the settings as they are now: another window may have
+/// saved its own meanwhile.
+async fn set_rule(shared: &Shared, rule: keyward_core::proto::Rule) -> Response {
+    let mut st = shared.lock().await;
+    let settings = with_rule(st.settings.clone(), rule);
     apply_settings(&mut st, settings)
 }
 
@@ -2415,6 +2445,9 @@ async fn handle(req: Request, shared: &Shared, peer: &crate::peer::Peer) -> Resp
         }
 
         Request::PluginWithFields { plugin, action, mut payload, entry_id, fields, into } => {
+            if let Err(e) = crate::plugins::may_be_given_values(&plugin) {
+                return Response::error(e);
+            }
             let (vault, grace, always_ask) = {
                 let st = shared.lock().await;
                 match st.active() {
@@ -3616,4 +3649,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "mac_tests.rs"]
-mod mac_tests;
+pub(crate) mod mac_tests;

@@ -99,7 +99,8 @@ pub fn load_from(dir: &Path) -> Vec<Publisher> {
         }
     };
     for mut p in parsed {
-        if p.id.trim().is_empty() || out.iter().any(|k| k.id == p.id) {
+        // The name stands in the sentence of a prompt, whoever wrote it here.
+        if !is_name(&p.id) || out.iter().any(|k| k.id == p.id) {
             continue;
         }
         if p.bytes().is_err() {
@@ -149,7 +150,7 @@ pub fn add(dir: &Path, id: &str, key: &str) -> anyhow::Result<Publisher> {
     list.push(p.clone());
     std::fs::create_dir_all(dir)?;
     let _ = crate::daemon::restrict(dir);
-    std::fs::write(file(dir), serde_json::to_string_pretty(&list)?)?;
+    keyward_core::paths::write_private(&file(dir), serde_json::to_string_pretty(&list)?.as_bytes())?;
     tracing::info!(publisher = id, "a publisher was added");
     Ok(p)
 }
@@ -161,13 +162,35 @@ pub fn remove(dir: &Path, id: &str) -> anyhow::Result<()> {
     if BUILTIN.iter().any(|(k, _)| *k == id) {
         bail!("the publisher \"{id}\" is built into keyward; its trust comes off only with a rebuild");
     }
+    // Before the trust goes: a name that comes back with another key has to
+    // say so.
+    if let Some(gone) = trusted(dir, id) {
+        let mut all = former(dir);
+        let keys = all.entry(id.to_string()).or_default();
+        keys.retain(|k| *k != gone.key);
+        keys.push(gone.key);
+        keyward_core::paths::write_private(&dir.join(FORMER_FILE), serde_json::to_string_pretty(&all)?.as_bytes())?;
+    }
     let left: Vec<Publisher> =
         load_from(dir).into_iter().filter(|k| !k.builtin && k.id != id).collect();
     std::fs::create_dir_all(dir)?;
     let _ = crate::daemon::restrict(dir);
-    std::fs::write(file(dir), serde_json::to_string_pretty(&left)?)?;
+    keyward_core::paths::write_private(&file(dir), serde_json::to_string_pretty(&left)?.as_bytes())?;
     tracing::info!(publisher = id, "a publisher was stripped of trust");
     Ok(())
+}
+
+/// The keys that were trusted once, the last one at the end. A file of its own:
+/// in `publishers.json` an older daemon would take them for trusted.
+const FORMER_FILE: &str = "publishers.former.json";
+
+fn former(dir: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
+    std::fs::read(dir.join(FORMER_FILE)).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default()
+}
+
+/// Whether this publisher was last trusted with another key.
+pub fn key_changed(dir: &Path, id: &str, key: &str) -> bool {
+    trusted(dir, id).map(|p| p.key).or_else(|| former(dir).get(id)?.last().cloned()).is_some_and(|had| had != key.trim())
 }
 
 fn stamp() -> String {

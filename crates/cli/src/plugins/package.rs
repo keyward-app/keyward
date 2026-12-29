@@ -13,6 +13,8 @@ use anyhow::Context as _;
 use keyward_plugin::{Manifest, Origin};
 use serde::{Deserialize, Serialize};
 
+use super::parcel::Parcel;
+
 /// The manifest's name inside a package.
 pub const MANIFEST: &str = "plugin.json";
 
@@ -170,26 +172,11 @@ pub fn validate_manifest(pkg: &mut Package) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Read and check a directory's manifest. Everything the daemon sees beyond
-/// this point came through here.
-pub fn read(dir: &Path) -> anyhow::Result<Package> {
-    let file = dir.join(MANIFEST);
-    let raw = std::fs::read_to_string(&file)
-        .with_context(|| format!("cannot read {}", file.display()))?;
-    let mut pkg: Package = serde_json::from_str(&raw)
-        .with_context(|| format!("the manifest {} would not parse", file.display()))?;
-
+/// Check a manifest that was read, whatever it was read out of.
+fn parse(raw: &[u8], from: &dyn std::fmt::Display) -> anyhow::Result<Package> {
+    let mut pkg: Package =
+        serde_json::from_slice(raw).with_context(|| format!("the manifest {from} would not parse"))?;
     validate_manifest(&mut pkg)?;
-
-    let exe = pkg.exec_path(dir);
-    let meta = std::fs::symlink_metadata(&exe)
-        .with_context(|| format!("the package has no file {}", pkg.exec))?;
-    if !meta.is_file() {
-        return Err(keyward_core::fault!("err.pluginExecNotAFile", "exec" => &pkg.exec));
-    }
-    // The execute bit is neither asked of the package's author nor taken from
-    // the archive: `archive::set_modes` sets the mode in place. A package's
-    // author does not decide what is executable on somebody's disk.
 
     // The daemon decides the origin and whether a plugin is on, not the
     // package's author: otherwise a plugin would install already switched on
@@ -202,15 +189,56 @@ pub fn read(dir: &Path) -> anyhow::Result<Package> {
     Ok(pkg)
 }
 
+/// Read and check an installed directory's manifest. The execute bit is not
+/// asked of the package's author: `Parcel::write` sets the mode in place.
+pub fn read(dir: &Path) -> anyhow::Result<Package> {
+    let file = dir.join(MANIFEST);
+    let raw = std::fs::read(&file).with_context(|| format!("cannot read {}", file.display()))?;
+    let pkg = parse(&raw, &file.display())?;
+    let meta = std::fs::symlink_metadata(pkg.exec_path(dir))
+        .with_context(|| format!("the package has no file {}", pkg.exec))?;
+    if !meta.is_file() {
+        return Err(keyward_core::fault!("err.pluginExecNotAFile", "exec" => &pkg.exec));
+    }
+    Ok(pkg)
+}
+
+/// The same for a package on its way in, out of the bytes that will be
+/// written.
+pub fn read_parcel(parcel: &Parcel) -> anyhow::Result<Package> {
+    let raw = parcel.file(MANIFEST).with_context(|| format!("the package has no file {MANIFEST}"))?;
+    let pkg = parse(raw, &MANIFEST)?;
+    if parcel.file(&pkg.exec).is_none() {
+        anyhow::bail!("the package has no file {}", pkg.exec);
+    }
+    // A package of the old, unencrypted protocol is refused here and now,
+    // not installed to fail at its first call.
+    pkg.check_protocol()?;
+    Ok(pkg)
+}
+
+/// What an installed package is right now: its manifest, and the fingerprints
+/// of the manifest and the program. The manifest is the one the fingerprint is
+/// of.
+pub fn as_it_lies(dir: &Path) -> anyhow::Result<(Package, String, String)> {
+    let pkg = read(dir)?;
+    let (manifest, exec) = (file_sha(&dir.join(MANIFEST))?, file_sha(&pkg.exec_path(dir))?);
+    let again = read(dir)?;
+    if serde_json::to_value(&again)? != serde_json::to_value(&pkg)? || file_sha(&dir.join(MANIFEST))? != manifest {
+        return Err(keyward_core::fault!("err.changedMeanwhile"));
+    }
+    Ok((pkg, manifest, exec))
+}
+
 /// The directory of packages: `~/.keyward/plugins`.
 pub fn root() -> PathBuf {
     keyward_core::paths::base_dir().join("plugins")
 }
 
-/// Install a package from a directory or an archive. Returns the card the
-/// interface asks for consent to the permissions by.
-pub fn install(src: &Path, taken: &dyn Fn(&str) -> bool) -> anyhow::Result<Placed> {
-    place(src, Mode::Fresh(taken), None, None)
+/// Install a package that is new here. Returns the card the interface asks for
+/// consent to the permissions by.
+pub fn install(parcel: &Parcel, taken: &dyn Fn(&str) -> bool) -> anyhow::Result<Placed> {
+    place(parcel, Mode::Fresh(taken), None)
 }
 
 /// Install or update: the identifier is known only after the manifest is
@@ -219,96 +247,12 @@ pub fn install(src: &Path, taken: &dyn Fn(&str) -> bool) -> anyhow::Result<Place
 /// one does not stand up: nobody signed up to be left without a plugin because
 /// an update went wrong.
 pub fn install_or_update(
-    src: &Path,
+    parcel: &Parcel,
     is_builtin: &dyn Fn(&str) -> bool,
     is_installed: &dyn Fn(&str) -> bool,
     promised: Option<&Promise>,
 ) -> anyhow::Result<Placed> {
-    place(src, Mode::Auto { is_builtin, is_installed }, promised, None)
-}
-
-/// Install what was taken in and shown: `tree` is what it has to be where it
-/// ends up, or the installation is undone.
-pub fn install_seen(
-    src: &Path,
-    is_builtin: &dyn Fn(&str) -> bool,
-    is_installed: &dyn Fn(&str) -> bool,
-    tree: &str,
-) -> anyhow::Result<Placed> {
-    place(src, Mode::Auto { is_builtin, is_installed }, None, Some(tree))
-}
-
-/// A package on its way in, in a directory of the daemon's own.
-#[derive(Debug)]
-pub struct Taken {
-    _tmp: Temp,
-    pub dir: PathBuf,
-    pub pkg: Package,
-    /// What every file in it is.
-    pub tree: String,
-}
-
-/// Copies a package in and reads it, without installing it or running
-/// anything of it.
-pub fn take_in(src: &Path, promised: Option<&Promise>) -> anyhow::Result<Taken> {
-    let meta = std::fs::metadata(src).map_err(|_| keyward_core::fault!("err.pathMissing", "path" => src.display()))?;
-    let tmp = scratch(&root(), "look")?;
-    let dir = tmp.path().join("package");
-    if meta.is_dir() {
-        // Read where it is first: a folder that is no package is not copied.
-        read(src)?;
-        copy_within(src, &dir, &mut Room::default())?;
-    } else if meta.is_file() {
-        super::archive::kind_of(src)?;
-        super::archive::check_limits(meta.len(), 0, 0)?;
-        // The checks and the unpacking read one and the same file.
-        let own = tmp.path().join(src.file_name().unwrap_or_default());
-        std::fs::copy(src, &own).with_context(|| format!("cannot read {}", src.display()))?;
-        let kind = super::archive::check_before_unpacking(&own)?;
-        let open = tmp.path().join("open");
-        std::fs::create_dir(&open)?;
-        super::archive::unpack_into(&own, kind, &open)?;
-        super::archive::check_tree(&open)?;
-        copy_tree(&package_root(&open)?, &dir)?;
-    } else {
-        return Err(keyward_core::fault!("err.notAPluginPackage", "url" => src.display()));
-    }
-    let pkg = read(&dir)?;
-    pkg.check_protocol()?;
-    if let Some(promised) = promised {
-        check_promise(&pkg, promised)?;
-    }
-    super::archive::set_modes(&dir, &pkg.exec_path(&dir))?;
-    super::archive::check_tree(&dir)?;
-    let tree = tree_sha(&dir)?;
-    Ok(Taken { _tmp: tmp, dir, pkg, tree })
-}
-
-/// One fingerprint of every file in a directory, by its name and contents.
-pub fn tree_sha(dir: &Path) -> anyhow::Result<String> {
-    use sha2::{Digest as _, Sha256};
-    fn walk(at: &Path, name: &str, out: &mut Vec<(String, String)>) -> anyhow::Result<()> {
-        for entry in std::fs::read_dir(at)? {
-            let entry = entry?;
-            let name = format!("{name}/{}", entry.file_name().to_string_lossy());
-            if entry.file_type()?.is_dir() {
-                walk(&entry.path(), &name, out)?;
-            } else {
-                out.push((name, file_sha(&entry.path())?));
-            }
-        }
-        Ok(())
-    }
-    let mut files = Vec::new();
-    walk(dir, "", &mut files)?;
-    files.sort();
-    let mut h = Sha256::new();
-    for (name, sha) in files {
-        h.update((name.len() as u64).to_be_bytes());
-        h.update(name.as_bytes());
-        h.update(sha.as_bytes());
-    }
-    Ok(format!("{:x}", h.finalize()))
+    place(parcel, Mode::Auto { is_builtin, is_installed }, promised)
 }
 
 /// What the showcase promised about this package. Checked before anything
@@ -316,11 +260,21 @@ pub fn tree_sha(dir: &Path) -> anyhow::Result<String> {
 /// rights than the showcase listed, that is not what a person agreed to.
 #[derive(Debug, Clone)]
 pub struct Promise {
+    /// The plugin the showcase speaks of: who may update it was looked up under
+    /// this name.
+    pub id: String,
     pub version: String,
     pub permissions: Vec<String>,
 }
 
-fn check_promise(pkg: &Package, promised: &Promise) -> anyhow::Result<()> {
+pub fn check_promise(pkg: &Package, promised: &Promise) -> anyhow::Result<()> {
+    if !promised.id.is_empty() && promised.id != pkg.manifest.id {
+        return Err(keyward_core::fault!(
+            "err.packageOfAnother",
+            "promised" => &promised.id,
+            "found" => &pkg.manifest.id,
+        ));
+    }
     if !promised.version.is_empty() && promised.version != pkg.manifest.version {
         return Err(keyward_core::fault!(
             "err.packageVersionMismatch",
@@ -369,33 +323,8 @@ enum Mode<'a> {
     Auto { is_builtin: &'a dyn Fn(&str) -> bool, is_installed: &'a dyn Fn(&str) -> bool },
 }
 
-fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>, tree: Option<&str>) -> anyhow::Result<Placed> {
-    if !src.exists() {
-        return Err(keyward_core::fault!("err.pathMissing", "path" => src.display()));
-    }
-
-    // An archive is unpacked into a temporary directory of our own next to the
-    // packages: it is on the same file system, so moving afterwards is cheap,
-    // and the mode on it is ours — 0700. The archive's checks come before
-    // anything out of it appears on disk.
-    let unpacked = if src.is_dir() {
-        None
-    } else {
-        let kind = super::archive::check_before_unpacking(src)?;
-        let tmp = scratch(&root(), "unpack")?;
-        super::archive::unpack_into(src, kind, tmp.path())?;
-        super::archive::check_tree(tmp.path())?;
-        Some(tmp)
-    };
-
-    let dir = match &unpacked {
-        Some(tmp) => package_root(tmp.path())?,
-        None => src.to_path_buf(),
-    };
-    let pkg = read(&dir)?;
-    // A package of the old, unencrypted protocol is refused here and now,
-    // not installed to fail at its first call.
-    pkg.check_protocol()?;
+fn place(parcel: &Parcel, mode: Mode<'_>, promised: Option<&Promise>) -> anyhow::Result<Placed> {
+    let pkg = read_parcel(parcel)?;
     if let Some(promised) = promised {
         check_promise(&pkg, promised)?;
     }
@@ -434,24 +363,16 @@ fn place(src: &Path, mode: Mode<'_>, promised: Option<&Promise>, tree: Option<&s
     };
 
     let result = (|| -> anyhow::Result<Placed> {
-        copy_tree(&dir, &dest)?;
-        let exe = pkg.exec_path(&dest);
-        super::archive::set_modes(&dest, &exe)?;
-        // Once more in place: what runs has to be checked where it lies, not
-        // where it lay.
-        let pkg = read(&dest)?;
-        super::archive::check_tree(&dest)?;
-        if tree.is_some_and(|shown| tree_sha(&dest).ok().as_deref() != Some(shown)) {
-            return Err(keyward_core::fault!("err.packageNotAsShown"));
-        }
+        parcel.write(&dest, &pkg.exec)?;
         if let Some(aside) = &backup {
             keep_known_hosts(aside, &dest)?;
         }
         Ok(Placed {
-            manifest_sha: file_sha(&dest.join(MANIFEST))?,
-            exec_sha: file_sha(&pkg.exec_path(&dest))?,
+            // Of what was checked, not of what lies there by now.
+            manifest_sha: parcel.sha(MANIFEST)?,
+            exec_sha: parcel.sha(&pkg.exec)?,
             updated: updating,
-            pkg,
+            pkg: pkg.clone(),
         })
     })();
 
@@ -528,119 +449,6 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A temporary directory that clears up after itself.
-#[derive(Debug)]
-pub struct Temp(PathBuf);
-
-impl Temp {
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// A temporary directory next to the packages: the same volume as the
-/// destination, and mode 0700 — a downloaded package is shown to nobody on the
-/// way.
-///
-/// The register's walk skips directories with no `plugin.json`, so such a
-/// directory, having outlived a crash of the daemon, turns into nothing.
-pub fn scratch(parent: &Path, tag: &str) -> anyhow::Result<Temp> {
-    let dir = parent.join(format!(".{tag}-{}-{}", std::process::id(), now_ms()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir)
-        .with_context(|| format!("cannot create {}", dir.display()))?;
-    crate::daemon::restrict(&dir)?;
-    Ok(Temp(dir))
-}
-
-fn now_ms() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or_default()
-}
-
-/// Where the package itself lies inside what was unpacked: alongside, or in a
-/// single directory within. Archives are built both ways, and the difference is
-/// of no interest to a person.
-fn package_root(dir: &Path) -> anyhow::Result<PathBuf> {
-    if dir.join(MANIFEST).exists() {
-        return Ok(dir.to_path_buf());
-    }
-    let mut inner: Vec<PathBuf> = Vec::new();
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        // `__MACOSX` is put alongside by the system archiver; dotfiles are
-        // litter such as `.DS_Store`.
-        if name.starts_with('.') || name == "__MACOSX" {
-            continue;
-        }
-        if entry.path().join(MANIFEST).exists() {
-            inner.push(entry.path());
-        }
-    }
-    match inner.len() {
-        1 => Ok(inner.remove(0)),
-        0 => return Err(keyward_core::fault!("err.archiveNoManifest", "manifest" => MANIFEST)),
-        n => return Err(keyward_core::fault!("err.archiveManyPackages", "count" => n)),
-    }
-}
-
-/// Copying a package with its modes kept: the execute bit is part of the
-/// package.
-///
-/// Symbolic links are not copied: they have no business inside a package, and
-/// a link outwards turns "a directory with a program" into anything at all and
-/// can loop the walk into the bargain.
-fn copy_tree(from: &Path, to: &Path) -> anyhow::Result<()> {
-    copy_within(from, to, &mut Room { bytes: u64::MAX, files: usize::MAX })
-}
-
-/// How much more may be copied.
-struct Room {
-    bytes: u64,
-    files: usize,
-}
-
-impl Default for Room {
-    fn default() -> Self {
-        Self { bytes: super::archive::UNPACKED_MAX, files: super::archive::ENTRIES_MAX }
-    }
-}
-
-fn copy_within(from: &Path, to: &Path, room: &mut Room) -> anyhow::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        let target = to.join(entry.file_name());
-        let size = if kind.is_file() { entry.metadata()?.len() } else { 0 };
-        match (room.bytes.checked_sub(size), room.files.checked_sub(1)) {
-            (Some(bytes), Some(files)) => *room = Room { bytes, files },
-            _ => return Err(keyward_core::fault!("err.packageTooBig", "path" => from.display())),
-        }
-        if kind.is_symlink() {
-            tracing::warn!(path = %entry.path().display(), "a link in a plugin package was skipped");
-            continue;
-        }
-        if kind.is_dir() {
-            copy_within(&entry.path(), &target, room)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)
-                .with_context(|| format!("cannot copy {}", entry.path().display()))?;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -711,7 +519,7 @@ mod tests {
 
     #[test]
     fn the_run_bit_is_ours_to_set_not_the_authors() {
-        // A package with no execute bit is no trouble: `set_modes` sets the
+        // A package with no execute bit is no trouble: `Parcel::write` sets the
         // mode in place. We do not take modes from somebody else's archive at
         // all.
         let dir = temp("noexec");
@@ -775,6 +583,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The showcase was asked who may update one plugin, and the archive is
+    /// another.
+    #[test]
+    fn a_package_of_another_plugin_is_not_what_was_promised() {
+        let dir = temp("another");
+        write_package(&dir, GOOD, 0o755);
+        let pkg = read_parcel(&Parcel::read(&dir).unwrap()).unwrap();
+        let promise = |id: &str| Promise { id: id.into(), version: "1.0.0".into(), permissions: vec![] };
+        check_promise(&pkg, &promise("hello")).unwrap();
+        let e = check_promise(&pkg, &promise("ssh")).unwrap_err().to_string();
+        assert!(e.starts_with("err.packageOfAnother"), "got: {e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn ids_are_lowercase_latin_digits_and_hyphen() {
         for good in ["hello", "hello-world", "h", "vault2", "a-b-c"] {
@@ -832,7 +654,7 @@ mod tests {
     fn install_refuses_an_id_that_is_already_taken() {
         let dir = temp("taken");
         write_package(&dir, GOOD, 0o755);
-        let e = install(&dir, &|_| true).unwrap_err().to_string();
+        let e = install(&Parcel::read(&dir).unwrap(), &|_| true).unwrap_err().to_string();
         assert!(e.contains("err.pluginAlreadyInstalled"), "got: {e}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -850,68 +672,11 @@ mod tests {
     }
 
     #[test]
-    fn package_root_finds_the_single_nested_directory() {
-        let dir = temp("nested");
-        let inner = dir.join("hello-1.0.0");
-        std::fs::create_dir_all(&inner).unwrap();
-        write_package(&inner, GOOD, 0o755);
-        std::fs::create_dir_all(dir.join("__MACOSX")).unwrap();
-        assert_eq!(package_root(&dir).unwrap(), inner);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn package_root_says_no_when_there_is_nothing_to_take() {
-        let dir = temp("empty");
-        let e = package_root(&dir).unwrap_err().to_string();
-        assert!(e.contains("err.archiveNoManifest"), "got: {e}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    fn archive_of(dir: &Path, kind: &str) -> PathBuf {
-        let inner = dir.join("hello");
-        std::fs::create_dir_all(&inner).unwrap();
-        write_package(&inner, GOOD, 0o755);
-        let archive = dir.join(format!("hello.{kind}"));
-        let out = if kind == "zip" {
-            std::process::Command::new("/usr/bin/zip")
-                .current_dir(dir)
-                .args(["-q", "-r", "-X", "hello.zip", "hello"])
-                .output()
-        } else {
-            std::process::Command::new("/usr/bin/tar")
-                .current_dir(dir)
-                .args(["-czf", "hello.tar.gz", "hello"])
-                .output()
-        };
-        assert!(out.unwrap().status.success(), "the archive would not build");
-        archive
-    }
-
-    #[test]
-    fn archives_of_both_kinds_unpack_into_a_package() {
-        for kind in ["zip", "tar.gz"] {
-            let dir = temp(&kind.replace('.', ""));
-            let archive = archive_of(&dir, kind);
-            let format = super::super::archive::check_before_unpacking(&archive).unwrap();
-            let tmp = scratch(&dir, "t").unwrap();
-            super::super::archive::unpack_into(&archive, format, tmp.path()).unwrap();
-            super::super::archive::check_tree(tmp.path()).unwrap();
-            let pkg = read(&package_root(tmp.path()).unwrap()).unwrap();
-            assert_eq!(pkg.manifest.id, "hello", "format {kind}");
-            let path = tmp.path().to_path_buf();
-            drop(tmp);
-            assert!(!path.exists(), "the temporary directory stayed after unpacking");
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-    }
-
-    #[test]
     fn a_file_that_is_neither_directory_nor_archive_is_refused() {
         let dir = temp("plain");
         let file = dir.join("hello.txt");
         std::fs::write(&file, "not an archive").unwrap();
-        let e = install(&file, &|_| false).unwrap_err().to_string();
+        let e = Parcel::read(&file).unwrap_err().to_string();
         assert!(e.contains("neither a directory nor a"), "got: {e}");
         let _ = std::fs::remove_dir_all(&dir);
     }

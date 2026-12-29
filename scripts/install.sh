@@ -70,13 +70,14 @@ do_plugins() {
     local exe
     exe="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["exec"])' "$pkg/plugin.json")"
     # PLUGINS_FORCE=1 puts it in again anyway.
-    if [ "${PLUGINS_FORCE:-0}" != "1" ] && [ -f "$dir/$id/$exe" ] && cmp -s "$pkg/$exe" "$dir/$id/$exe"; then
+    # Through the CLI: the daemon speaks only over its encrypted channel.
+    local was_on keep
+    was_on="$("$BIN_DIR/keyward" plugin state "$id")" || { note "$id: the daemon did not answer"; exit 1; }
+    # "found" lies there and was never put in through the daemon, which keeps it off: it is put in properly.
+    if [ "${PLUGINS_FORCE:-0}" != "1" ] && [ "$was_on" != "found" ] && [ -f "$dir/$id/$exe" ] && cmp -s "$pkg/$exe" "$dir/$id/$exe"; then
       note "$id: up to date"
       continue
     fi
-    local was_on keep
-    # Through the CLI: the daemon speaks only over its encrypted channel.
-    was_on="$("$BIN_DIR/keyward" plugin state "$id")" || { note "$id: the daemon did not answer"; exit 1; }
     keep="$(mktemp -d)"
     [ -f "$dir/$id.json" ] && cp -p "$dir/$id.json" "$keep/settings.json"
     [ -d "$dir/$id" ] && cp -Rp "$dir/$id" "$keep/own"
@@ -91,7 +92,7 @@ do_plugins() {
     # The plugin's own files — state it keeps next to its program — come back;
     # the package's own files are the new ones.
     [ -d "$keep/own" ] && rsync -a --ignore-existing "$keep/own/" "$dir/$id/"
-    if [ "$was_on" = "on" ]; then
+    if [ "$was_on" = "on" ] || [ "$was_on" = "found" ]; then
       "$BIN_DIR/keyward" plugin enable "$id" || { note "$id: it would not switch on"; exit 1; }
       note "$id: updated, on"
     else

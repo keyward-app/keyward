@@ -32,10 +32,10 @@ use crate::peer::Peer;
 static PROMPT_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Holds the one prompt slot while it lives.
-struct PromptSlot;
+pub(crate) struct PromptSlot;
 
 impl PromptSlot {
-    fn take() -> anyhow::Result<Self> {
+    pub(crate) fn take() -> anyhow::Result<Self> {
         PROMPT_OPEN
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| Self)
@@ -278,6 +278,7 @@ mod tests {
 
     #[test]
     fn only_one_prompt_at_a_time() {
+        let _alone = crate::daemon::mac_tests::ALONE.blocking_lock();
         let first = PromptSlot::take().expect("the slot is free");
         assert!(PromptSlot::take().is_err(), "a second request is refused, not queued");
         drop(first);
