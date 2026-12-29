@@ -266,15 +266,29 @@ public struct RSAPrivateKey: @unchecked Sendable {
         var body = DERReader(try outer.read(0x30))
         _ = try body.read(0x02)
         _ = try body.read(0x30)
+        try self.init(pkcs1: body.read(0x04))
+    }
+
+    init(pkcs1 der: Data) throws {
         let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate] as CFDictionary
-        guard let key = SecKeyCreateWithData(try body.read(0x04) as CFData, attributes, nil) else { throw CryptoError.rsa }
+        guard let key = SecKeyCreateWithData(der as CFData, attributes, nil) else { throw CryptoError.rsa }
         self.key = key
+    }
+
+    /// Whether a PKCS#8 file says it holds an RSA key, and not one of a curve.
+    static func isRSA(pkcs8 der: Data) -> Bool {
+        var outer = DERReader(der)
+        guard let inside = try? outer.read(0x30) else { return false }
+        var body = DERReader(inside)
+        guard (try? body.read(0x02)) != nil, let name = try? body.read(0x30) else { return false }
+        return Self.algorithm.dropFirst(2).starts(with: name)
     }
 
     private init(_ key: SecKey) { self.key = key }
 
-    static func generate() throws -> RSAPrivateKey {
-        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary
+    /// In memory only: nothing here asks a keychain to keep it.
+    static func generate(bits: Int = 2048) throws -> RSAPrivateKey {
+        let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: bits] as CFDictionary
         guard let key = SecKeyCreateRandomKey(attributes, nil) else { throw CryptoError.rsa }
         return RSAPrivateKey(key)
     }
@@ -292,6 +306,8 @@ public struct RSAPrivateKey: @unchecked Sendable {
         guard let data = SecKeyCopyExternalRepresentation(key, nil) else { throw CryptoError.rsa }
         return data as Data
     }
+
+    func pkcs1() throws -> Data { try Self.pkcs1(key) }
 
     func pkcs8() throws -> Data { try Self.der(0x30, Data([0x02, 0x01, 0x00]) + Self.algorithm + Self.der(0x04, Self.pkcs1(key))) }
 
