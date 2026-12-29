@@ -47,10 +47,14 @@ struct FillSettings: View {
 
 /// The rows that only a Mac has in its settings.
 struct MacSettings: View {
+    @Environment(PluginDesk.self) private var plugins
     @AppStorage("menuBar", store: Shared.defaults) private var inMenuBar = !Demo.isOn
 
     var body: some View {
         NavigationLink { FillSettings() } label: { Label("Filling in applications", image: "text.cursor") }
         Toggle(isOn: $inMenuBar) { Label("Show in the menu bar", image: "rectangle.on.rectangle") }
+        if plugins.hub.state == .absent {
+            LabeledContent { Text("No keyward service on this Mac") } label: { Label("Plugins", image: "plug") }
+        }
     }
 }

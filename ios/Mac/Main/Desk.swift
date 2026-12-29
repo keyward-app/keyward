@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What the window shows. One for the app, so that the menu bar can turn to it too.
 @MainActor @Observable final class Desk {
-    enum Section: Hashable { case all, favorites, codes, passkeys, files, security(SecurityReason), place(Place), folders, trash, settings }
+    enum Section: Hashable { case all, favorites, codes, passkeys, files, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
 
     var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
@@ -17,10 +17,16 @@ import SwiftUI
     var merging: MergeSeed?
     /// The generator is over the window, open vault or not.
     var generates = false
+    /// The item whose map of relations is open.
+    var mapped: MapSeed?
     let safety = Safety()
+    let plugins: PluginDesk
     /// Grows with every call for the search field.
     private(set) var finds = 0
 
+    init(plugins: PluginDesk) { self.plugins = plugins }
+
+    struct MapSeed: Identifiable { let id: String }
     struct Beside { let id: UUID; let screen: AnyView }
 
     /// What the last column shows: another value is another screen.
@@ -29,12 +35,15 @@ import SwiftUI
     func show(_ screen: some View, _ id: UUID) { beside = Beside(id: id, screen: AnyView(screen)) }
 
     /// Nothing of a closed vault stays, what was typed into the search included.
-    func clear() { (section, item, beside, query, new, merging) = (.all, nil, nil, "", nil, nil) }
+    func clear() {
+        (section, item, beside, query, new, merging, mapped) = (.all, nil, nil, "", nil, nil, nil)
+        plugins.clear()
+    }
 
     func merge(_ id: String) { if let group = safety.health?.mergeGroup(of: id), group.count > 1 { merging = MergeSeed(group: group) } }
 
     func find() {
-        if [.codes, .folders, .settings].contains(section) { section = .all }
+        if [.codes, .folders, .settings, .plugins].contains(section) || section.plugin != nil { section = .all }
         finds += 1
     }
 
@@ -74,6 +83,8 @@ extension Desk.Section {
         }
     }
 
+    var plugin: String? { if case .plugin(let id) = self { id } else { nil } }
+
     var title: Text {
         switch self {
         case .all: Text("All items")
@@ -84,6 +95,9 @@ extension Desk.Section {
         case .security(let reason): reason.title.text
         case .place(let place): place.title
         case .folders: Text("Folders")
+        case .plugins: Text("Plugins")
+        // The sidebar says its name, which comes with the plugin.
+        case .plugin(let id): Text(verbatim: id)
         case .trash: Text("Trash")
         case .settings: Text("Settings")
         }
@@ -101,7 +115,8 @@ extension Desk.Section {
         case .security(let reason): reason.icon
         case .trash: "trash"
         case .settings: "gearshape"
-        case .place, .folders: nil
+        case .plugins: "plug"
+        case .place, .folders, .plugin: nil
         }
     }
 }

@@ -4,7 +4,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoShell verify`, `-demoMap <start of its name>`, `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -75,6 +75,8 @@ extension Demo {
                 if let page = asked.string(forKey: "demoPage").flatMap({ page($0, model) }) { desk.show(page, UUID()) }
                 if asked.bool(forKey: "demoFind") { desk.find() }
                 if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
+                if let name = asked.string(forKey: "demoMap") { desk.mapped = model.items.first { $0.name.hasPrefix(name) }.map { Desk.MapSeed(id: $0.id) } }
+                if let plugin = asked.string(forKey: "demoPlugin") { await show(plugin, desk) }
                 if let name = asked.string(forKey: "demoMerge") {
                     while desk.safety.health == nil { try? await Task.sleep(for: .milliseconds(50)) }
                     model.items.first { $0.name.hasPrefix(name) }.map { desk.merge($0.id) }
@@ -91,6 +93,17 @@ extension Demo {
             // An open sheet would hold up the usual way out.
             exit(0)
         }
+    }
+
+    /// `-demoPlugin ssh`, with `-demoPlace <id>` (`root` is the plugin itself) and `-demoRoute <route>`; `-demoPlugin none` is the card of the daemon's state.
+    @MainActor private static func show(_ plugin: String, _ desk: Desk) async {
+        guard plugin != "none" else { return desk.section = .plugins }
+        desk.section = .plugin(plugin)
+        let hub = desk.plugins.hub, asked = UserDefaults.standard
+        for _ in 0..<60 where hub.places[plugin] == nil && hub.plugin(plugin)?.isEnabled != false { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let place = asked.string(forKey: "demoPlace") else { return }
+        desk.plugins.go(plugin, .place(place == "root" ? "" : place))
+        if let route = asked.string(forKey: "demoRoute") { hub.store(plugin, place == "root" ? "" : place)?.open(route) }
     }
 
     /// Straight into the panel: it is not to take the keyboard from whoever sits here.

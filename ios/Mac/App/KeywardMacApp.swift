@@ -1,4 +1,5 @@
 import KeywardKit
+import KeywardPlugins
 import SwiftUI
 
 @main
@@ -18,7 +19,13 @@ struct KeywardMacApp: App {
         #endif
         Language.adopt()
         Ringless.watch()
-        let model = AppModel(), desk = Desk()
+        let model = AppModel()
+        #if DEBUG
+        let source: any PluginSource = Demo.isOn ? DemoDaemon() : NoDaemon()
+        #else
+        let source = NoDaemon()
+        #endif
+        let desk = Desk(plugins: PluginDesk(source))
         _model = State(initialValue: model)
         _desk = State(initialValue: desk)
         _filler = State(initialValue: Filler(model))
@@ -44,9 +51,10 @@ struct KeywardMacApp: App {
             .sheet(isPresented: $desk.generates) {
                 NavigationStack { GeneratorView().bar { ToolbarItem(placement: .cancellationAction) { Button("Close") { desk.generates = false } } } }.frame(width: 440, height: 560)
             }
-            .environment(model).environment(desk).environment(filler).brand()
+            .environment(model).environment(desk).environment(desk.plugins).environment(filler).brand()
             .preferredColorScheme(appearance.scheme)
             .environment(\.locale, language.locale)
+            .onChange(of: language) { _, now in Task { await desk.plugins.hub.speak(now.locale.language.languageCode?.identifier ?? "en") } }
             .task {
                 MainWindow.open = { openWindow(id: MainWindow.id) }
                 end.start { begin() }
@@ -71,7 +79,8 @@ struct KeywardMacApp: App {
         Guard.shared.watch(model)
         Arrows.watch(model, desk)
         filler.register()
-        follow { model.phase } _: { if $0 != .unlocked { desk.clear() } }
+        // The daemon is spoken to only while the vault is open here.
+        follow { model.phase } _: { if $0 == .unlocked { desk.plugins.hub.start() } else { desk.plugins.hub.stop(); desk.clear() } }
         follow { model.snapshot } _: { snapshot in
             desk.safety.take(snapshot)
             filler.vaultChanged()

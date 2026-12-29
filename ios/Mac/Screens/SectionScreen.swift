@@ -10,6 +10,8 @@ struct SectionScreen: View {
         case .passkeys: PasskeysView()
         case .files: AttachmentsScreen(item: nil) { $0() }
         case .folders: FoldersView()
+        case .plugins: PluginStateView()
+        case .plugin(let id): PluginSection(id: id)
         case .trash: TrashView()
         case .settings: SettingsView()
         // These have a list of their own: `MainView`.

@@ -5,6 +5,7 @@ import SwiftUI
 struct ItemView: View {
     let id: String
     @Environment(AppModel.self) private var model
+    @Environment(Desk.self) private var desk
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var editing = false
@@ -64,6 +65,7 @@ struct ItemView: View {
                         .accessibilityLabel(Text("More"))
                 }
             } else if item.canEdit {
+                Button { desk.mapped = Desk.MapSeed(id: id) } label: { Image("nodes") }.help(Text("Map of relations")).accessibilityLabel(Text("Map of relations"))
                 Button { guarded(item) { editing = true } } label: { Image("pencil") }.accessibilityLabel(Text("Edit"))
                 Menu {
                     MoveMenu(item: item)

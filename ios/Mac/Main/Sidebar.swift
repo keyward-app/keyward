@@ -1,5 +1,6 @@
 import KeywardDesk
 import KeywardKit
+import KeywardPlugins
 import SwiftUI
 
 /// The first column. Its ground is the system's: glass, or the sidebar material before macOS 26. The selection of a list of the
@@ -27,6 +28,7 @@ struct Sidebar: View {
                         Text("Security").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
                         ForEach(found, id: \.reason) { row(.security($0.reason), $0.count) }
                     }
+                    plugins
                     HStack {
                         Text("Folders").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                         Spacer()
@@ -86,8 +88,21 @@ struct Sidebar: View {
         }
     }
 
-    private func row(_ section: Desk.Section, _ count: Int) -> some View {
-        SidebarRow(section: section, count: count, chosen: desk.section == section, space: space) {
+    /// Not there without a daemon: a line in the settings tells of it.
+    @ViewBuilder private var plugins: some View {
+        let hub = desk.plugins.hub
+        if hub.state != .absent, hub.state != .ready([]) {
+            Text("Plugins").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
+            if hub.plugins.isEmpty { row(.plugins, 0, icon: hub.state == .locked ? "lock" : "plug", name: hub.state == .locked ? String(spoken: "Locked") : String(spoken: "Not available")) }
+            ForEach(hub.plugins) { one in
+                let level = hub.places[one.id]?.root.level ?? .healthy
+                row(.plugin(one.id), 0, icon: PluginIcon.name(one.icon), name: one.title, level: level.isLoud ? level : nil, isOff: !one.isEnabled)
+            }
+        }
+    }
+
+    private func row(_ section: Desk.Section, _ count: Int, icon: String? = nil, name: String? = nil, level: PlaceLevel? = nil, isOff: Bool = false) -> some View {
+        SidebarRow(section: section, icon: icon, name: name, level: level, isOff: isOff, count: count, chosen: desk.section == section, space: space) {
             withAnimation(still ? nil : .snappy(duration: 0.25)) { desk.section = section }
         }
     }
@@ -95,6 +110,8 @@ struct Sidebar: View {
 
 private struct SidebarRow: View {
     let section: Desk.Section
+    /// Of a plugin: these come with it.
+    let icon: String?, name: String?, level: PlaceLevel?, isOff: Bool
     let count: Int
     let chosen: Bool
     let space: Namespace.ID
@@ -122,9 +139,11 @@ private struct SidebarRow: View {
     private var button: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(decorative: section.icon ?? section.place?.icon ?? "folder").foregroundStyle(chosen ? Theme.mainOn : Theme.accent).frame(width: 20)
-                section.short.fontWeight(chosen ? .medium : .regular).lineLimit(1)
+                Image(decorative: icon ?? section.icon ?? section.place?.icon ?? "folder").foregroundStyle(chosen ? Theme.mainOn : Theme.accent).frame(width: 20)
+                (name.map { Text(verbatim: $0) } ?? section.short).fontWeight(chosen ? .medium : .regular).lineLimit(1)
                 Spacer(minLength: 0)
+                if isOff { Text("Off").font(.kwSmall).foregroundStyle(chosen ? Theme.mainDim : Theme.dim) }
+                if let level { Image(level.sign).foregroundStyle(level == .critical ? (chosen ? Theme.mainRose : Theme.rose) : chosen ? Theme.mainOn : Theme.text).accessibilityLabel(level == .critical ? Text("Critical") : Text("Needs attention")) }
                 if count > 0 { (guessed ? Text(verbatim: "≈") + Text(count, format: .number) : Text(count, format: .number)).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? AnyShapeStyle(Theme.mainDim) : AnyShapeStyle(.secondary)) }
             }
             .foregroundStyle(chosen ? Theme.mainOn : Theme.text).padding(.horizontal, 10).frame(height: 32)

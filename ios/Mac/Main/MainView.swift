@@ -1,4 +1,5 @@
 import KeywardKit
+import KeywardPlugins
 import SwiftUI
 
 /// The unlocked window: the three columns of the system. The middle one is as wide as a phone and holds the lists,
@@ -25,6 +26,7 @@ struct MainView: View {
         .navigationSplitViewStyle(.balanced)
         .onGeometryChange(for: Bool.self) { $0.size.width >= Self.whole } action: { wide in withAnimation(still ? nil : .default) { columns = wide ? .all : .doubleColumn } }
         .sheet(item: $desk.new) { EditorView(draft: $0.draft) }
+        .sheet(item: $desk.mapped) { RelationsSheet(id: $0.id) }
         .sheet(item: $desk.merging) { seed in NavigationStack { MergeView(group: seed.group) }.frame(width: 620, height: 640).brand() }
         .sheet(isPresented: $model.offersBiometric) {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry).frame(width: 400, height: 400).brand() }
@@ -40,11 +42,18 @@ struct MainView: View {
         if desk.section == .settings { BrandScene(name: .locked) } else { Empty("Choose an item", scene: .locked) }
     }
 
+    /// What the last column shows: another value is another screen.
+    private var shown: String? {
+        if let plugin = desk.section.plugin, desk.item == nil { return "\(plugin)|\(desk.plugins.trail(plugin).open.mapID(plugin))" }
+        return desk.open
+    }
+
     private var last: some View {
         ZStack {
             SwiftUI.NavigationStack {
                 Group {
                     if let id = desk.item { ItemView(id: id) }
+                    else if let plugin = desk.section.plugin, desk.plugins.hub.places[plugin] != nil { PluginDetail(plugin: plugin) }
                     else if let beside = desk.beside { beside.screen }
                     else {
                         // The toolbar keeps the buttons of the middle column over it only while the last one has something there.
@@ -52,9 +61,9 @@ struct MainView: View {
                     }
                 }
             }
-            .id(desk.open).transition(still ? .identity : .opacity)
+            .id(shown).transition(still ? .identity : .opacity)
         }
-        .animation(still ? nil : .smooth(duration: 0.2), value: desk.open)
+        .animation(still ? nil : .smooth(duration: 0.2), value: shown)
         .background { Theme.back.ignoresSafeArea() }
     }
 }
