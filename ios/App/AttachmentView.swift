@@ -64,7 +64,7 @@ struct AttachmentsScreen: View {
                 Section {
                     ForEach(sending) { UploadRow(upload: $0) }
                     ForEach(listed) { file in
-                        AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
+                        AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: model.coversSecrets ? nil : files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
                             .rowActions(edge: .trailing, allowsFullSwipe: false) {
                                 if free(file), selected == nil, let owner = owners[file.id] { Button("Delete", image: .trash, role: .destructive) { files.remove([file], from: owner) } }
                             }
@@ -76,7 +76,7 @@ struct AttachmentsScreen: View {
                                 }
                             }
                             // Files wait for a touch; a PDF of a sane size is fetched for its first page.
-                            .task(id: file.id) { if file.kind == .pdf, file.size < 10 << 20, !locked(file), let owner = owners[file.id] { await files.pictures.loadSmall(file, of: owner, from: model.vault) } }
+                            .task(id: file.id) { if file.kind == .pdf, file.size < 10 << 20, !locked(file), !model.coversSecrets, let owner = owners[file.id] { await files.pictures.loadSmall(file, of: owner, from: model.vault) } }
                     }
                 }
             }

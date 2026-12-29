@@ -4,7 +4,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoSecrets <seconds of the pause>` (every show is confirmed), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -76,6 +76,7 @@ extension Demo {
             } catch { model.problem = describe(error); return }
             model.offersBiometric = false
             model.space = .all
+            if asked.object(forKey: "demoSecrets") != nil { Shared.defaults.set(SecretRule(isOn: true, pause: asked.integer(forKey: "demoSecrets")).stored, forKey: Shared.key("secretRule", model.slot)) }
             if what == "locked" { await model.lockByHand() } else {
                 let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites,
                                                          "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]

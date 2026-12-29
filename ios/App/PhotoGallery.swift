@@ -110,7 +110,7 @@ struct PhotoGrid: View {
                     }
                     .accessibilityLabel(photo.isPhoto ? Text("Photo \(photo.fileName)") : Text(verbatim: photo.fileName))
                     .accessibilityAddTraits(selected?.contains(photo.id) == true ? .isSelected : [])
-                    .task(id: photo.id) { if photo.isPhoto, !locked(photo), let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
+                    .task(id: photo.id) { if photo.isPhoto, !locked(photo), !model.coversSecrets, let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
             }
         }
         .clipShape(.rect(cornerRadius: Theme.card))
@@ -125,7 +125,7 @@ struct PhotoGrid: View {
                         Image(decorative: "play.circle.fill").font(.kwSign).foregroundStyle(Theme.accent)
                         Text(photo.size, format: .byteCount(style: .file)).font(.kwNote).foregroundStyle(.secondary)
                     }
-                } else if let image = store.small[photo.id] {
+                } else if !model.coversSecrets, let image = store.small[photo.id] {
                     Unseen(fills: true) { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }.accessibilityHidden(true)
                 } else if store.failed.contains(photo.id) {
                     Image(decorative: "photo.badge.exclamationmark").font(.kwLead).foregroundStyle(.secondary)
