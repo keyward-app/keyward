@@ -39,6 +39,10 @@ pub struct Package {
     /// the first, unencrypted one, which the daemon no longer speaks.
     #[serde(default)]
     pub protocol: u32,
+    /// The fingerprint of the manifest this was read out of: the file itself
+    /// may be another one by the time somebody asks.
+    #[serde(skip)]
+    pub manifest_sha256: String,
 }
 
 /// The plugin protocol this daemon speaks: every message sealed with Noise.
@@ -186,6 +190,7 @@ fn parse(raw: &[u8], from: &dyn std::fmt::Display) -> anyhow::Result<Package> {
     if pkg.manifest.title.trim().is_empty() {
         pkg.manifest.title = pkg.manifest.id.clone();
     }
+    pkg.manifest_sha256 = super::remote::digest(raw);
     Ok(pkg)
 }
 

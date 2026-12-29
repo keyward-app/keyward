@@ -225,12 +225,16 @@ impl External {
         // to mean something.
         if let Some(rec) = super::registry::record(self.id()) {
             if !rec.manifest_sha256.is_empty() {
-                if let Err(e) = super::package::unchanged(
-                    &self.dir,
-                    &self.pkg.exec,
-                    &rec.manifest_sha256,
-                    &rec.exec_sha256,
-                ) {
+                // And the manifest that was read when the plugin was found:
+                // its version and permissions are what is gone by.
+                let read_then = if self.pkg.manifest_sha256 == rec.manifest_sha256 {
+                    Ok(())
+                } else {
+                    Err(keyward_core::fault!("err.packageFileChanged", "file" => super::package::MANIFEST))
+                };
+                if let Err(e) = read_then
+                    .and_then(|()| super::package::unchanged(&self.dir, &self.pkg.exec, &rec.manifest_sha256, &rec.exec_sha256))
+                {
                     super::registry::set_enabled(self.id(), false);
                     host.notice(
                         &keyward_core::text::message("notice.pluginOff.title", &[]),

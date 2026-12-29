@@ -155,6 +155,7 @@
   "err.noSuchPlugin": "Плагина «{plugin}» нет",
   "err.pluginAsksForOther": "Плагин «{plugin}» просит уже не те права, что были показаны. Посмотрите их ещё раз",
   "err.pluginDisabled": "Плагин «{plugin}» выключен",
+  "err.pluginChanged": "Файлы плагина «{plugin}» изменились после установки, поэтому он выключен: установите его заново",
   "err.pluginInstalledNotRegistered": "Плагин «{id}» поставлен, но в реестр не попал",
   "err.publisherKeyUndeclared": "Витрина не объявила ключ издателя «{publisher}» — доверять нечему. Обнови витрину или впиши ключ в {file} руками",
   "err.pluginBuiltinOnlyOff": "«{id}» встроен в keyward — его можно только выключить",

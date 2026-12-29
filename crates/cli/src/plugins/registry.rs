@@ -86,8 +86,15 @@ impl Registry {
         self.installed.get(id).is_some_and(|rec| !rec.manifest_sha256.is_empty() && !rec.exec_sha256.is_empty())
     }
 
+    /// Whether the manifest that was read is not the one that was installed.
+    /// What it says of the version and the permissions is then nobody's word.
+    fn is_changed(&self, id: &str) -> bool {
+        self.is_recorded(id)
+            && self.external.get(id).zip(self.installed.get(id)).is_some_and(|(e, rec)| e.pkg.manifest_sha256 != rec.manifest_sha256)
+    }
+
     fn is_on(&self, id: &str) -> bool {
-        !self.disabled.contains(id) && (self.is_recorded(id) || self.builtin.iter().any(|p| p.manifest().id == id))
+        !self.disabled.contains(id) && !self.is_changed(id) && (self.is_recorded(id) || self.builtin.iter().any(|p| p.manifest().id == id))
     }
 }
 
@@ -197,10 +204,12 @@ fn scan(
 /// Returns those that are gone: their processes have to be taken down.
 pub fn rescan() -> Vec<Arc<External>> {
     let Ok(mut r) = reg().write() else { return Vec::new() };
-    let fresh = scan(&r.builtin, &r.external);
+    // One whose manifest was not the installed one never ran: it is read again.
+    let known = r.external.iter().filter(|(id, _)| !r.is_changed(id)).map(|(id, e)| (id.clone(), Arc::clone(e))).collect();
+    let fresh = scan(&r.builtin, &known);
     let mut gone = Vec::new();
     for (id, live) in &r.external {
-        if !fresh.contains_key(id) {
+        if !fresh.get(id).is_some_and(|now| Arc::ptr_eq(now, live)) {
             gone.push(Arc::clone(live));
         }
     }
@@ -226,6 +235,8 @@ pub fn cards() -> Vec<Value> {
         let mut card = serde_json::to_value(m).unwrap_or(Value::Null);
         // It lies there and nobody installed it.
         card["found"] = Value::Bool(!r.is_recorded(id));
+        // Its manifest is not the one that was installed.
+        card["changed"] = Value::Bool(r.is_changed(id));
         // Too old for this daemon to trust it with what it asks for.
         card["outdated"] = Value::Bool(outdated);
         // Whoever asks for consent out of this list has to be able to say it.
@@ -247,7 +258,11 @@ pub fn installed_versions() -> BTreeMap<String, String> {
         out.insert(m.id, m.version);
     }
     for (id, e) in &r.external {
-        out.insert(id.clone(), e.manifest().version);
+        let version = match r.installed.get(id) {
+            Some(rec) if r.is_changed(id) => rec.version.clone(),
+            _ => e.manifest().version,
+        };
+        out.insert(id.clone(), version);
     }
     out
 }
@@ -321,6 +336,23 @@ pub fn is_found(id: &str) -> bool {
 pub fn newly_found() -> Vec<String> {
     let Ok(mut r) = reg().write() else { return Vec::new() };
     let ids: Vec<String> = r.external.keys().filter(|id| !r.is_recorded(id) && !r.disabled.contains(*id)).cloned().collect();
+    if !ids.is_empty() {
+        r.disabled.extend(ids.iter().cloned());
+        save(&r.disabled, &r.installed);
+    }
+    ids
+}
+
+/// Whether an installed plugin's manifest was another one when it was read.
+pub fn is_changed(id: &str) -> bool {
+    reg().read().is_ok_and(|r| r.is_changed(id))
+}
+
+/// Those that were on and are off for that. Told once, and off they stay: the
+/// file put back is no reason to go on as if nothing happened.
+pub fn newly_changed() -> Vec<String> {
+    let Ok(mut r) = reg().write() else { return Vec::new() };
+    let ids: Vec<String> = r.external.keys().filter(|id| r.is_changed(id) && !r.disabled.contains(*id)).cloned().collect();
     if !ids.is_empty() {
         r.disabled.extend(ids.iter().cloned());
         save(&r.disabled, &r.installed);

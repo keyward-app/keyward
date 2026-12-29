@@ -468,3 +468,52 @@ async fn a_daemon_whose_settings_cannot_be_read_is_strict_and_says_so() {
     assert!(settings.touch_id_for_secrets && settings.biometric_grace_seconds == 0, "{settings:?}");
     assert_eq!(serde_json::from_str::<keyward_core::settings::Settings>(&saved).unwrap(), settings);
 }
+
+/// The file on the disk is right again by the time a plugin starts: what
+/// counts is the manifest the daemon read when it looked at the folder.
+#[tokio::test]
+async fn a_manifest_edited_for_the_scan_and_put_back_gives_nothing() {
+    let _alone = ALONE.lock().await;
+    let shared = shared();
+    let given = folder("i", "hashicorp", "0.2.4", "vault");
+    assert!(matches!(crate::plugins::install(&given.to_string_lossy()).await, Response::Plugin { .. }));
+    let manifest = package::root().join("hashicorp/plugin.json");
+    let own = std::fs::read_to_string(&manifest).unwrap();
+    // As a daemon that starts reads it.
+    let restart = || {
+        registry::drop_external("hashicorp");
+        registry::rescan();
+    };
+    let card = || registry::cards().into_iter().find(|c| c["id"] == "hashicorp").unwrap();
+    let edits = [own.replace("0.2.4", "0.2.5"), own.replace(r#"["entries"]"#, r#"["entries","secrets"]"#)];
+    for edited in edits {
+        assert_ne!(edited, own);
+        registry::set_enabled("hashicorp", true);
+        restart();
+        assert_eq!((registry::is_enabled("hashicorp"), card()["changed"].as_bool()), (true, Some(false)));
+
+        std::fs::write(&manifest, &edited).unwrap();
+        restart();
+        std::fs::write(&manifest, &own).unwrap();
+        assert_eq!((registry::is_enabled("hashicorp"), card()["enabled"].as_bool(), card()["changed"].as_bool()), (false, Some(false), Some(true)));
+        assert_eq!(registry::installed_versions()["hashicorp"], "0.2.4", "the record's version, not the edited one");
+
+        let peer = Peer::Socket { pid: 47, path: None, trust: crate::peer::Trust::Mac };
+        let ask = Request::PluginWithFields {
+            plugin: "hashicorp".into(), action: "ui_unseal".into(), payload: serde_json::json!({}),
+            entry_id: "a".into(), fields: vec![], into: "shares".into(),
+        };
+        assert_eq!(refusal(&handle(ask, &shared, &peer).await), "err.pluginChanged");
+        assert_eq!(refusal(&crate::plugins::call(&shared, "hashicorp", "ui", serde_json::json!({}), &peer).await), "err.pluginChanged");
+        assert_eq!(refusal(&crate::plugins::enable(&shared, "hashicorp", true, None).await), "err.pluginChanged");
+
+        // Said once, and off it stays when the file is right again.
+        crate::plugins::tell_of_found(&shared).await;
+        crate::plugins::tell_of_found(&shared).await;
+        let told = std::mem::take(&mut shared.lock().await.notices);
+        assert_eq!(told.iter().filter(|n| n.body.contains("notice.pluginFilesChanged.body") && n.body.contains("hashicorp")).count(), 1);
+        registry::rescan();
+        assert_eq!((registry::is_enabled("hashicorp"), card()["changed"].as_bool()), (false, Some(false)));
+    }
+    crate::plugins::remove("hashicorp").await;
+}

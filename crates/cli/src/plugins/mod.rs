@@ -62,6 +62,9 @@ pub async fn call(
     let Some(entry) = registry::find(plugin) else {
         return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => plugin));
     };
+    if registry::is_changed(plugin) {
+        return Response::error(keyward_core::fault!("err.pluginChanged", "plugin" => plugin));
+    }
     // One that is off answers with an error rather than silence: the interface
     // has to be able to explain to a person why a section is empty.
     if !registry::is_enabled(plugin) {
@@ -224,6 +227,9 @@ pub fn is_outdated(id: &str, version: &str) -> bool {
 
 /// Asked before anybody is asked for a finger, and before a value is read.
 pub fn may_be_given_values(id: &str) -> anyhow::Result<()> {
+    if registry::is_changed(id) {
+        return Err(keyward_core::fault!("err.pluginChanged", "plugin" => id));
+    }
     match registry::installed_versions().get(id) {
         Some(version) if is_outdated(id, version) => {
             Err(keyward_core::fault!("err.pluginOutdated", "plugin" => id, "version" => version))
@@ -233,15 +239,18 @@ pub fn may_be_given_values(id: &str) -> anyhow::Result<()> {
 }
 
 /// Tells of plugins that lie there and were never installed: they are off until
-/// a person switches them on.
+/// a person switches them on. And of those whose manifest is not the installed
+/// one.
 pub async fn tell_of_found(shared: &Shared) {
-    for id in registry::newly_found() {
-        tracing::warn!(plugin = %id, "a plugin that was not installed through keyward was found; it is off");
+    let changed = registry::newly_changed().into_iter().map(|id| (id, "notice.pluginFilesChanged.body"));
+    let found = registry::newly_found().into_iter().map(|id| (id, "notice.pluginFound.body"));
+    for (id, why) in changed.chain(found) {
+        tracing::warn!(plugin = %id, why, "a plugin that is not as keyward installed it was found; it is off");
         crate::daemon::push_notice(
             shared,
             keyward_core::proto::Notice {
                 title: keyward_core::text::message("notice.pluginOff.title", &[]),
-                body: keyward_core::text::message("notice.pluginFound.body", &[("plugin", &id)]),
+                body: keyward_core::text::message(why, &[("plugin", &id)]),
             },
         )
         .await;
@@ -714,6 +723,9 @@ pub async fn enable(shared: &Shared, id: &str, on: bool, agreed: Option<Vec<Stri
     let Some(entry) = registry::find(id) else {
         return Response::error(keyward_core::fault!("err.noSuchPlugin", "plugin" => id));
     };
+    if on && registry::is_changed(id) {
+        return Response::error(keyward_core::fault!("err.pluginChanged", "plugin" => id));
+    }
     // Looked at here, after the finger: a new version may have been installed
     // while the person was reading.
     if on && !agreed.as_deref().is_none_or(|shown| same_rights(shown, &rights(&entry))) {
