@@ -49,7 +49,7 @@ final class DemoDaemon: PluginSource, @unchecked Sendable {
     }
     private func pause() async throws { try await Task.sleep(for: .milliseconds(400)) }
 
-    func screens(of id: String) async throws -> any PluginScreens { try DemoScreens(id) }
+    func screens(of id: String) async throws -> any PluginScreens { try await DemoScreens(id, key: Demo.deployKey) }
 
     /// Each plugin's own words and the daemon's, as the sources have them.
     func words(of id: String, language: String) async throws -> JSON {
@@ -71,9 +71,9 @@ private actor DemoScreens: PluginScreens {
     private var shells: [String: DemoShell] = [:]
     private var made = 0
 
-    init(_ id: String) throws {
+    init(_ id: String, key: String) throws {
         self.id = id
-        record = try JSONDecoder().decode(JSON.self, from: Data(contentsOf: DemoDaemon.root.appending(path: "ios/KeywardKit/Tests/KeywardPluginsTests/Fixtures/\(id).json")))
+        record = try JSONDecoder().decode(JSON.self, from: Data(String(contentsOf: DemoDaemon.root.appending(path: "ios/KeywardKit/Tests/KeywardPluginsTests/Fixtures/\(id).json"), encoding: .utf8).replacing("key-prod", with: key).utf8))
     }
 
     func view(_ route: String) async throws -> ScreenPage {
@@ -154,7 +154,7 @@ private actor DemoShell {
         while out.count <= from, seen == version, ContinuousClock.now < until { try? await Task.sleep(for: .milliseconds(15)) }
         let data = out.dropFirst(from).base64EncodedString()
         var chunk: JSON = ["data": .string(data), "cursor": ["at": .int(Int64(out.count)), "version": .int(Int64(version))], "state": .string(state)]
-        if state == "verify" { chunk["ask"] = ["text": ["key": "ssh.verify", "args": ["host": "api-1.prod.demo.example"]], "code": "SHA256:d3m0F1ngerpr1ntOfAHostThatIsN0tThere0000000"] }
+        if state == "verify" { chunk["ask"] = ["text": ["key": "ssh.verify", "args": ["host": "api-1.prod.demo.example", "algorithm": "ssh-ed25519"]], "code": "SHA256:d3m0F1ngerpr1ntOfAHostThatIsN0tThere0000000"] }
         if let error { chunk["error"] = .string(error) }
         return chunk
     }

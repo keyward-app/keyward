@@ -10801,12 +10801,22 @@
         }
       }
     },
-    "Plugins need the keyward service on this Mac.": {
+    "Plugins work through it. Once it runs, they appear here.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для плагинов нужна служба keyward на этом Mac."
+            "value": "Плагины работают через неё. Когда она запустится, они появятся здесь."
+          }
+        }
+      }
+    },
+    "%@ keyward asks it again every few seconds.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ keyward спрашивает её снова каждые несколько секунд."
           }
         }
       }
@@ -10881,12 +10891,12 @@
         }
       }
     },
-    "Switch the service to this account": {
+    "Switch the service": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Переключить службу на этот аккаунт"
+            "value": "Переключить службу"
           }
         }
       }

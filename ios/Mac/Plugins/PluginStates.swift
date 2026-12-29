@@ -9,7 +9,7 @@ struct PluginStateView: View {
         Panels {
             switch plugins.hub.state {
             case .unknown: Section { ProgressView().frame(maxWidth: .infinity) }
-            case .absent, .ready: Section { Text("Plugins need the keyward service on this Mac.") }
+            case .absent, .ready: card("plug", "There is no keyward service on this Mac.", Text("Plugins work through it. Once it runs, they appear here."))
             case .tooOld:
                 card("clock.arrow.circlepath", "The keyward service is too old", Text("It does not know these screens yet. Update it, and the plugins appear here."))
             case .notTrusted:
@@ -17,21 +17,30 @@ struct PluginStateView: View {
             case .signedOut:
                 card("person", "The service has no account", Text("Sign in to it in the keyward app, and the plugins appear here."))
             case .failed(let why):
-                card("exclamationmark.triangle", "The service does not answer as it should", Text(verbatim: plugins.hub.say(why, of: "")))
+                card("exclamationmark.triangle", "The service does not answer as it should", Text("\(plugins.hub.say(why, of: "")) keyward asks it again every few seconds."))
             case .locked(let touchID, let pin):
                 card("lock", "The keyward service is locked", Text("Plugins work with the vault that the service has open."))
                 Section { ServiceUnlock(touchID: touchID, hasPIN: pin).bare() }
             case .otherAccount(let daemon, let app, let canSwitch):
                 card("person.2", "The service has another account open", Text("Plugins would show the items of that account, so they wait."))
                 Section {
-                    LabeledContent { Text(verbatim: daemon).textSelection(.enabled) } label: { Text("In the service") }
-                    LabeledContent { Text(verbatim: app).textSelection(.enabled) } label: { Text("In this window") }
+                    account("In the service", daemon)
+                    account("In this window", app)
                 }
-                if canSwitch { action("Switch the service to this account", "arrow.right.arrow.left") { await $0.switchAccount() } }
+                if canSwitch { action("Switch the service", "arrow.right.arrow.left") { await $0.switchAccount() } }
                 else { Section { Text("The service does not know this account. Add it in the keyward app.") } }
             }
         }
         .page().barTitle("Plugins")
+    }
+
+    /// The address stands under its name: beside it a long one is torn in the middle of a word.
+    private func account(_ title: LocalizedStringKey, _ address: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.kwSmall).foregroundStyle(Theme.dim)
+            Text(verbatim: address.replacing(" · ", with: "\n")).textSelection(.enabled)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func card(_ icon: String, _ title: LocalizedStringKey, _ text: Text) -> some View {
@@ -171,7 +180,7 @@ struct PluginConsentView: View {
                 }
                 .padding(.vertical, 6)
                 LabeledContent { Text(verbatim: plugin.version) } label: { Text("Version") }
-                if plugin.isUnverified { Label("The package is not signed: nobody vouches for who made it.", image: "exclamationmark.shield.fill").foregroundStyle(Theme.rose) }
+                if plugin.isUnverified { Label { Text("The package is not signed: nobody vouches for who made it.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
             }
             Section {
                 if plugin.permissions.isEmpty { Text("Asks for nothing") }

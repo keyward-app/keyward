@@ -4,15 +4,17 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoShell verify`, `-demoMap <start of its name>`, `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoPlugin`, `-demoDaemon <state>`, `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
     static let isOn = UserDefaults.standard.string(forKey: "demo") != nil
     static let takesHotKey = UserDefaults.standard.bool(forKey: "demoHotKey")
+    static let showsAccess = isOn && UserDefaults.standard.bool(forKey: "demoMapAccess")
     #else
     static let isOn = false
     static let takesHotKey = false
+    static let showsAccess = false
     #endif
     static let domain = "app.keyward.mac.demo"
     static let folder = FileManager.default.temporaryDirectory.appending(path: "\(domain)-\(ProcessInfo.processInfo.processIdentifier)")
@@ -39,6 +41,9 @@ enum Demo {
 
 #if DEBUG
 extension Demo {
+    /// The recorded answers speak of a key of the vault by a name of their own.
+    @MainActor static var deployKey = ""
+
     /// Before anything reads the settings.
     static func prepare() {
         guard isOn, let defaults = UserDefaults(suiteName: domain) else { return }
@@ -62,6 +67,7 @@ extension Demo {
                 let vault = try await Vault.createDemo(storage: Shared.storage, email: "anna@example.com", password: "demo", file: Data(items.utf8),
                                                        files: ["Passport": [("passport.pdf", 482_113), ("visa.jpg", 1_920_400)]],
                                                        organization: "Studio", collection: "Common", shared: ["Figma", "Studio Wi-Fi"], trashed: ["Old forum"], aged: ["Notion": "2024-05-20T10:00:00.000Z"])
+                deployKey = try await vault.snapshot().items.first { $0.name == "Prod deploy key" }?.id ?? ""
                 await model.signedIn(vault)
             } catch { model.problem = describe(error); return }
             model.offersBiometric = false
@@ -213,6 +219,7 @@ extension Demo {
         }
         guard let window = asked ?? mainWindow, let view = (window.attachedSheet ?? window).contentView?.superview,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        print("off-screen: without glass, so the sidebar and the glass buttons are not as the app shows them")
         view.cacheDisplay(in: view.bounds, to: bitmap)
         if CommandLine.arguments.contains("-demoTree") { tree(view, 0) }
         if #available(macOS 26, *), let context = NSGraphicsContext(bitmapImageRep: bitmap) { onGlass(view, view, context) }
@@ -242,6 +249,7 @@ extension Demo {
     {"type":4,"name":"Passport","folderId":"t","identity":{"firstName":"Anna","lastName":"Example","passportNumber":"X0000000","email":"anna@example.com","phone":"+1 555 0100","city":"Springfield","country":"US"}},
     {"type":2,"name":"Alarm at home","folderId":"h","notes":"Panel by the door. Thirty seconds to type the code.","secureNote":{"type":0}},
     {"type":5,"name":"Home server","folderId":"w","sshKey":{"privateKey":"not a real key","publicKey":"ssh-ed25519 AAAAexample anna@example","keyFingerprint":"SHA256:example"}},
+    {"type":5,"name":"Prod deploy key","folderId":"w","sshKey":{"privateKey":"not a real key","publicKey":"ssh-ed25519 AAAAdeploy deploy@example","keyFingerprint":"SHA256:deploy"}},
     {"type":1,"name":"Figma","login":{"username":"studio@example.com","password":"Shared-canvas-51","uris":[{"uri":"https://figma.com"}]}},
     {"type":1,"name":"Studio Wi-Fi","login":{"username":"studio","password":"blue-kettle-808"}},
     {"type":1,"name":"Old forum","login":{"username":"anna","password":"qwerty"}}]}

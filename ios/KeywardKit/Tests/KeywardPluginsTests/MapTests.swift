@@ -172,6 +172,15 @@ private func edge(_ a: String, _ b: String, chip: Bool = false) -> MapEdge { Map
         }
     }
 
+    @Test func aKeyThatIsGoneFromTheVaultLeavesTheMapStanding() throws {
+        let golden = try Golden.shared.get(), places: PluginPlaces = try Stand("ssh").json["places"].read()
+        guard case .object(var vault) = try #require(golden.graphs["ssh"]) else { Issue.record("no graph"); return }
+        vault["items"] = .array(vault["items"]?.array.filter { $0["id"] != "item:key-prod" } ?? [])
+        let made = try #require(try MapModel.topology(of: "ssh", places, in: MapGraph(old: .object(vault))))
+        #expect(made.points.count == 3)
+        #expect(made.points.first { $0.id == "item:key-prod" }?.level == .unknown)
+    }
+
     @Test func theCoordinatesAreTheOldClients() throws {
         let golden = try Golden.shared.get()
         var t = MapLayout.Tokens()

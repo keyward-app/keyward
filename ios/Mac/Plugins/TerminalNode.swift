@@ -76,7 +76,7 @@ private struct HostKey: SwiftUI.View {
             SwiftUI.Text("Is this the right server?").font(.kwLead.weight(.bold)).accessibilityAddTraits(.isHeader)
             SwiftUI.Text(verbatim: text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let code {
-                SwiftUI.Text(verbatim: code).font(.kwMono).textSelection(.enabled).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 12)
+                SwiftUI.Text(verbatim: code).font(.kwSmall.monospaced()).textSelection(.enabled).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 12)
                     .background(Theme.fill, in: .rect(cornerRadius: Theme.control, style: .continuous)).accessibilityLabel(SwiftUI.Text("Fingerprint: \(code)"))
             }
             SwiftUI.Text("Compare it with the one the owner of the server gave you.").font(.kwSmall).foregroundStyle(Theme.dim)

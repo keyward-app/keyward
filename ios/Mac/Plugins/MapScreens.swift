@@ -40,7 +40,7 @@ struct RelationsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(Desk.self) private var desk
     @Environment(\.dismiss) private var dismiss
-    @State private var shows = Shows.relations
+    @State private var shows = Demo.showsAccess ? Shows.access : .relations
     @State private var people: [VaultParts.Person]?
     @State private var refusal: String?
 

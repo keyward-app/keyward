@@ -46,6 +46,7 @@ private struct GlassButton: PrimitiveButtonStyle {
         let style: GlassButton
         let configuration: PrimitiveButtonStyleConfiguration
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.appearsActive) private var active
 
         var body: some View {
             Group {
@@ -61,7 +62,8 @@ private struct GlassButton: PrimitiveButtonStyle {
             .tint(style.prominent ? (style.destructive ? Theme.danger : Theme.main) : nil)
         }
 
-        private var words: some View { Button(configuration).foregroundStyle(style.destructive ? .white : Theme.mainOn) }
+        /// The system takes the colour from under the words while another window is in front: white ones would be lost on bare glass.
+        private var words: some View { Button(configuration).foregroundStyle(!active ? Theme.text : style.destructive ? .white : Theme.mainOn) }
     }
 }
 

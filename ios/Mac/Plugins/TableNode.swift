@@ -116,11 +116,14 @@ struct TableNode: View {
             opens(row) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let first = table.columns.first { cell(row, first).fontWeight(.medium) }
-                    ForEach(table.columns.dropFirst()) { column in
-                        if let value = row.cells[column.id], value != .empty {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Say(column.title).font(.kwSmall).foregroundStyle(Theme.dim)
-                                cell(row, column).font(.kwSmall)
+                    Flow(spacing: 14, line: 4) {
+                        ForEach(table.columns.dropFirst()) { column in
+                            if let value = row.cells[column.id], value != .empty {
+                                HStack(spacing: 6) {
+                                    Say(column.title).font(.kwSmall).foregroundStyle(Theme.dim)
+                                    cell(row, column).font(.kwSmall)
+                                }
+                                .frame(minHeight: 22)
                             }
                         }
                     }
@@ -138,7 +141,7 @@ struct TableNode: View {
     @ViewBuilder private func cell(_ row: ScreenTableRow, _ column: ScreenColumn) -> some View {
         switch row.cells[column.id] ?? .empty {
         case .text(let text): Say(text).font(column.mono ? .kwSmall.monospaced() : .kwSecond).lineLimit(narrow ? 3 : 1).truncationMode(.middle).help(say(text))
-        case .chip(let chip): ChipView(chip: chip)
+        case .chip(let chip): if narrow { ChipView(chip: chip).fixedSize() } else { ChipView(chip: chip) }
         case .ago(let at): Ago(at: at).font(.kwSecond).foregroundStyle(Theme.dim)
         case .empty: Text(verbatim: "—").foregroundStyle(Theme.faint).accessibilityLabel(Text("Empty"))
         case .unsupported: Image("questionmark.square.dashed").foregroundStyle(Theme.dim).help(Text("This version cannot show this part. Update keyward.")).accessibilityLabel(Text("This version cannot show this part. Update keyward."))
