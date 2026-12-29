@@ -41,6 +41,26 @@ public enum VaultFile {
         ]).data()
     }
 
+    /// Bitwarden's table, column for column as in `crates/vault/src/export.rs`. It has no place for SSH keys, passkeys,
+    /// old passwords and what is on a card or in an identity.
+    public static func writeTable(_ snapshot: Snapshot) -> Data {
+        let folders = Dictionary(snapshot.folders.map { ($0.id, $0.name) }) { a, _ in a }
+        let lines = items(snapshot).filter { $0.kind != .sshKey }.map { item in
+            [item.folderID.flatMap { folders[$0] } ?? "", item.isFavorite ? "1" : "", "\(item.kind)", item.name, item.notes ?? "",
+             item.fields.map { "\($0.name): \($0.value)" }.joined(separator: "\n"), item.needsReprompt ? "1" : "0",
+             item.kind == .login ? item.sites.map(\.text).joined(separator: ",") : ""]
+                + ["username", "password", "totp"].map { item.kind == .login ? item.value($0) ?? "" : "" }
+        }
+        let head = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n"
+        return Data((head + lines.map { $0.map(cell).joined(separator: ",") + "\n" }.joined()).utf8)
+    }
+
+    /// Quoted where it would break the table, or where a spreadsheet would take it for a formula.
+    private static func cell(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) }) || text.unicodeScalars.first.map("=+-@\t".unicodeScalars.contains) == true else { return text }
+        return "\"" + text.replacing("\"", with: "\"\"") + "\""
+    }
+
     private static func plain(_ item: Item) throws -> JSON {
         var part: JSON = item.kind == .note ? ["type": 0] : [:]
         for field in item.kind.fieldNames { part[field] = JSON(item.value(field)) }
@@ -119,6 +139,7 @@ public enum VaultFile {
         "username": ["login_username", "username"], "password": ["login_password", "password"],
         "totp": ["login_totp", "otpauth", "totp", "one-time password"], "notes": ["notes", "note", "extra"],
         "folder": ["folder", "grouping"], "favorite": ["favorite", "fav"], "type": ["type"],
+        "fields": ["fields"], "reprompt": ["reprompt"],
     ]
 
     private static func table(_ data: Data) throws -> [Entry] {
@@ -133,7 +154,7 @@ public enum VaultFile {
             func cell(_ name: String) -> String { (at[name] ?? nil).flatMap { $0 < line.count ? line[$0] : nil } ?? "" }
             guard line.contains(where: { !$0.isEmpty }) else { return nil }
             let isNote = cell("type") == "note" || cell("uri") == "http://sn"
-            var draft = ItemDraft(new: isNote ? .note : .login)
+            var draft = ItemDraft(new: isNote ? .note : cell("type") == "card" ? .card : cell("type") == "identity" ? .identity : .login)
             // Bitwarden keeps several addresses in one cell; 1Password too.
             if !isNote {
                 draft.sites = cell("uri").split(whereSeparator: { $0 == "," || $0.isNewline }).map { SavedSite($0.trimmingCharacters(in: .whitespaces)) }
@@ -142,21 +163,28 @@ public enum VaultFile {
             draft.name = named(cell("name").isEmpty ? draft.sites.first.map { URL(string: $0.text)?.host() ?? $0.text } : cell("name"))
             draft.notes = cell("notes")
             draft.favorite = cell("favorite") == "1"
+            draft.reprompt = cell("reprompt") == "1"
+            for line in cell("fields").split(separator: "\n", omittingEmptySubsequences: false) {
+                if let colon = line.firstRange(of: ": ") {
+                    draft.fields.append(CustomField(kind: .text, name: String(line[..<colon.lowerBound]), value: String(line[colon.upperBound...])))
+                } else if let last = draft.fields.indices.last { draft.fields[last].value += "\n" + line }
+            }
             return Entry(draft: draft, folder: cell("folder").isEmpty ? nil : cell("folder"))
         }
     }
 
     private static func rows(_ text: String) -> [[String]] {
         var out: [[String]] = [], row: [String] = [], cell = "", quoted = false
-        var rest = text.makeIterator(), next = rest.next()
+        // By scalars: a quote and an accent after it would be one character.
+        var rest = text.unicodeScalars.makeIterator(), next = rest.next()
         while let c = next {
             next = rest.next()
             switch c {
-            case "\"" where quoted && next == "\"": cell.append("\""); next = rest.next()
+            case "\"" where quoted && next == "\"": cell.unicodeScalars.append("\""); next = rest.next()
             case "\"": quoted.toggle()
             case "," where !quoted: row.append(cell); cell = ""
-            case _ where !quoted && c.isNewline: out.append(row + [cell]); row = []; cell = ""
-            default: cell.append(c)
+            case _ where !quoted && c.properties.isWhitespace && Character(c).isNewline: out.append(row + [cell]); row = []; cell = ""
+            default: cell.unicodeScalars.append(c)
             }
         }
         if !row.isEmpty || !cell.isEmpty { out.append(row + [cell]) }

@@ -28,10 +28,27 @@ public enum Generator {
         return String(picked.shuffled())
     }
 
-    public static func passphrase(words count: Int, separator: String, capitalize: Bool, from list: [String]) -> String {
-        (0..<count).map { _ in
-            let word = list.randomElement()!
-            return capitalize ? word.capitalized : word
-        }.joined(separator: separator)
+    public struct Passphrase: Equatable, Sendable {
+        public var words = 4
+        /// One sign, or none.
+        public var separator = "-"
+        public var capitals = true
+        /// After one of the words.
+        public var digit = true
+        public init() {}
+    }
+
+    /// The EFF's long list, 7776 words.
+    static let words: [String] = {
+        let url = Bundle.module.url(forResource: "eff_large_wordlist", withExtension: "txt")!
+        return try! String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { String($0.split(separator: "\t")[1]) }
+    }()
+
+    public static func passphrase(_ options: Passphrase = Passphrase()) -> String {
+        let count = min(max(options.words, 3), 20), at = options.digit ? Int.random(in: 0..<count) : nil
+        return (0..<count).map { i in
+            let word = words.randomElement()!
+            return (options.capitals ? word.prefix(1).uppercased() + word.dropFirst() : word) + (i == at ? String(Int.random(in: 0...9)) : "")
+        }.joined(separator: options.separator)
     }
 }

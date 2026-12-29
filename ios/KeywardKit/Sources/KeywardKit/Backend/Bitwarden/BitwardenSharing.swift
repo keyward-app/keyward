@@ -127,12 +127,8 @@ extension BitwardenContents: SharingContents {
 
 /// The five words Bitwarden shows in the settings of an account. The same as `crates/vault/src/fingerprint.rs`.
 enum Fingerprint {
-    private static let words: [String] = {
-        let url = Bundle.module.url(forResource: "eff_large_wordlist", withExtension: "txt")!
-        return try! String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { String($0.split(separator: "\t")[1]) }
-    }()
-
     static func phrase(userID: String, publicKey: Data) throws -> String {
+        let words = Generator.words
         precondition(words.count == 7776, "the word list is damaged")
         var number = HKDF<SHA256>.expand(pseudoRandomKey: Data(SHA256.hash(data: publicKey)), info: Data(userID.utf8), outputByteCount: 32).withUnsafeBytes { [UInt8]($0) }
         return (0..<5).map { _ in

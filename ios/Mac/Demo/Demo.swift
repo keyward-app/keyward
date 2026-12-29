@@ -168,6 +168,11 @@ extension Demo {
         case "trap": AnyView(TrapSettings())
         case "filling": AnyView(FillSettings())
         case "generator": AnyView(GeneratorView())
+        case "words": AnyView(GeneratorView(ofWords: true))
+        case "export-csv": AnyView(ExportView(table: true))
+        case "sshkey": AnyView(EditorView(draft: ItemDraft(new: .sshKey)))
+        case "sshkey-edit": model.items.first { $0.kind == .sshKey }.map { AnyView(EditorView(draft: ItemDraft(editing: $0))) }
+        case "sshkey-import": AnyView(ImportSSHKey { _ in })
         case "recovery": AnyView(RecoveryCodeView())
         case "twofactor": AnyView(TwoFactorView())
         case "files": model.items.first { $0.name == "Passport" }.map { AnyView(AttachmentsScreen(item: $0) { $0() }) }

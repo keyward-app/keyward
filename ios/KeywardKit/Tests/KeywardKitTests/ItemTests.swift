@@ -151,6 +151,17 @@ import Testing
         #expect(throws: CryptoError.macMismatch) { try lock.open(pin: "1234") }
     }
 
+    @Test func aPassphraseHasItsWordsItsSignAndOneDigit() {
+        #expect(Generator.words.count == 7776)
+        var options = Generator.Passphrase()
+        (options.words, options.separator) = (6, ".")
+        let parts = Generator.passphrase(options).split(separator: ".").map(String.init)
+        #expect(parts.count == 6 && parts.allSatisfy { $0.first!.isUppercase } && parts.count { $0.last!.isNumber } == 1)
+        #expect(parts.allSatisfy { Generator.words.contains($0.filter { !$0.isNumber }.lowercased()) })
+        (options.separator, options.capitals, options.digit, options.words) = (" ", false, false, 1)
+        #expect(Generator.passphrase(options).split(separator: " ").count == 3, "fewer than three words are no passphrase")
+    }
+
     @Test func generatedPasswordsHoldTheirRules() {
         var options = Generator.Password()
         options.avoidAmbiguous = true

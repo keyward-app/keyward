@@ -391,6 +391,36 @@
         }
       }
     },
+    "Between the words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Между словами"
+          }
+        }
+      }
+    },
+    "Capital first letters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждое слово с заглавной"
+          }
+        }
+      }
+    },
+    "A digit after one of the words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цифра после одного из слов"
+          }
+        }
+      }
+    },
     "App": {
       "localizations": {
         "ru": {
@@ -637,6 +667,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заглавные буквы"
+          }
+        }
+      }
+    },
+    "Words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова"
+          }
+        }
+      }
+    },
+    "Nothing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
           }
         }
       }
@@ -2087,6 +2147,26 @@
         }
       }
     },
+    "Format": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат"
+          }
+        }
+      }
+    },
+    "A table for other apps. SSH keys, passkeys, old passwords and the data of cards and identities do not fit into it: of cards and identities only the name, the notes and your own fields go in. For a full copy take JSON.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица для других программ. Ключи SSH, ключи доступа, прежние пароли и данные карт и личных данных в неё не помещаются: от карт и личных данных попадут только название, заметки и свои поля. Для полной копии возьмите JSON."
+          }
+        }
+      }
+    },
     "Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this phone and does not load site icons.": {
       "localizations": {
         "en": {
@@ -3101,6 +3181,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "SSH-ключ"
+          }
+        }
+      }
+    },
+    "There is no key yet: make one or import yours.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключа ещё нет: создайте новый или импортируйте свой."
+          }
+        }
+      }
+    },
+    "After saving, the old key is gone. Where it lets you in, add the new public key first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После сохранения прежнего ключа не будет. Сначала добавьте новый открытый ключ везде, куда вас пускал прежний."
+          }
+        }
+      }
+    },
+    "Make an Ed25519 key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ключ Ed25519"
+          }
+        }
+      }
+    },
+    "Make an RSA 4096 key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ключ RSA 4096"
+          }
+        }
+      }
+    },
+    "Import a private key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать закрытый ключ"
+          }
+        }
+      }
+    },
+    "Work out the public key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вычислить открытый ключ"
+          }
+        }
+      }
+    },
+    "Ed25519 is short and suits almost every server. RSA is for old ones.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 короткий и подходит почти любому серверу. RSA — для старых."
+          }
+        }
+      }
+    },
+    "A key of OpenSSH, or RSA in PEM. The file itself stays where it is.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ OpenSSH или RSA в PEM. Сам файл останется на месте."
+          }
+        }
+      }
+    },
+    "Paste a private key or choose its file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте закрытый ключ или выберите его файл."
+          }
+        }
+      }
+    },
+    "This is a public key. The private one is needed: it begins with BEGIN … PRIVATE KEY.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это открытый ключ. Нужен закрытый: он начинается с BEGIN … PRIVATE KEY."
+          }
+        }
+      }
+    },
+    "This key is under a passphrase, and keyward cannot open such keys yet. Take the passphrase off a copy of the file with ssh-keygen -p, import the copy and delete it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ закрыт фразой-паролем, а такие keyward пока не открывает. Снимите фразу с копии файла командой ssh-keygen -p, импортируйте копию и удалите её."
+          }
+        }
+      }
+    },
+    "The key is damaged or not whole. Copy all of it, with the first and the last line.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ повреждён или неполный. Скопируйте его целиком, с первой и последней строкой."
+          }
+        }
+      }
+    },
+    "This is not a private key that keyward reads: OpenSSH or RSA in PEM is needed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Такой закрытый ключ keyward не читает: нужен OpenSSH или RSA в PEM."
           }
         }
       }

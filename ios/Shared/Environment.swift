@@ -194,6 +194,11 @@ func describe(_ error: any Error) -> String {
     case SharingError.alreadyIn: String(spoken: "You are already in this organization.")
     case SharingError.changedKeys(let email): String(spoken: "The server gives other keys for \(email) than before. Nothing is shared with them: someone may pretend to be them.")
     case SharingError.damagedItems: String(spoken: "Some items do not open, so the keys cannot be changed.")
+    case SSHKey.Problem.empty: String(spoken: "Paste a private key or choose its file.")
+    case SSHKey.Problem.isPublic: String(spoken: "This is a public key. The private one is needed: it begins with BEGIN … PRIVATE KEY.")
+    case SSHKey.Problem.hasPassphrase: String(spoken: "This key is under a passphrase, and keyward cannot open such keys yet. Take the passphrase off a copy of the file with ssh-keygen -p, import the copy and delete it.")
+    case SSHKey.Problem.damaged: String(spoken: "The key is damaged or not whole. Copy all of it, with the first and the last line.")
+    case SSHKey.Problem.unsupported: String(spoken: "This is not a private key that keyward reads: OpenSSH or RSA in PEM is needed.")
     case PasskeyError.wrongSite: String(spoken: "This passkey belongs to another site.")
     default: error.localizedDescription
     }
