@@ -27,8 +27,7 @@ extension Shared {
     /// The system asks in a window of its own, and keyward is not in front meanwhile: that is not leaving it.
     @ObservationIgnored private(set) var asksFinger = false
     @ObservationIgnored private var finger: LAContext?
-    @ObservationIgnored private var sheet: NSWindow?
-    @ObservationIgnored private var answered: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private let password = OpenQuestion()
     /// The rules themselves are in the defaults, which tell nobody of a change.
     private var changes = 0
 
@@ -41,7 +40,8 @@ extension Shared {
 
     func pass(_ model: AppModel, strict: Bool, _ work: @escaping () -> Void) {
         guard asks(model, strict: strict) else { return work() }
-        Task { if await confirm(model, opensPause: !strict) { work() } }
+        // A refusal is drawn too: a list of choices may already show the one that was not made.
+        Task { if await confirm(model, opensPause: !strict) { work() } else { changes += 1 } }
     }
 
     func spare(_ work: () -> Void) {
@@ -67,7 +67,7 @@ extension Shared {
     func end() {
         pause.end()
         finger?.invalidate()
-        close(false)
+        password.cancel()
     }
 
     // MARK: The question
@@ -130,21 +130,17 @@ extension Shared {
         sheet.isReleasedWhenClosed = false
         follow(appearanceOf: sheet)
         ScreenPictures.apply(to: sheet)
-        sheet.contentView = NSHostingView(rootView: SecretQuestion(weakens: weakens, check: check) { [weak self] in self?.close($0) }.background { Theme.back.ignoresSafeArea() }.ours())
-        self.sheet = sheet
-        NSApp.activate()
-        return await withCheckedContinuation { done in
-            answered = done
-            // Its host may go by itself and take it along.
-            host.beginSheet(sheet) { [weak self] _ in if self?.sheet === sheet { self?.close(false) } }
+        // A window that goes takes its sheets along and tells nobody but the sheet itself, not even its handler.
+        var gone: NSKeyValueObservation?
+        let confirmed = await password.ask { [password] number in
+            sheet.contentView = NSHostingView(rootView: SecretQuestion(weakens: weakens, check: check) { password.answer($0, to: number) }.background { Theme.back.ignoresSafeArea() }.ours())
+            NSApp.activate()
+            host.beginSheet(sheet) { _ in password.answer(false, to: number) }
+            gone = sheet.observe(\.isVisible) { sheet, _ in MainActor.assumeIsolated { if !sheet.isVisible { password.answer(false, to: number) } } }
         }
-    }
-
-    private func close(_ confirmed: Bool) {
-        guard let sheet, let answered else { return }
-        (self.sheet, self.answered) = (nil, nil)
+        gone?.invalidate()
         sheet.sheetParent?.endSheet(sheet)
-        answered.resume(returning: confirmed)
+        return confirmed
     }
 }
 
