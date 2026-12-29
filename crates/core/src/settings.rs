@@ -157,19 +157,39 @@ fn default_grace() -> u32 {
 
 impl Settings {
     pub fn load() -> Self {
-        let path = crate::paths::settings_file();
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        Self::load_from(&crate::paths::settings_file()).unwrap_or_else(|e| {
+            tracing::error!(error = %e, "the settings cannot be read; living by the defaults");
+            Self::default()
+        })
+    }
+
+    /// Why the settings cannot be read, if they are there and cannot.
+    pub fn broken() -> Option<String> {
+        Self::load_from(&crate::paths::settings_file()).err().map(|e| e.to_string())
+    }
+
+    /// No file is the defaults; a file that cannot be read is not.
+    fn load_from(path: &std::path::Path) -> anyhow::Result<Self> {
+        match std::fs::read(path) {
+            Ok(raw) => Ok(serde_json::from_slice(&raw)?),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.into()),
+        }
     }
 
     pub fn save(&self) -> anyhow::Result<()> {
-        let path = crate::paths::settings_file();
+        self.save_to(&crate::paths::settings_file())
+    }
+
+    fn save_to(&self, path: &std::path::Path) -> anyhow::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(&path, serde_json::to_string_pretty(self)?)?;
+        // What a person wrote and mistyped is not lost to one switch.
+        if Self::load_from(path).is_err() {
+            std::fs::copy(path, path.with_extension("json.broken"))?;
+        }
+        crate::paths::write_private(path, serde_json::to_string_pretty(self)?.as_bytes())?;
         Ok(())
     }
 
@@ -214,6 +234,23 @@ mod tests {
         // settings.json kept the choice of window while there were two.
         let s: Settings = serde_json::from_str(r#"{"lock_timeout":{"kind":"never"},"touch_id_on_launch":true,"touch_id_for_secrets":false,"clipboard_clear_seconds":30,"show_website_icons":true,"hide_on_copy":false,"keep_in_dock":false,"allow_screen_capture":false,"start_on_login":true,"theme":"dark","language":"ru","interface":"old"}"#).unwrap();
         assert_eq!(s.lock_timeout, LockTimeout::Never);
+    }
+
+    #[test]
+    fn a_broken_file_is_noticed_and_kept() {
+        let dir = std::env::temp_dir().join(format!("kw-set-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(Settings::load_from(&path).unwrap(), Settings::default());
+        std::fs::write(&path, r#"{"clipboard_clear_seconds": 10,}"#).unwrap();
+        assert!(Settings::load_from(&path).is_err());
+        let own = Settings { clipboard_clear_seconds: 20, ..Default::default() };
+        own.save_to(&path).unwrap();
+        assert_eq!(Settings::load_from(&path).unwrap(), own);
+        assert_eq!(std::fs::read_to_string(dir.join("settings.json.broken")).unwrap(), r#"{"clipboard_clear_seconds": 10,}"#);
+        assert!(!dir.join("settings.json.tmp").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
