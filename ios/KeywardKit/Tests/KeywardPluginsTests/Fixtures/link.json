@@ -1,0 +1,56 @@
+{
+ "pageSecret": "WL64+DibtQBPqx5rmPuRh7vDNNx+Y+lHhj4esIvTEoE=",
+ "pagePublic": "BIl1c/6vE//6dl9jumKsdQnUnPr0M3Pdm0c1MEnrq+QmAeoXQ326QQ63bcC6pRNp1yg7mTH2X14QY/pKyShKwow=",
+ "pluginSecret": "HxP+N1ZzRGLp9ZKGCV6Y3ZnP4ZvhmBKG4XFvRPQaRzE=",
+ "pluginPublic": "BAewg5/DwhnHxwpI8PoWPP+qkvyKWoCEa7f6szjYCZ7dVwIgkH4yH+AHXiyKXTqDRHCBgJgNSUj4r1SoB2bBMTE=",
+ "keys": {
+  "page to plugin input": "J3z9eh7FtBkwLxkdgoiBvEi009puPPXX/LgK1+MnoEE=",
+  "plugin to page input": "cWSk3kA5pyeF4OWeI8aeNewQvVB2Ftk6wm0PDnJzzpY=",
+  "page to plugin output": "qlTC8064KmNQBXoG3ADg+RcaFkgYKQItFdaMjLFrK/8=",
+  "plugin to page output": "EXwm86ykIsWYR8QEsLOl1jnC5fdSTQ5hBrizM9e1gl0="
+ },
+ "exchanges": [
+  {
+   "lane": "input",
+   "request": "{\"kind\":\"places\"}",
+   "sealedRequest": "ueLTLMqjHdSS8BtE63Xdn+9A5dnaVHkqbFBFEs3v/SRO",
+   "answer": "{\"ok\":1}",
+   "sealedAnswer": "b32CwtFpKgIyOCq+rtiPDJzfycCPIs/l"
+  },
+  {
+   "lane": "input",
+   "request": "second",
+   "sealedRequest": "a+tr/Ab+loV9MFyhz3xNDLobogeE8w==",
+   "answer": "{\"error\":\"err.x\"}",
+   "sealedAnswer": "zMG1GfhF3tr/wPaF4As9xO1M6G0ET/PMt5Osg2XmSQb4"
+  },
+  {
+   "lane": "input",
+   "request": "",
+   "sealedRequest": "thIk7VW16PRz6SVLJ6aLJw==",
+   "answer": "третий",
+   "sealedAnswer": "I6FBdqhN1c+crhY3Y+iq+7Eyhq6wGtJmpqUg2A=="
+  },
+  {
+   "lane": "output",
+   "request": "{\"kind\":\"places\"}",
+   "sealedRequest": "Sjv2evzaitDgZVAs5CZy0Eayb/u9IyFZ/4Sl/qnYOkKV",
+   "answer": "{\"ok\":1}",
+   "sealedAnswer": "DkmRKHpQyqJlPtAPVMgVOikaOv+KQryD"
+  },
+  {
+   "lane": "output",
+   "request": "second",
+   "sealedRequest": "IAy1QCQ2GzzWgdHoSD/w31xoefMdJQ==",
+   "answer": "{\"error\":\"err.x\"}",
+   "sealedAnswer": "GThc00A6m4vxX8mae29hgsD4NfYiQmcQsArv4cQGfc3b"
+  },
+  {
+   "lane": "output",
+   "request": "",
+   "sealedRequest": "uFoCI6EhHHyFfcVsRM5mIQ==",
+   "answer": "третий",
+   "sealedAnswer": "tiK5+n55D/M2UqG9CKGJedpeW/bTqOzIj6rEzg=="
+  }
+ ]
+}

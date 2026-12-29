@@ -137,7 +137,7 @@ public enum PluginText: Codable, Hashable, Sendable {
 
     /// A text among a text's arguments, where the argument is one.
     public init?(argument: JSON) {
-        guard argument.isObject, let text = try? JSONDecoder().decode(PluginText.self, from: argument.data()) else { return nil }
+        guard argument.isObject, let text: PluginText = try? argument.decoded() else { return nil }
         self = text
     }
 }
@@ -156,4 +156,9 @@ public struct Choice: Codable, Hashable, Sendable {
         try c.encode(value)
         try c.encode(label)
     }
+}
+
+extension JSON {
+    /// A part of an answer read as what it is: a reply's `data` as a tab's body.
+    public func decoded<T: Decodable>(as _: T.Type = T.self) throws -> T { try JSONDecoder().decode(T.self, from: data()) }
 }
