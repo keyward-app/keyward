@@ -180,6 +180,7 @@ struct PluginConsentView: View {
                 .padding(.vertical, 6)
                 LabeledContent { Text(verbatim: plugin.version) } label: { Text("Version") }
                 if plugin.isUnverified { Label { Text("The package is not signed: nobody vouches for who made it.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
+                if plugin.isFound { Label { Text("It was found in the plugins folder: neither this app nor the service installed it. Turn it on only if you know where it comes from.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
             }
             PluginRights(plugin: plugin)
             Section { PluginAsk(title: "Allow and turn on", icon: "checkmark") { await $0.enable(plugin) }.bare() }

@@ -62,6 +62,7 @@ struct ServiceSettings: View {
                 .padding(.vertical, 6).accessibilityElement(children: .combine)
             } footer: { Text("The service keeps the vault open for ssh, plugins and browsers. It is also the “keyward” command in the terminal.") }
             if let state { Section { actions(state).bare(); if let why = asking.refusal { ErrorLine(text: why).bare() } } }
+            PluginsToMind()
             LoginRow()
             if plugins.hub.state.speaks { ServiceRules() }
         }
@@ -175,6 +176,24 @@ extension ServiceFault {
         case .launchd(let why): String(spoken: "The system did not carry it out: \(why)")
         case .files(let why): why
         }
+    }
+}
+
+/// What a newer service does not take over by itself: plugins that nobody installed, and those too old for it.
+private struct PluginsToMind: View {
+    @Environment(PluginDesk.self) private var plugins
+
+    var body: some View {
+        let found = plugins.hub.plugins.filter(\.isFound), old = plugins.hub.plugins.filter { $0.isOutdated && !$0.isFound }
+        if !found.isEmpty {
+            Section { rows(found) } header: { Text("Plugins found on this Mac") } footer: { Text("They lie in the plugins folder, and the service has no record of installing them, so they are off. Turn on the ones you know in the sidebar.") }
+        }
+        if !old.isEmpty {
+            Section { rows(old) } header: { Text("Plugins to update") } footer: { Text("The service gives them no values out of the vault until they are updated. The rest of them works. One that is not signed is removed first and then installed again.") }
+        }
+    }
+    private func rows(_ all: [PluginInfo]) -> some View {
+        ForEach(all) { plugin in LabeledContent { Text(verbatim: plugin.version) } label: { Text(verbatim: plugin.title) } }
     }
 }
 

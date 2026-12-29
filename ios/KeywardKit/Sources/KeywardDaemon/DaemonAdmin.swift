@@ -33,6 +33,8 @@ public struct PluginLook: Hashable, Sendable, Identifiable {
     public let seen: String
     public let plugin: PluginInfo
     public let publisher: String, words: [String], installed: String?
+    /// It takes the place of a plugin of another publisher, or of one that nobody signed.
+    public let replaces: Bool
     public var id: String { seen }
 
     public init?(_ card: JSON) {
@@ -42,6 +44,7 @@ public struct PluginLook: Hashable, Sendable, Identifiable {
         plugin = PluginInfo(id: id, title: card["title"].text ?? id, icon: card["icon"].text ?? "", version: card["version"].text ?? "", about: .key(card["description"].text ?? ""),
                             permissions: rights("permissions"), added: rights("added_permissions"), isUnverified: card["unverified"] != .bool(false), isEnabled: false)
         (publisher, words) = (card["publisher"].text ?? "", card["fingerprint"].array.compactMap(\.text))
+        replaces = card["replaces"].flag
         installed = card["installed_version"].text.flatMap { $0.isEmpty ? nil : $0 }
     }
 }

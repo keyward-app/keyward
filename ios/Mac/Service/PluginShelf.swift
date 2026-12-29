@@ -133,9 +133,10 @@ private struct InstallSheet: View {
             else { LabeledContent { Text(verbatim: look.plugin.version) } label: { Text("Version") } }
             if look.plugin.isUnverified { Label { Text("The package is not signed: nobody vouches for who made it.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
             else { LabeledContent { Text(verbatim: look.publisher) } label: { Text("Publisher") } }
+            if look.replaces { Label { Text("It replaces a plugin that this publisher has not signed. It starts off and asks for its rights anew.") } icon: { Image("exclamationmark.shield.fill").foregroundStyle(Theme.rose) }.foregroundStyle(Theme.rose) }
         }
         PluginRights(plugin: look.plugin)
-        Section { PrimaryButton(title: look.installed == nil ? "Install" : "Update", icon: "arrow.down", busy: asking.isBusy) { Task { await install(look) } }.bare() }
+        Section { PrimaryButton(title: look.installed == nil ? "Install" : look.replaces ? "Replace" : "Update", icon: "arrow.down", busy: asking.isBusy) { Task { await install(look) } }.bare() }
             footer: { Text("A new plugin is off until you turn it on in the sidebar. An update that asks for more waits there too.") }
     }
 

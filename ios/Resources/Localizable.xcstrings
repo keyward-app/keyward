@@ -10911,6 +10911,66 @@
         }
       }
     },
+    "It replaces a plugin that this publisher has not signed. It starts off and asks for its rights anew.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он заменит плагин, который этот издатель не подписывал. После установки он выключен и заново спросит права."
+          }
+        }
+      }
+    },
+    "It was found in the plugins folder: neither this app nor the service installed it. Turn it on only if you know where it comes from.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он найден в папке плагинов: ни приложение, ни служба его не устанавливали. Включай, только если знаешь, откуда он."
+          }
+        }
+      }
+    },
+    "Plugins found on this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найденные плагины"
+          }
+        }
+      }
+    },
+    "They lie in the plugins folder, and the service has no record of installing them, so they are off. Turn on the ones you know in the sidebar.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они лежат в папке плагинов, но служба не помнит их установки, поэтому они выключены. Знакомые включи в боковой панели."
+          }
+        }
+      }
+    },
+    "Plugins to update": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плагины, которые нужно обновить"
+          }
+        }
+      }
+    },
+    "The service gives them no values out of the vault until they are updated. The rest of them works. One that is not signed is removed first and then installed again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока они не обновлены, служба не передаёт им значения из хранилища. Остальное в них работает. Неподписанный плагин сначала удали, потом установи заново."
+          }
+        }
+      }
+    },
     "The package is not signed: nobody vouches for who made it.": {
       "localizations": {
         "ru": {

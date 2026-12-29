@@ -23,10 +23,15 @@ public struct PluginInfo: Hashable, Sendable, Identifiable {
     public let isEnabled: Bool
     /// Installed by a person; the others are part of the service.
     public let isRemovable: Bool
+    /// It lies in the plugins folder and nobody installed it: off until a person agrees.
+    public let isFound: Bool
+    /// Too old for the service to give it values out of the vault.
+    public let isOutdated: Bool
 
-    public init(id: String, title: String, icon: String, version: String, about: PluginText, permissions: [PluginPermission], added: [PluginPermission] = [], isUnverified: Bool = false, isEnabled: Bool, isRemovable: Bool = false) {
+    public init(id: String, title: String, icon: String, version: String, about: PluginText, permissions: [PluginPermission], added: [PluginPermission] = [], isUnverified: Bool = false, isEnabled: Bool, isRemovable: Bool = false, isFound: Bool = false, isOutdated: Bool = false) {
         (self.id, self.title, self.icon, self.version, self.about) = (id, title, icon, version, about)
         (self.permissions, self.added, self.isUnverified, self.isEnabled, self.isRemovable) = (permissions, added, isUnverified, isEnabled, isRemovable)
+        (self.isFound, self.isOutdated) = (isFound, isOutdated)
     }
 }
 

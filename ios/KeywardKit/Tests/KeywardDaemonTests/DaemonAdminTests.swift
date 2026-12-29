@@ -13,10 +13,10 @@ private actor Scripted: DaemonCalling {
 
 @Suite struct DaemonAdminTests {
     @Test func whatIsInstalledIsTheMarkOfWhatWasShown() async throws {
-        let card: JSON = ["result": "plugin", "payload": ["id": "x", "title": "X", "version": "2", "seen": "m4rk", "permissions": ["network"], "added_permissions": ["network"], "installed_version": "1", "publisher": "p", "fingerprint": ["a", "b"]]]
+        let card: JSON = ["result": "plugin", "payload": ["id": "x", "title": "X", "version": "2", "seen": "m4rk", "permissions": ["network"], "added_permissions": ["network"], "installed_version": "1", "replaces": true, "publisher": "p", "fingerprint": ["a", "b"]]]
         let daemon = Scripted(card), admin = DaemonAdmin(daemon)
         let look = try await admin.look(at: "/a/x.zip")
-        #expect(look.installed == "1" && look.plugin.added == [.network] && look.words == ["a", "b"])
+        #expect(look.replaces && look.installed == "1" && look.plugin.added == [.network] && look.words == ["a", "b"])
         #expect(look.plugin.isUnverified, "a card that is silent about it is not taken for signed")
         try await admin.install(look)
         #expect(await daemon.asked == [["op": "plugin_look", "from": "/a/x.zip"], ["op": "plugin_put", "seen": "m4rk"]])
