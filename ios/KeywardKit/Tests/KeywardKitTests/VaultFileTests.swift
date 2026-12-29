@@ -47,6 +47,50 @@ import Testing
         #expect(VaultFile.new(read, in: vault).isEmpty, "the same file again adds nothing")
     }
 
+    @Test func aTableIsReadBack() throws {
+        let vault = try snapshot(), text = String(decoding: VaultFile.writeTable(vault), as: UTF8.self)
+        #expect(text.hasPrefix("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n"))
+        #expect(!text.contains("before") && !text.contains("fido"), "no old passwords and no passkeys")
+        let read = try VaultFile.read(Data(text.utf8)), login = try #require(read.first { $0.draft.kind == .login })
+        #expect(read.count == 2 && login.folder == "Work" && login.draft.favorite)
+        #expect(login.draft.values == ["username": "me", "password": "p,w", "totp": "GEZDGNBV"])
+        #expect(login.draft.sites.map(\.text) == ["https://github.com", "https://gist.github.com"] && login.draft.notes.contains("two lines"))
+        #expect(login.draft.fields.map(\.value) == ["1"])
+    }
+
+    /// The rows the old client writes: `crates/vault/src/export.rs`.
+    @Test func aTableOfTheOldClientIsReadWhole() throws {
+        let text = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n"
+            + "Work,1,login,Site,,\"api: a key\nb: 2\nmore\",1,\"https://a.example,https://b.example\",me,\"p,w\"\"d\",JBSWY3DP\n,,card,a card,,,0,,,,\n,,identity,me,,,0,,,,\n,,login,x,,,0,,,\"=\"\"\u{301}\",\n"
+        let read = try VaultFile.read(Data(text.utf8)).map(\.draft)
+        #expect(read.map(\.kind) == [.login, .card, .identity, .login] && read[0].reprompt && !read[1].reprompt)
+        #expect(read[0].fields.map(\.name) == ["api", "b"] && read[0].fields.map(\.value) == ["a key", "2\nmore"])
+        #expect(read[0].values["password"] == "p,w\"d" && read[3].values["password"] == "=\"\u{301}")
+    }
+
+    @Test func ownTableReadAgainAddsNothing() throws {
+        let vault = try snapshot()
+        #expect(try VaultFile.new(VaultFile.read(VaultFile.writeTable(vault)), in: vault).isEmpty)
+    }
+
+    @Test(arguments: ["\u{2028}", "\u{2029}", "\u{85}", "\u{0b}", "\u{0c}", "\r", "\n", "\r\n"]) func everyLineBreakStaysInItsCell(sign: String) throws {
+        let ring = KeyRing(user: try .generate(), profile: [:])
+        var draft = ItemDraft(new: .login)
+        draft.name = "a\(sign)b"
+        draft.values = ["username": "me", "password": "p\(sign)w"]
+        var raw = try draft.body(ring: ring, ownKey: true)
+        raw["id"] = "i"
+        let vault = Snapshot(items: [try #require(Item(raw: raw, ring: ring))], folders: [], collections: [], organizations: [], unreadable: 0, foldersAreShared: false)
+        let read = try VaultFile.read(VaultFile.writeTable(vault))
+        #expect(read.count == 1 && read.first?.draft.name == "a\(sign)b" && read.first?.draft.values["password"] == "p\(sign)w")
+    }
+
+    @Test(arguments: ["card", "identity", "note"]) func aPasswordUnderAnyTypeIsKept(type: String) throws {
+        let read = try VaultFile.read(Data("type,name,username,password,totp\n\(type),x,me,secret,ABC\n\(type),y,,,\n".utf8)).map(\.draft)
+        #expect(read.first?.kind == .login && read.first?.values == ["username": "me", "password": "secret", "totp": "ABC"])
+        #expect(read.last?.kind != .login)
+    }
+
     @Test func aLockedFileSaysWhatItNeeds() throws {
         let data = try VaultFile.write(snapshot(), password: "right")
         #expect(throws: VaultFile.Problem.needsPassword) { try VaultFile.read(data) }

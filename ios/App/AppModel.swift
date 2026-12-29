@@ -65,6 +65,8 @@ final class AppModel {
     /// The last touch or typed letter.
     private var usedAt = Date.now
     var joined: String?
+    /// The address the account that has just left is signed in with from now on.
+    var movedTo: String?
     /// The account to come back to from the false vault.
     private var homeSlot = Shared.slot
 
@@ -317,10 +319,16 @@ final class AppModel {
         await lock()
     }
 
-    func signOut() async {
+    /// The server has already ended the session, so a copy here that does not go away keeps nobody in the account.
+    func emailChanged(to email: String) async {
+        await signOut(anyway: true)
+        movedTo = email
+    }
+
+    func signOut(anyway: Bool = false) async {
         closeKeePass()
         if inDecoy { decoy = nil }
-        do { try await vault?.signOut() } catch { problem = describe(error); return }
+        do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
         await AutoFillIndex.clear()
         vaults[slot] = nil
         profiles.removeAll { $0.slot == slot }
@@ -605,17 +613,20 @@ final class AppModel {
         if let next = profiles.first { await use(next) } else { await reset() }
     }
 
-    private func closeOverdue(away: Double) async {
-        await lockOverdue(away: away)
+    private func closeOverdue(_ leaving: Leaving) async {
+        await lockOverdue(leaving)
         await signOutOverdue()
     }
 
-    private func lockOverdue(away: Double) async {
-        let strict = profiles.map { Shared.lockSeconds($0.slot) }.filter { $0 >= 0 }.min()
-        if inDecoy, let strict, away >= strict { return await lock() }
+    private func lockOverdue(_ leaving: Leaving) async {
+        #if os(macOS)
+        let mac = true
+        #else
+        let mac = false
+        #endif
+        if leaving.locksAll(mac: mac) || inDecoy && profiles.contains(where: { leaving.locks(limit: Shared.lockSeconds($0.slot), mac: mac) }) { return await lock() }
         for (slot, vault) in vaults {
-            let limit = Shared.lockSeconds(slot)
-            guard limit >= 0, away >= limit else { continue }
+            guard leaving.locks(limit: Shared.lockSeconds(slot), mac: mac) else { continue }
             await vault.lock()
             if vault === self.vault, phase == .unlocked {
                 snapshot = nil
@@ -634,7 +645,7 @@ final class AppModel {
             let idle = Date.now.timeIntervalSince(usedAt)
             guard leftAt == nil else { continue }
             await noteUse(at: usedAt)
-            if idle >= 300 { await closeOverdue(away: idle) }
+            if idle >= 300 { await closeOverdue(.away(idle)) }
         }
     }
 
@@ -650,12 +661,12 @@ final class AppModel {
     }
 
     /// The phone itself was locked: no key waits in memory for the time to run out.
-    func phoneLocked() async { await closeOverdue(away: .infinity) }
+    func phoneLocked() async { await closeOverdue(.screen) }
 
     /// Another program is in front on a Mac. Only "at once" locks here; the rest is up to `watchIdle`.
     func left() async {
         await noteUse(at: .now)
-        await closeOverdue(away: 0)
+        await closeOverdue(.away(0))
     }
 
     /// iOS says that the phone is locked some seconds after the screen goes dark; asleep, the app would not hear it.
@@ -675,14 +686,14 @@ final class AppModel {
             asksOnOpen = true
             stayAwake()
             await noteUse(at: .now)
-            await closeOverdue(away: 0)
+            await closeOverdue(.away(0))
         case .active:
             used()
             // Cleared even while locked: a stale time would lock again right after Face ID closes.
             defer { leftAt = nil }
             guard let leftAt else { return }
             let away = Date.now.timeIntervalSince(leftAt)
-            await closeOverdue(away: away)
+            await closeOverdue(.away(away))
             if phase == .unlocked { Task { await sync(ifChanged: true) } }
         default: break
         }

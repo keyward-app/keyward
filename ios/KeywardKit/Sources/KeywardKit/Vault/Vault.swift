@@ -25,6 +25,11 @@ public struct Snapshot: Sendable {
         public var isOwned = false
         /// Of an organization: whether this account lets people in and out.
         public var isManaged = false
+        /// Of an organization: whether this account may add collections to it.
+        public var makesCollections = false
+        /// Of a collection: what this account may do with it.
+        public var isRenamable = false
+        public var isDeletable = false
     }
 
     public private(set) var items: [Item]

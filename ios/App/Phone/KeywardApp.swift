@@ -50,6 +50,9 @@ struct KeywardApp: App {
             .alert("Something went wrong", isPresented: Binding { model.problem != nil } set: { if !$0 { model.problem = nil } }) {
                 Button("OK") {}
             } message: { Text(model.problem ?? "") }
+            .alert("Email changed", isPresented: Binding { model.movedTo != nil } set: { if !$0 { model.movedTo = nil } }) {
+                Button("OK") {}
+            } message: { Text("The session has ended. Sign in with \(model.movedTo ?? "") and the same master password.") }
             .alert("New organization: \(model.joined ?? "")", isPresented: Binding { model.joined != nil } set: { if !$0 { model.joined = nil } }) {
                 Button("OK") {}
             } message: { Text("If you did not join it, save nothing there: its owner reads everything inside.") }

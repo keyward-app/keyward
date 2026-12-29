@@ -159,6 +159,13 @@ extension Demo {
         case "kdf": AnyView(ChangeKdfView())
         case "sessions": AnyView(SessionsView())
         case "organizations": AnyView(OrganizationsView())
+        case "organization": model.snapshot?.organizations.first.map { AnyView(OrganizationView(id: $0.id, deleting: .constant(nil))) }
+        case "collection-new": AnyView(NameCollection(organizationID: "", collection: nil))
+        case "collection-rename": model.snapshot?.collections.first.map { AnyView(NameCollection(organizationID: $0.organizationID ?? "", collection: $0)) }
+        case "collection-delete": model.snapshot?.collections.first.map { AnyView(EraseCollection(organizationID: $0.organizationID ?? "", collection: $0)) }
+        case "email": AnyView(ChangeEmailView())
+        case "email-code": AnyView(ChangeEmailView(asked: "new@example.com"))
+        case "purge": AnyView(PurgeView())
         case "transfer": AnyView(TransferView())
         case "export": AnyView(ExportView())
         case "import": AnyView(ImportFileView())
@@ -171,6 +178,11 @@ extension Demo {
         case "shelf": AnyView(PluginShelf())
         case "browsers": AnyView(BrowserSettings())
         case "generator": AnyView(GeneratorView())
+        case "words": AnyView(GeneratorView(ofWords: true))
+        case "export-csv": AnyView(ExportView(table: true))
+        case "sshkey": AnyView(EditorView(draft: ItemDraft(new: .sshKey)))
+        case "sshkey-edit": model.items.first { $0.kind == .sshKey }.map { AnyView(EditorView(draft: ItemDraft(editing: $0))) }
+        case "sshkey-import": AnyView(ImportSSHKey { _ in })
         case "recovery": AnyView(RecoveryCodeView())
         case "twofactor": AnyView(TwoFactorView())
         case "files": model.items.first { $0.name == "Passport" }.map { AnyView(AttachmentsScreen(item: $0) { $0() }) }

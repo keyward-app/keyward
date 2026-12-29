@@ -240,6 +240,19 @@ private struct FakeBackend: Backend {
         return vault
     }
 
+    @Test func aFalseVaultAnswersAsIfTheServerWereAway() async throws {
+        try await falseVault { vault, _ in
+            let away = APIError.unreachable("")
+            await #expect(throws: away) { try await vault.purge(password: "1470") }
+            await #expect(throws: APIError.badPassword) { try await vault.purge(password: "0000") }
+            await #expect(throws: away) { try await vault.requestEmailChange(to: "new@x.org", password: "1470") }
+            await #expect(throws: away) { try await vault.changeEmail(to: "new@x.org", code: "1", password: "1470") }
+            await #expect(throws: away) { try await vault.createOrganization("Band", collection: "General") }
+            await #expect(throws: away) { try await vault.deleteCollection("c", in: "o") }
+            #expect(await vault.isUnlocked)
+        }
+    }
+
     @Test func aFalseVaultKeepsItsWritesWithoutAServer() async throws {
         try await falseVault { vault, storage in
             var draft = ItemDraft(new: .login)

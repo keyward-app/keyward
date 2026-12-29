@@ -10,6 +10,7 @@ struct AccountSettingsView: View {
         Panels {
             AccountProfileSection()
             Section {
+                if model.account?.server.kind == .bitwarden { NavigationLink { ChangeEmailView() } label: { Label("Change the email", image: "envelope.open") } }
                 NavigationLink { ChangePasswordView() } label: { Label("Change the master password", image: "key") }
                 NavigationLink { ChangeKdfView() } label: { Label("Password stretching (KDF)", image: "cpu") }
             }
@@ -23,6 +24,7 @@ struct AccountSettingsView: View {
                 NavigationLink { SessionsView() } label: { Label("Sessions", image: "laptopcomputer.and.iphone") }
             }
             Section {
+                if model.account?.server.kind == .bitwarden { PurgeRow() }
                 DeleteAccountRow()
             }
         }
@@ -631,11 +633,130 @@ struct RecoveryCodeView: View {
     }
 }
 
-// MARK: - Delete account
+// MARK: - Change e-mail
+
+struct ChangeEmailView: View {
+    @Environment(AppModel.self) private var model
+    @State private var email = ""
+    @State private var again = ""
+    @State private var password = ""
+    @State private var code = ""
+    /// The address the code went to.
+    @State var asked: String?
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusal = 0
+
+    var body: some View {
+        Panels {
+            if let asked {
+                Section {
+                    TextField("Code from the letter", text: $code).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
+                } footer: { Text("If the server sends mail, a code has come to \(asked). A server without mail does not check it: type any digits then. After the change you sign in with this address; the master password stays the same.") }
+            } else {
+                Section {
+                    TextField("New email", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
+                    TextField("New email once more", text: $again).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(busy)
+                    SecureField("Master password", text: $password).textContentType(.password).disabled(busy)
+                } footer: { Text("A server that sends mail sends a code to the new address. Not every server does, so check the address yourself: you sign in with it from then on.") }
+            }
+            if let failure {
+                Section { FailureCard(failure: failure).bare() }
+            }
+            Section {
+                PrimaryButton(title: asked == nil ? "Continue" : "Change the email", busy: busy) { Task { await submit() } }
+                    .bare().disabled(asked == nil ? typed.isEmpty || again.isEmpty || password.isEmpty : code.isEmpty)
+                if asked != nil { Button("Another address") { (asked, code, failure) = (nil, "", nil) }.disabled(busy) }
+            }
+        }
+        .listSectionSpacing(.compact)
+        .page().spokenTitle("Change the email").navigationBarTitleDisplayMode(.inline)
+        .refused(refusal)
+    }
+
+    private var typed: String { Self.plain(email) }
+    private static func plain(_ email: String) -> String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    /// The server may have accepted before the answer was lost.
+    private static func isUncertain(_ error: any Error) -> Bool {
+        switch error {
+        case APIError.unreachable, APIError.unreadable, APIError.status(500...): true
+        default: false
+        }
+    }
+
+    private func submit() async {
+        guard let vault = model.vault else { return }
+        busy = true; failure = nil
+        defer { busy = false }
+        do {
+            if let asked {
+                try await vault.changeEmail(to: asked, code: code, password: password)
+                password = ""
+                await model.emailChanged(to: asked)
+            } else if !typed.contains("@") {
+                refuse(Failure(title: String(spoken: "This is not an email address"), text: ""))
+            } else if typed != Self.plain(again) {
+                refuse(Failure(title: String(spoken: "The addresses do not match"), text: ""))
+            } else if typed == model.account?.email.lowercased() {
+                refuse(Failure(title: String(spoken: "This is the address you have now"), text: ""))
+            } else {
+                try await vault.requestEmailChange(to: typed, password: password)
+                asked = typed
+            }
+        } catch where asked != nil && Self.isUncertain(error) {
+            refuse(Failure(title: String(spoken: "The server does not answer"), text: String(spoken: "The address may have changed all the same. If the old one no longer signs you in, use the new one with the same master password."), icon: "wifi.exclamationmark"))
+        } catch { refuse(Failure(error)) }
+    }
+
+    private func refuse(_ why: Failure) { failure = why; refusal += 1 }
+}
+
+// MARK: - Purge and delete
+
+private struct PurgeRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = false
+
+    var body: some View {
+        Button(role: .destructive) { showing = true } label: { Label("Delete all personal items", image: "trash").foregroundStyle(Theme.rose) }
+            .sheet(isPresented: $showing) { PurgeView() }
+    }
+}
+
+struct PurgeView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let own = model.snapshot?.items.filter { $0.organizationID == nil }.count ?? 0
+        ErasingView(title: "Delete all personal items", text: "All personal items, \(own), and all folders are deleted from the server for good, past the trash. Organizations stay as they are. This cannot be undone: export the vault first if in doubt.") { password in
+            try await model.write { try await $0.purge(password: password) }
+        }
+    }
+}
 
 private struct DeleteAccountRow: View {
     @Environment(AppModel.self) private var model
     @State private var showing = false
+
+    var body: some View {
+        Button(role: .destructive) { showing = true } label: { Label("Delete the account", image: "trash").foregroundStyle(Theme.rose) }
+            .sheet(isPresented: $showing) {
+                ErasingView(title: "Delete the account", text: "The account and all its personal items are deleted from the server for good. This cannot be undone.") { password in
+                    guard let vault = model.vault else { return }
+                    try await vault.deleteAccount(password: password)
+                    await model.signOut()
+                }
+            }
+    }
+}
+
+/// What cannot be undone asks for the master password and a typed word.
+struct ErasingView: View {
+    let title: String.LocalizationValue
+    let text: LocalizedStringKey
+    let erase: (String) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var confirmation = ""
     @State private var busy = false
@@ -645,54 +766,44 @@ private struct DeleteAccountRow: View {
     private let required = "DELETE"
 
     var body: some View {
-        Button(role: .destructive) { showing = true } label: {
-            Label("Delete the account", image: "trash").foregroundStyle(Theme.rose)
-        }
-        .sheet(isPresented: $showing) {
-            NavigationStack {
-                Panels {
-                    Section {
-                        Text("The account and all its personal items are deleted from the server for good. This cannot be undone.")
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .listRowBackground(Color.clear)
-                    Section {
-                        SecureField("Master password", text: $password).textContentType(.password)
-                    }
-                    Section {
-                        TextField("Type DELETE to confirm", text: $confirmation)
-                            .autocorrectionDisabled().textInputAutocapitalization(.characters)
-                    } footer: {
-                        Text("Type DELETE in capital letters.")
-                    }
-                    if let failure {
-                        Section { FailureCard(failure: failure).bare() }
-                    }
-                    Section {
-                        PrimaryButton(title: "Delete for good", busy: busy) { Task { await submit() } }
-                            .bare()
-                            .disabled(busy || confirmation != required)
-                    }
+        NavigationStack {
+            Panels {
+                Section {
+                    Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .listSectionSpacing(.compact)
-                .page().spokenTitle("Delete the account").navigationBarTitleDisplayMode(.inline)
-                .refused(refusal)
-                .bar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showing = false } }
+                .listRowBackground(Color.clear)
+                Section {
+                    SecureField("Master password", text: $password).textContentType(.password)
+                }
+                Section {
+                    TextField("Type DELETE to confirm", text: $confirmation)
+                        .autocorrectionDisabled().textInputAutocapitalization(.characters)
+                } footer: {
+                    Text("Type DELETE in capital letters.")
+                }
+                if let failure {
+                    Section { FailureCard(failure: failure).bare() }
+                }
+                Section {
+                    PrimaryButton(title: "Delete for good", busy: busy) { Task { await submit() } }
+                        .bare()
+                        .disabled(busy || confirmation != required)
                 }
             }
+            .listSectionSpacing(.compact)
+            .page().spokenTitle(title).navigationBarTitleDisplayMode(.inline)
+            .refused(refusal)
+            .bar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+            }
         }
+        .interactiveDismissDisabled(busy)
     }
 
     private func submit() async {
-        guard confirmation == required, let vault = model.vault else { return }
+        guard confirmation == required else { return }
         busy = true; failure = nil
-        do {
-            try await vault.deleteAccount(password: password)
-            await model.signOut()
-        } catch {
-            failure = Failure(error); refusal += 1
-        }
+        do { try await erase(password); dismiss() } catch { failure = Failure(error); refusal += 1 }
         busy = false
     }
 }

@@ -23,7 +23,7 @@ struct TransferView: View {
 
 /// Goes straight to the place chosen by the person: no copy waits in the app's own files.
 private struct VaultDocument: FileDocument {
-    static let readableContentTypes = [UTType.json]
+    static let readableContentTypes = [UTType.json, .commaSeparatedText]
     let data: Data
     /// With the time in it: where a file of the same name lay, Files dropped the old one and never wrote the new.
     let name = "keyward-" + Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.omitted).time(includingFractionalSeconds: false).timeSeparator(.omitted))
@@ -35,7 +35,8 @@ private struct VaultDocument: FileDocument {
 
 struct ExportView: View {
     @Environment(AppModel.self) private var model
-    @State private var locked = true
+    @State var table = false
+    @State private var lock = true
     @State private var filePassword = ""
     @State private var again = ""
     @State private var master = ""
@@ -45,10 +46,21 @@ struct ExportView: View {
     @State private var document: VaultDocument?
     @State private var saved = false
 
+    /// A table has no way to be locked.
+    private var locked: Bool { lock && !table }
+
     var body: some View {
         Panels {
             Section {
-                Toggle(isOn: $locked) { Label("Lock with a password", image: "lock.doc") }
+                Segments("Format", selection: $table) {
+                    Text(verbatim: "JSON").tag(false)
+                    Text(verbatim: "CSV").tag(true)
+                }
+            } footer: {
+                if table { Text("A table for other password managers. Left out: items of organizations, the trash, attachments, SSH keys, passkeys, old passwords and what is on cards and in identities. Hidden fields become plain ones. Do not open it in a spreadsheet: a value may run there as a formula. JSON keeps more.") }
+            }
+            Section {
+                if !table { Toggle(isOn: $lock) { Label("Lock with a password", image: "lock.doc") } }
             } footer: {
                 if !locked { Text("Whoever gets this file reads every password in it. Delete it as soon as it is used.").foregroundStyle(Theme.rose) }
             }
@@ -75,7 +87,7 @@ struct ExportView: View {
         .listSectionSpacing(.compact)
         .page().spokenTitle("Export").navigationBarTitleDisplayMode(.inline)
         .refused(refusal)
-        .fileExporter(isPresented: Binding { document != nil } set: { if !$0 { document = nil } }, document: document, contentType: .json,
+        .fileExporter(isPresented: Binding { document != nil } set: { if !$0 { document = nil } }, document: document, contentType: table ? .commaSeparatedText : .json,
                       defaultFilename: document?.name) { result in
             switch result {
             case .success: saved = true
@@ -97,8 +109,8 @@ struct ExportView: View {
         defer { busy = false }
         do {
             try await vault.check(password: master)
-            let snapshot = try await vault.snapshot(), password = locked ? filePassword : nil
-            document = VaultDocument(data: try await Task.detached { try VaultFile.write(snapshot, password: password) }.value)
+            let snapshot = try await vault.snapshot(), password = locked ? filePassword : nil, table = table
+            document = VaultDocument(data: try await Task.detached { try table ? VaultFile.writeTable(snapshot) : VaultFile.write(snapshot, password: password) }.value)
             master = ""; filePassword = ""; again = ""
         } catch { refuse(Failure(error)) }
     }

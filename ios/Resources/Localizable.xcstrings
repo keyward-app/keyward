@@ -391,6 +391,36 @@
         }
       }
     },
+    "Between the words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Между словами"
+          }
+        }
+      }
+    },
+    "Capital first letters": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждое слово с заглавной"
+          }
+        }
+      }
+    },
+    "A digit after one of the words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цифра после одного из слов"
+          }
+        }
+      }
+    },
     "App": {
       "localizations": {
         "ru": {
@@ -641,6 +671,36 @@
         }
       }
     },
+    "Words": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слова"
+          }
+        }
+      }
+    },
+    "Nothing": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вид"
+          }
+        }
+      }
+    },
     "Card": {
       "localizations": {
         "ru": {
@@ -687,6 +747,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сменить мастер-пароль"
+          }
+        }
+      }
+    },
+    "Change the email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить почту"
+          }
+        }
+      }
+    },
+    "Code from the letter": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код из письма"
+          }
+        }
+      }
+    },
+    "If the server sends mail, a code has come to %@. A server without mail does not check it: type any digits then. After the change you sign in with this address; the master password stays the same.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если сервер отправляет почту, на %@ пришёл код. Сервер без почты его не проверяет: тогда введите любые цифры. После смены вы входите с этим адресом, мастер-пароль остаётся прежним."
+          }
+        }
+      }
+    },
+    "New email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая почта"
+          }
+        }
+      }
+    },
+    "A server that sends mail sends a code to the new address. Not every server does, so check the address yourself: you sign in with it from then on.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если сервер отправляет почту, на новый адрес придёт код. Так делает не каждый сервер, поэтому проверьте адрес сами: дальше вы входите с ним."
+          }
+        }
+      }
+    },
+    "New email once more": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая почта ещё раз"
+          }
+        }
+      }
+    },
+    "The addresses do not match": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адреса не совпадают"
+          }
+        }
+      }
+    },
+    "Another address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другой адрес"
+          }
+        }
+      }
+    },
+    "Email changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почта изменена"
+          }
+        }
+      }
+    },
+    "The session has ended. Sign in with %@ and the same master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс завершён. Войдите с адресом %@ и прежним мастер-паролем."
+          }
+        }
+      }
+    },
+    "This is not an email address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не адрес почты"
+          }
+        }
+      }
+    },
+    "This is the address you have now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это ваш нынешний адрес"
+          }
+        }
+      }
+    },
+    "The address may have changed all the same. If the old one no longer signs you in, use the new one with the same master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес мог всё же измениться. Если со старым войти не удаётся, войдите с новым и прежним мастер-паролем."
           }
         }
       }
@@ -747,6 +937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Очистка буфера"
+          }
+        }
+      }
+    },
+    "Minimize the window after copying": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сворачивать окно после копирования"
           }
         }
       }
@@ -1027,6 +1227,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить аккаунт"
+          }
+        }
+      }
+    },
+    "Delete all personal items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить все личные записи"
+          }
+        }
+      }
+    },
+    "All personal items, %lld, and all folders are deleted from the server for good, past the trash. Organizations stay as they are. This cannot be undone: export the vault first if in doubt.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все личные записи (%lld) и все папки удаляются с сервера навсегда, минуя корзину. Организации останутся как есть. Отменить это нельзя: если сомневаетесь, сначала экспортируйте хранилище."
           }
         }
       }
@@ -2087,6 +2307,26 @@
         }
       }
     },
+    "Format": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат"
+          }
+        }
+      }
+    },
+    "A table for other password managers. Left out: items of organizations, the trash, attachments, SSH keys, passkeys, old passwords and what is on cards and in identities. Hidden fields become plain ones. Do not open it in a spreadsheet: a value may run there as a formula. JSON keeps more.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таблица для других менеджеров паролей. Не войдут: записи организаций, корзина, вложения, SSH-ключи, ключи доступа, старые пароли и данные карт и удостоверений. Скрытые поля станут обычными. Не открывайте файл в электронной таблице: значение может сработать там как формула. JSON сохраняет больше."
+          }
+        }
+      }
+    },
     "Locks as soon as you leave, clears the clipboard after 10 seconds, keeps it on this phone and does not load site icons.": {
       "localizations": {
         "en": {
@@ -3101,6 +3341,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "SSH-ключ"
+          }
+        }
+      }
+    },
+    "There is no key yet: make one or import yours.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключа ещё нет: создайте новый или импортируйте свой."
+          }
+        }
+      }
+    },
+    "After saving, the old key is gone. Where it lets you in, add the new public key first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После сохранения прежнего ключа не будет. Сначала добавьте новый открытый ключ везде, куда вас пускал прежний."
+          }
+        }
+      }
+    },
+    "Make an Ed25519 key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ключ Ed25519"
+          }
+        }
+      }
+    },
+    "Make an RSA 4096 key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать ключ RSA 4096"
+          }
+        }
+      }
+    },
+    "Import a private key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать закрытый ключ"
+          }
+        }
+      }
+    },
+    "Work out the public key": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вычислить открытый ключ"
+          }
+        }
+      }
+    },
+    "Ed25519 is short and suits almost every server. RSA is for old ones.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ed25519 короткий и подходит почти любому серверу. RSA — для старых."
+          }
+        }
+      }
+    },
+    "A key of OpenSSH, or RSA in PEM. The file itself stays where it is.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ OpenSSH или RSA в PEM. Сам файл останется на месте."
+          }
+        }
+      }
+    },
+    "Paste a private key or choose its file.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте закрытый ключ или выберите его файл."
+          }
+        }
+      }
+    },
+    "This is a public key. The private one is needed: it begins with BEGIN … PRIVATE KEY.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это открытый ключ. Нужен закрытый: он начинается с BEGIN … PRIVATE KEY."
+          }
+        }
+      }
+    },
+    "This key is under a passphrase, and keyward cannot open such keys yet. Take the passphrase off a copy of the file with ssh-keygen -p, import the copy and delete it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ закрыт фразой-паролем, а такие keyward пока не открывает. Снимите фразу с копии файла командой ssh-keygen -p, импортируйте копию и удалите её."
+          }
+        }
+      }
+    },
+    "The key is damaged or not whole. Copy all of it, with the first and the last line.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключ повреждён или неполный. Скопируйте его целиком, с первой и последней строкой."
+          }
+        }
+      }
+    },
+    "This is not a private key that keyward reads: OpenSSH or RSA in PEM is needed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Такой закрытый ключ keyward не читает: нужен OpenSSH или RSA в PEM."
           }
         }
       }
@@ -4343,7 +4713,7 @@
               "mac": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "The vault, the PIN and biometrics are erased from this Mac; you sign in with the master password."
+                  "value": "When keyward is started anew, the vault, the PIN and biometrics are erased from this Mac; you sign in with the master password. Sleep and a locked screen only lock the vault."
                 }
               },
               "other": {
@@ -4361,7 +4731,7 @@
               "mac": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем."
+                  "value": "При новом запуске keyward хранилище, PIN и биометрия стираются с Mac, войти можно мастер-паролем. Сон и блокировка экрана только закрывают хранилище."
                 }
               },
               "other": {
@@ -5071,6 +5441,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "При закрытии приложения"
+          }
+        }
+      }
+    },
+    "Never by time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Никогда по времени"
+          }
+        }
+      }
+    },
+    "The vault still locks when the Mac sleeps, its screen is locked, another person takes it, or keyward quits.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище всё равно закрывается, когда Mac засыпает, экран блокируется, входит другой пользователь или keyward завершается."
           }
         }
       }
@@ -6631,6 +7021,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Коллекции"
+          }
+        }
+      }
+    },
+    "New collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая коллекция"
+          }
+        }
+      }
+    },
+    "Rename the collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать коллекцию"
+          }
+        }
+      }
+    },
+    "Delete this collection?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить эту коллекцию?"
+          }
+        }
+      }
+    },
+    "Delete the collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить коллекцию"
+          }
+        }
+      }
+    },
+    "At first only you have access. Give it to others in the list of members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала доступ есть только у вас. Другим его дают в списке участников."
+          }
+        }
+      }
+    },
+    "At first only you and those who run the organization have access. Give it to others in the list of members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала доступ есть только у вас и у тех, кто управляет организацией. Другим его дают в списке участников."
+          }
+        }
+      }
+    },
+    "“%@” goes, its items stay in the organization. Those in no other collection, %lld, are then seen only by the owner and administrators.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» исчезнет, а записи останутся в организации. Те, что не лежат в других коллекциях (%lld), будут видны только владельцу и администраторам."
+          }
+        }
+      }
+    },
+    "“%@” is deleted for everyone with all its items, %lld, past the trash. Items that do not open here and those added in the meantime go too. This cannot be undone: move out first what is still needed.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» удаляется у всех вместе со всеми записями (%lld), минуя корзину. Записи, которые здесь не открылись, и добавленные за это время тоже удалятся. Отменить это нельзя: сначала перенесите то, что ещё нужно."
           }
         }
       }
