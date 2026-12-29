@@ -81,6 +81,7 @@
   "vwadmin.resetDone": "The settings are back to the defaults",
   "err.vwadminSettingNotEditable": "“{name}” cannot be changed from the panel",
   "err.vwadminSettingNumber": "“{name}” takes a number",
+  "err.vwadminHostNeedsSecret": "“{host}” leads to another server, and the saved “{secret}” is for the old one: enter it again",
   "vwadmin.members": "Members",
   "vwadmin.membersYours": "You manage this organisation: people can be added and removed here, as you.",
   "vwadmin.membersNotYours": "The panel changes roles only. Adding and removing people is done by the organisation's owner or admin — joining hands over the organisation's key, which only its members hold.",
