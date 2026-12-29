@@ -10,7 +10,7 @@ private final class FakeMac: ServiceSystem {
         var jobs: [String: Data] = [:], words: [String] = [], foreign: Set<String> = [], pids: Int32 = 100
         /// Builds that do not start, that die after their first word, and that do not speak to this app.
         var broken: Set<String> = [], dying: Set<String> = [], mute: Set<String> = []
-        var byHand: Data?, version = "1.0.0", isOut = false, launchdIsSilent = false
+        var byHand: Data?, version = "1.0.0", isOut = false, launchdIsSilent = false, refusesUnload = false
     }
     let told = Mutex(Told())
     var words: [String] { told.withLock { $0.words } }
@@ -24,12 +24,30 @@ private final class FakeMac: ServiceSystem {
         try told.withLock {
             try on($0)
             $0.words.append("load \(label)")
-            guard let program = (NSDictionary(contentsOf: plist)?["ProgramArguments"] as? [String])?.first, let body = try? Data(contentsOf: URL(filePath: program)) else { throw ServiceFault.launchd("no program") }
-            $0.jobs[label] = body
+            guard let job = Self.job(plist) else { throw ServiceFault.launchd("no job") }
+            $0.jobs[label] = job
             $0.pids += 1
         }
     }
-    func unload(_ label: String) throws { try told.withLock { try on($0); $0.words.append("unload \(label)"); $0.jobs[label] = nil } }
+    /// A job whose program is not there is a job all the same, and nobody answers.
+    private static func job(_ plist: URL) -> Data? {
+        (NSDictionary(contentsOf: plist)?["ProgramArguments"] as? [String])?.first.map { (try? Data(contentsOf: URL(filePath: $0))) ?? Data() }
+    }
+    func unload(_ label: String) throws {
+        try told.withLock {
+            try on($0)
+            $0.words.append("unload \(label)")
+            if $0.refusesUnload { throw ServiceFault.launchd("refused") }
+            $0.jobs[label] = nil
+        }
+    }
+    /// The next login: launchd starts what the plists on the disk say, whatever ran before.
+    func powerIsBack(_ places: ServicePlaces) {
+        told.withLock {
+            ($0.isOut, $0.jobs) = (false, [:])
+            for label in [ServicePlaces.label, ServicePlaces.formerLabel] { if let job = Self.job(places.plist(label)) { $0.jobs[label] = job; $0.pids += 1 } }
+        }
+    }
     func identity(of program: URL) -> CodeIdentity? {
         guard let body = try? Data(contentsOf: program), let name = Self.words(body).first else { return nil }
         return CodeIdentity(identifier: name, hash: body, isOurs: !told.withLock { $0.foreign.contains(name) })
@@ -76,6 +94,12 @@ private struct PowerOut: Error {}
         try mac.load(places.plist, ServicePlaces.label)
         mac.told.withLock { $0.words = [] }
     }
+    /// Under the label before the present one.
+    private func formerInstall() throws {
+        try oldInstall()
+        try files.moveItem(at: places.plist, to: places.plist(ServicePlaces.formerLabel))
+        mac.told.withLock { $0.jobs = [ServicePlaces.formerLabel: Data("me.loper.cli old".utf8)] }
+    }
     /// Every file of the home folder but the installer's own notes, and what launchd runs.
     private func everything() throws -> [String: String] {
         var all: [String: String] = [:]
@@ -88,12 +112,25 @@ private struct PowerOut: Error {}
         for (label, body) in mac.told.withLock({ $0.jobs }) { all["job \(label)"] = String(decoding: body, as: UTF8.self) }
         return all
     }
-    enum Case: CaseIterable { case fresh, replace, update }
+    private var journal: URL { places.notes.appending(path: "journal.json") }
+    private var shelf: URL { places.notes.appending(path: "backups.json") }
+    /// The power goes at this step, counted from none.
+    private func cut(at: Int) -> ServiceInstaller {
+        let left = Mutex(at), mac = mac
+        return ServiceInstaller(places: places, system: mac) { _ in if left.withLock({ $0 -= 1; return $0 < 0 }) { mac.told.withLock { $0.isOut = true }; throw PowerOut() } }
+    }
+    /// The power goes when the step of this name comes for the last time before it is `after`.
+    private func cut(before name: String) -> ServiceInstaller {
+        let mac = mac
+        return ServiceInstaller(places: places, system: mac) { if $0 == name || mac.told.withLock({ $0.isOut }) { mac.told.withLock { $0.isOut = true }; throw PowerOut() } }
+    }
+    enum Case: CaseIterable { case fresh, replace, update, former }
     private func prepare(_ what: Case) throws {
         switch what {
         case .fresh: break
         case .replace: try oldInstall()
         case .update: try installer.install(); try carry("two", at: 2)
+        case .former: try formerInstall()
         }
     }
     private func done() { try? files.removeItem(at: root) }
@@ -138,6 +175,7 @@ private struct PowerOut: Error {}
         for (at, build) in ["two", "three"].enumerated() { try carry(build, at: at + 2); try installer.install() }
         let kept = try files.subpathsOfDirectory(atPath: places.backups.path).filter { $0.hasSuffix("-keyward") }.map { read(places.backups.appending(path: $0)) }.sorted()
         #expect(kept == ["me.loper.cli old", "me.loper.cli two"], "and of our own just the last")
+        #expect(try files.contentsOfDirectory(atPath: places.backups.path).allSatisfy { $0.hasPrefix("20") && $0.contains("T") }, "named by the day too")
     }
 
     @Test func theOldOneIsBackAfterOneButton() throws {
@@ -160,9 +198,7 @@ private struct PowerOut: Error {}
 
     @Test func theFormerLabelIsTakenOver() throws {
         defer { done() }
-        try oldInstall()
-        try files.moveItem(at: places.plist, to: places.plist(ServicePlaces.formerLabel))
-        mac.told.withLock { $0.jobs = [ServicePlaces.formerLabel: Data("me.loper.cli old".utf8)] }
+        try formerInstall()
         let before = try everything()
         guard case .another(_, .runs) = installer.state() else { Issue.record("\(installer.state())"); return }
         mac.told.withLock { $0.broken = ["one"] }
@@ -203,12 +239,157 @@ private struct PowerOut: Error {}
                 if left.withLock({ $0 -= 1; return $0 < 0 }) { mac.told.withLock { $0.isOut = true }; throw PowerOut() }
             }
             do { try shaky.install(replacing: true); isDone = true } catch {}
-            mac.told.withLock { $0.isOut = false }
+            mac.powerIsBack(places)
             try installer.recover()
-            if installer.state() == .ours(.current, .runs) { isDone = true } else { #expect(try everything() == before, "step \(at)") }
+            // Wholly the new one or wholly the former one.
+            if installer.state() == .ours(.current, .runs) { #expect(mac.jobs == [ServicePlaces.label] && installer.bridges().allSatisfy(\.isReady)); isDone = true } else { #expect(try everything() == before, "step \(at)") }
+            #expect(!files.fileExists(atPath: journal.path))
             at += 1
         }
         #expect(at > 8)
+    }
+
+    /// The new one does not come up, and the power goes while the former one is put back, and once more while that is made good.
+    @Test(arguments: Case.allCases) func anUndoThatIsBrokenOffIsFinishedLater(what: Case) throws {
+        defer { done() }
+        try prepare(what)
+        let before = try everything(), build = what == .update ? "two" : "one"
+        mac.told.withLock { $0.broken = [build] }
+        // The steps of a change that goes through up to its answer.
+        let count = Mutex(0)
+        #expect(throws: ServiceFault.undone(.notStarted)) { try ServiceInstaller(places: places, system: mac) { _ in count.withLock { $0 += 1 } }.install(replacing: true) }
+        let all = count.withLock { $0 }
+        for at in (all / 2)..<all {
+            _ = try? cut(at: at).install(replacing: true)
+            mac.powerIsBack(places)
+            _ = try? cut(at: at - all / 2).recover()
+            mac.powerIsBack(places)
+            try installer.recover()
+            #expect(try everything() == before, "step \(at)")
+            #expect(!files.fileExists(atPath: journal.path))
+        }
+    }
+
+    /// The very reason to replace it: the former one does not answer either.
+    @Test(arguments: ["broken", "dying"]) func aFormerOneThatNeverAnsweredIsPutBackAsItWas(how: String) throws {
+        defer { done() }
+        try oldInstall()
+        mac.told.withLock { if how == "broken" { $0.broken = ["old", "one"] } else { $0.dying = ["old", "one"] } }
+        let before = try everything()
+        #expect(throws: ServiceFault.undone(.notStarted)) { try installer.install(replacing: true) }
+        #expect(try everything() == before && !files.fileExists(atPath: journal.path))
+        try installer.stop()
+        mac.told.withLock { ($0.broken, $0.dying) = ([], []) }
+        try installer.install(replacing: true)
+        #expect(installer.state() == .ours(.current, .runs))
+    }
+
+    @Test func whatAPersonRepairedAfterABrokenChangeIsNotTouched() throws {
+        defer { done() }
+        try oldInstall()
+        #expect(throws: ServiceFault.self) { try cut(before: "take me.loper.plist").install(replacing: true) }
+        mac.powerIsBack(places)
+        // scripts/install.sh, by hand; the bridge was not there before the change.
+        try Data("me.loper.cli mine".utf8).write(to: places.command)
+        try Data("me.loper.passkey-host mine".utf8).write(to: places.bridge)
+        mac.powerIsBack(places)
+        let mine = try everything()
+        let both = [".local/bin/keyward", ".local/bin/keyward-passkey-host"]
+        for act in [{ try installer.recover() }, { try installer.stop() }, { try installer.install(replacing: true) }] as [() throws -> Void] {
+            #expect(throws: ServiceFault.changedSince(both)) { try act() }
+            #expect(try everything() == mine)
+        }
+        guard case .unfinished(both, _) = installer.state() else { Issue.record("\(installer.state())"); return }
+        try installer.keep()
+        #expect(try everything() == mine && installer.hasPrevious)
+        guard case .another(_, .runs) = installer.state() else { Issue.record("\(installer.state())"); return }
+        try installer.bringBack()
+        #expect(read(places.command) == "me.loper.cli old" && !files.fileExists(atPath: places.bridge.path))
+    }
+
+    @Test func aNoteThatCannotBeReadHasAWayOutToo() throws {
+        defer { done() }
+        try oldInstall()
+        try installer.install(replacing: true)
+        let before = try everything(), copies = try files.contentsOfDirectory(atPath: places.backups.path)
+        try Data("{".utf8).write(to: journal)
+        guard case .unfinished([], _) = installer.state() else { Issue.record("\(installer.state())"); return }
+        #expect(throws: ServiceFault.self) { try installer.stop() }
+        try installer.keep()
+        #expect(try everything() == before && installer.state() == .ours(.current, .runs) && installer.hasPrevious)
+        #expect(try files.contentsOfDirectory(atPath: places.backups.path) == copies)
+    }
+
+    /// What failed is not the former service any more, and the one before it still is.
+    @Test func aFailedUpdateDoesNotForgetTheFormerService() throws {
+        defer { done() }
+        try installer.install()
+        try carry("two", at: 2)
+        try installer.install()
+        try carry("three", at: 3)
+        let failing = ServiceInstaller(places: places, system: mac) { if $0 == "remove journal.json" { throw CocoaError(.fileWriteUnknown) } }
+        _ = try? failing.install()
+        try installer.recover()
+        _ = try? cut(before: "remove journal.json").install()
+        mac.told.withLock { $0.broken = ["three"] }
+        mac.powerIsBack(places)
+        try installer.recover()
+        #expect(read(places.command) == "me.loper.cli two" && installer.hasPrevious)
+        try installer.bringBack()
+        #expect(read(places.command) == "me.loper.cli one")
+    }
+
+    @Test func aJobThatIsNotLetGoLeavesEverything() throws {
+        defer { done() }
+        try oldInstall()
+        let before = try everything()
+        mac.told.withLock { $0.refusesUnload = true }
+        #expect(throws: ServiceFault.undone(.launchd("refused"))) { try installer.install(replacing: true) }
+        #expect(try everything() == before && !files.fileExists(atPath: journal.path))
+        // Refused while the former one is put back: said, and made good the next time.
+        mac.told.withLock { ($0.refusesUnload, $0.broken) = (false, ["one"]) }
+        let mac = mac
+        let turning = ServiceInstaller(places: places, system: mac) { if $0 == "take me.loper.json" { mac.told.withLock { $0.refusesUnload = true } } }
+        #expect(throws: ServiceFault.self) { try turning.install(replacing: true) }
+        guard case .unfinished = installer.state() else { Issue.record("\(installer.state())"); return }
+        mac.told.withLock { $0.refusesUnload = false }
+        try installer.recover()
+        #expect(try everything() == before)
+    }
+
+    @Test func aBrokenListOfBackupsDeletesNothing() throws {
+        defer { done() }
+        try oldInstall()
+        try installer.install(replacing: true)
+        let copies = try files.subpathsOfDirectory(atPath: places.backups.path).sorted()
+        try Data("{".utf8).write(to: shelf)
+        try carry("two", at: 2)
+        let before = try everything()
+        for act in [{ try installer.install() }, { try installer.bringBack() }, { try installer.uninstall() }] as [() throws -> Void] {
+            #expect(throws: ServiceFault.self) { try act() }
+        }
+        try installer.stop()
+        try installer.start()
+        #expect(try everything() == before && read(shelf) == "{")
+        #expect(try files.subpathsOfDirectory(atPath: places.backups.path).sorted() == copies)
+        // Moved away, the copies are found again and stay.
+        try files.removeItem(at: shelf)
+        try installer.install()
+        #expect(Set(copies).isSubset(of: try files.subpathsOfDirectory(atPath: places.backups.path)))
+    }
+
+    @Test func aCopyThatWasNotFinishedIsCleanedUpAndNothingElseIs() throws {
+        defer { done() }
+        try installer.install()
+        try files.createDirectory(at: places.backups.appending(path: "mine"), withIntermediateDirectories: true)
+        try files.createDirectory(at: places.backups.appending(path: "browsers-2026-12-30T01-02-03.456Z-AB12"), withIntermediateDirectories: true)
+        try carry("two", at: 2)
+        let full = ServiceInstaller(places: places, system: mac) { if $0 == "copy keyward-passkey-host" { throw CocoaError(.fileWriteOutOfSpace) } }
+        _ = try? full.install()
+        _ = try? cut(before: "take kept.json").install()
+        mac.powerIsBack(places)
+        try installer.stop()
+        #expect(try files.contentsOfDirectory(atPath: places.backups.path).sorted() == ["browsers-2026-12-30T01-02-03.456Z-AB12", "mine"])
     }
 
     @Test(arguments: ["broken", "dying"]) func oneThatDoesNotStayUpIsTakenBack(how: String) throws {
@@ -270,7 +451,10 @@ private struct PowerOut: Error {}
         defer { close(lock) }
         #expect(flock(lock, LOCK_EX) == 0)
         #expect(throws: ServiceFault.busy) { try installer.stop() }
-        try installer.recover()
+        #expect(throws: ServiceFault.busy) { try installer.recover() }
+        #expect(throws: ServiceFault.busy) { try installer.keep() }
+        try Data(#"{"folder":"x"}"#.utf8).write(to: journal)
+        #expect(installer.state() == .unknown(.busy), "under way, not broken off")
     }
 
     @Test func removingTakesJustWhatWasPutAndCanBeUndone() throws {

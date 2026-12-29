@@ -47,6 +47,7 @@ struct ServiceSettings: View {
     @State private var stops = false
     @State private var removes = false
     @State private var returns = false
+    @State private var keeps = false
     @State private var hasPrevious = false
 
     var body: some View {
@@ -84,6 +85,10 @@ struct ServiceSettings: View {
             Button("Bring back") { act { try $0.bringBack() } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("The programs, the browsers and the start at login become what they were before the last change. ssh and plugins stop for a moment, and the vault is locked.") }
+        .confirmationDialog("Keep what is here now?", isPresented: $keeps, titleVisibility: .visible) {
+            Button("Keep") { act { try $0.keep() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Nothing on the disk is changed, and the change that was broken off is forgotten. What was here before it stays in ~/.keyward/backup.") }
     }
 
     @ViewBuilder private func actions(_ state: ServiceState) -> some View {
@@ -102,7 +107,9 @@ struct ServiceSettings: View {
             if life != .runs { plain("Start") { act { try $0.start() } } }
             former
             plain("Remove the service…") { removes = true }
-        case .unfinished: button("Put the former service back", "arrow.uturn.backward") { act { try $0.recover() } }
+        case .unfinished(let changed, _):
+            if changed.isEmpty { button("Put the former service back", "arrow.uturn.backward") { act { try $0.recover() } } }
+            plain("Keep what is here now…") { keeps = true }
         case .byHand, .otherHome, .unknown: plain("Look again") { Task { await look() } }
         }
     }
@@ -151,7 +158,9 @@ private extension ServiceState {
         case .another(let found, _): Text("This app has not installed it and leaves it alone. You can go on using it.") + Text(verbatim: found.map { "\n~/" + $0 }.joined())
         case .byHand(let pid): Text("Process \(String(pid)) holds the place of the service, and the system did not start it. Stop it there where it was started.")
         case .otherHome(let folder): Text("It is told to use \(folder), and this app looks in ~/.keyward. It is not replaced, so that your accounts are not left behind.")
-        case .unfinished(let backup): Text("What was here before is kept in \(backup).")
+        case .unfinished(let changed, let backup) where changed.isEmpty: Text("What was here before is kept in \(backup).")
+        case .unfinished(let changed, let backup):
+            Text("Since then somebody else has changed the files below, so this app touches nothing by itself. What was here before is kept in \(backup).") + Text(verbatim: changed.map { "\n~/" + $0 }.joined())
         case .unknown(let fault): Text(verbatim: fault.said)
         }
     }
@@ -173,6 +182,8 @@ extension ServiceFault {
         case .notStopped: String(spoken: "The service did not stop.")
         case .undone(let why): String(spoken: "\(why.said) What was here before is in its place.")
         case .notUndone(let why, let backup): String(spoken: "\(why.said) The former service could not be put back. Its programs are in \(backup).")
+        case .changedSince(let files): String(spoken: "A change was broken off, and since then somebody else has changed \(files.map { "~/" + $0 }.formatted()). Nothing was touched.")
+        case .backupsUnknown(let file): String(spoken: "The list of former services in ~/\(file) cannot be read. Nothing was changed. Move that file away to go on: the copies themselves stay.")
         case .launchd(let why): String(spoken: "The system did not carry it out: \(why)")
         case .files(let why): why
         }

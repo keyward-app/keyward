@@ -1,4 +1,5 @@
 #if os(macOS)
+import CryptoKit
 import Foundation
 
 public indirect enum ServiceFault: Error, Hashable, Sendable {
@@ -25,9 +26,15 @@ public indirect enum ServiceFault: Error, Hashable, Sendable {
     case undone(ServiceFault)
     /// It failed, and so did putting the former one back. Its programs are in the folder.
     case notUndone(ServiceFault, backup: String)
+    /// A change was broken off, and since then somebody else has changed these files, so nothing of it is undone. `keep` ends it.
+    case changedSince([String])
+    /// The list of the former services cannot be read. Without it nobody knows which copies are of use, so none is touched.
+    case backupsUnknown(String)
     case launchd(String)
     case files(String)
 }
+
+private extension ServiceFault { var isForeign: Bool { if case .changedSince = self { true } else { false } } }
 
 /// The service as it is found on this Mac.
 public enum ServiceState: Hashable, Sendable {
@@ -49,8 +56,8 @@ public enum ServiceState: Hashable, Sendable {
     case another(found: [String], Life)
     case byHand(Int32)
     case otherHome(String)
-    /// A change was broken off, and could not be undone yet.
-    case unfinished(backup: String)
+    /// A change was broken off, and could not be undone yet. `changed`: what somebody else has changed since, from the home folder.
+    case unfinished(changed: [String], backup: String)
     case unknown(ServiceFault)
 }
 
@@ -132,7 +139,11 @@ public struct ServiceInstaller: Sendable {
 
     public func state() -> ServiceState {
         do {
-            if let under: Journal = read(journal) { return .unfinished(backup: places.backups.appending(path: under.folder).path) }
+            if exists(journal) {
+                guard !isLocked else { return .unknown(.busy) }
+                let under: Journal? = read(journal), folder = under.map { places.backups.appending(path: $0.folder) } ?? places.backups
+                return .unfinished(changed: under.map { foreign(to: $0) } ?? [], backup: folder.path)
+            }
             let loaded = try [ServicePlaces.label, ServicePlaces.formerLabel].filter(system.isLoaded), answer = system.answer(at: places.socket)
             let environment = Self.environment(places.plist)
             if let home = otherHome { return .otherHome(home) }
@@ -197,7 +208,7 @@ public struct ServiceInstaller: Sendable {
             case .another: if !replacing { throw ServiceFault.anotherInstall }
             case .byHand(let pid): throw ServiceFault.byHand(pid)
             case .otherHome(let home): throw ServiceFault.otherHome(home)
-            case .unfinished(let backup): throw ServiceFault.notUndone(.notStopped, backup: backup)
+            case .unfinished(_, let backup): throw ServiceFault.notUndone(.notStopped, backup: backup)
             case .unknown(let fault): throw fault
             }
             if let version = system.answer(at: places.socket)?.version, stamp.version.compare(version, options: .numeric) == .orderedAscending { throw ServiceFault.notNewer }
@@ -226,9 +237,10 @@ public struct ServiceInstaller: Sendable {
     }
 
     /// Whether there is a former service to bring back.
-    public var hasPrevious: Bool { previous != nil }
-    private var previous: (folder: URL, kept: Kept)? {
-        guard let last = (read(shelf) as Shelf?)?.last else { return nil }
+    /// A list that cannot be read may name one: `bringBack` says what is wrong with it.
+    public var hasPrevious: Bool { do { return try previous() != nil } catch { return true } }
+    private func previous() throws -> (folder: URL, kept: Kept)? {
+        guard let last = try backups()?.last else { return nil }
         let folder = places.backups.appending(path: last)
         return (read(folder.appending(path: Self.kept)) as Kept?).map { (folder, $0) }
     }
@@ -237,7 +249,7 @@ public struct ServiceInstaller: Sendable {
     public func bringBack() throws {
         try alone {
             if case .byHand(let pid) = state() { throw ServiceFault.byHand(pid) }
-            guard let (folder, kept) = previous else { throw ServiceFault.nothingToInstall }
+            guard let (folder, kept) = try previous() else { throw ServiceFault.nothingToInstall }
             let new = kept.files.map { (places.home.appending(path: $0.path), $0.name.map { Content.former(folder.appending(path: $0)) } ?? .nothing) }
             let command = kept.files.first { $0.path == places.short(places.command) }?.name.map { folder.appending(path: $0) }
             let isAnother = if case .another = state() { true } else { false }
@@ -248,7 +260,19 @@ public struct ServiceInstaller: Sendable {
     /// Finishes with a change that was broken off, when there is one. To be called when the app starts.
     public func recover() throws {
         guard exists(places.notes) else { return }
-        do { try alone {} } catch ServiceFault.busy {}
+        try alone {}
+    }
+
+    /// Ends a change that was broken off by leaving everything as it is now. What was here before it can still be brought back.
+    public func keep() throws {
+        try locked {
+            guard exists(journal) else { return }
+            if let under: Journal = read(journal), exists(places.backups.appending(path: under.folder).appending(path: Self.kept)) { return try told { try commit(under.folder) } }
+            // Which copy was the one is not known any more: all of them stay.
+            var all = try backups() ?? Shelf()
+            all.others += copies.filter { $0 != all.last && !all.others.contains($0) }
+            try told { try put(JSONEncoder().encode(all), shelf); try remove(journal) }
+        }
     }
 
     public func start() throws {
@@ -295,24 +319,65 @@ public struct ServiceInstaller: Sendable {
         var files: [File], jobs: [String]
         /// Of another install: never thrown away.
         var isAnothers: Bool
+        /// Whether it answered. One that did not is not asked to when it is put back.
+        var answered: Bool?
     }
     /// The change under way.
-    struct Journal: Codable { let folder: String; let build: Data?; let version: String? }
+    struct Journal: Codable {
+        let folder: String; let build: Data?; let version: String?
+        /// What the change puts at every place, and the jobs that run after it.
+        var puts: [String: String]?, jobs: [String]?
+        /// The last backup before this one.
+        var last: String?
+    }
     /// The backups that are of use: the last one, and those of other installs.
     struct Shelf: Codable { var last: String?; var others: [String] = [] }
 
     private static let kept = "kept.json"
     private var journal: URL { places.notes.appending(path: "journal.json") }
     private var shelf: URL { places.notes.appending(path: "backups.json") }
-    private static func name() -> String { Date.now.ISO8601Format(.iso8601.time(includingFractionalSeconds: true)).replacing(":", with: "-") + "-" + UUID().uuidString.prefix(4) }
+    /// Nil: there is no list yet.
+    private func backups() throws -> Shelf? {
+        guard exists(shelf) else { return nil }
+        guard let all: Shelf = read(shelf) else { throw ServiceFault.backupsUnknown(places.short(shelf)) }
+        return all
+    }
+    /// The finished copies of former services.
+    private var copies: [String] {
+        ((try? files.contentsOfDirectory(atPath: places.backups.path)) ?? []).filter { exists(places.backups.appending(path: $0).appending(path: Self.kept)) }.sorted()
+    }
+    /// What lies at a place, in a word that can be compared.
+    private func mark(_ place: URL) -> String {
+        guard exists(place) else { return "nothing" }
+        if let to = try? files.destinationOfSymbolicLink(atPath: place.path) { return "link \(to)" }
+        return (try? Data(contentsOf: place)).map { "file " + SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() } ?? "unreadable"
+    }
+    /// Places that hold neither what was there before the change nor what it puts there: somebody else's by now.
+    private func foreign(to under: Journal) -> [String] {
+        let folder = places.backups.appending(path: under.folder)
+        guard let kept: Kept = read(folder.appending(path: Self.kept)) else { return [] }
+        return kept.files.filter { one in
+            let now = mark(places.home.appending(path: one.path))
+            return now != one.name.map { mark(folder.appending(path: $0)) } ?? "nothing" && now != under.puts?[one.path]
+        }.map(\.path)
+    }
+    /// Whether the whole change is on the disk and launchd has its jobs and no others.
+    private func isWhole(_ under: Journal) throws -> Bool {
+        guard let puts = under.puts, let jobs = under.jobs, !jobs.isEmpty else { return false }
+        return try puts.allSatisfy { mark(places.home.appending(path: $0)) == $1 } && Set([ServicePlaces.label, ServicePlaces.formerLabel].filter(system.isLoaded)) == Set(jobs)
+    }
+    /// Like 2026-12-30T01-02-03.456Z-AB12. The first ones had no date.
+    private static func isName(_ name: String) -> Bool { name.wholeMatch(of: /(\d{4}-\d\d-\d\dT)?\d\d-\d\d-\d\d\.\d+Z?-[0-9A-F]{4}/) != nil }
+    private static func name() -> String { Date.now.ISO8601Format(.init(includingFractionalSeconds: true)).replacing(":", with: "-") + "-" + UUID().uuidString.prefix(4) }
 
     /// `load`: the jobs to run after it. `build` and `version`: whose answer means that it worked, where known.
     private func change(_ new: [(place: URL, content: Content)], load: [String], build: Data?, version: String?, keep: Bool) throws {
-        let jobs = try [ServicePlaces.label, ServicePlaces.formerLabel].filter(system.isLoaded)
+        let former = try backups(), jobs = try [ServicePlaces.label, ServicePlaces.formerLabel].filter(system.isLoaded)
         let folder = places.backups.appending(path: Self.name())
         var laid: [(from: URL, place: URL)] = []
         defer { for one in laid { try? files.removeItem(at: one.from) } }
-        try told {
+        var under = Journal(folder: folder.lastPathComponent, build: load.isEmpty ? nil : build, version: version, puts: [:], jobs: load, last: former?.last)
+        do { try told {
             for (place, content) in new {
                 if case .nothing = content { continue }
                 try make(place.deletingLastPathComponent())
@@ -333,14 +398,19 @@ public struct ServiceInstaller: Sendable {
                 guard command.flatMap({ system.identity(of: $0)?.hash }) == build else { throw ServiceFault.notOurs("keyward") }
             }
             try make(folder, mode: 0o700)
-            var kept = Kept(files: [], jobs: jobs, isAnothers: keep)
+            var kept = Kept(files: [], jobs: jobs, isAnothers: keep, answered: !jobs.isEmpty && stays())
             for (at, one) in new.enumerated() {
                 let name = exists(one.place) ? "\(at)-\(one.place.lastPathComponent)" : nil
                 if let name { try settle(copy(one.place, folder.appending(path: name))) }
                 kept.files.append(.init(path: places.short(one.place), name: name))
+                under.puts?[places.short(one.place)] = laid.first { $0.place == one.place }.map { mark($0.from) } ?? "nothing"
             }
             try put(JSONEncoder().encode(kept), folder.appending(path: Self.kept))
-            try put(JSONEncoder().encode(Journal(folder: folder.lastPathComponent, build: load.isEmpty ? nil : build, version: version)), journal)
+            try put(JSONEncoder().encode(under), journal)
+        } } catch {
+            // Nothing was touched, so a copy that is not whole, on a full disk maybe, is of no use.
+            if !exists(journal) { try? remove(folder) }
+            throw error
         }
         var touched = false
         do {
@@ -356,14 +426,15 @@ public struct ServiceInstaller: Sendable {
             try told { try commit(folder.lastPathComponent) }
         } catch {
             let fault = error as? ServiceFault ?? .files(error.localizedDescription)
-            do { try undo(folder.lastPathComponent, files: touched) } catch { throw ServiceFault.notUndone(fault, backup: folder.path) }
+            do { try undo(under, files: touched) } catch let left as ServiceFault where left.isForeign { throw left } catch { throw ServiceFault.notUndone(fault, backup: folder.path) }
             throw ServiceFault.undone(fault)
         }
     }
 
     /// The new one is the service from here on.
     private func commit(_ folder: String) throws {
-        var all: Shelf = read(shelf) ?? Shelf()
+        // Without a list every copy that is here is of use.
+        var all = try backups() ?? Shelf(others: copies.filter { $0 != folder })
         let kept: Kept? = read(places.backups.appending(path: folder).appending(path: Self.kept))
         if all.last != folder {
             if let last = all.last, (read(places.backups.appending(path: last).appending(path: Self.kept)) as Kept?)?.isAnothers == true { all.others.append(last) }
@@ -376,10 +447,12 @@ public struct ServiceInstaller: Sendable {
     }
 
     /// What was here before, once more. Every step may be done twice: the one before may have been broken off anywhere.
-    private func undo(_ name: String, files isTouched: Bool = true) throws {
-        let folder = places.backups.appending(path: name)
+    private func undo(_ under: Journal, files isTouched: Bool = true) throws {
+        let folder = places.backups.appending(path: under.folder)
         guard let kept: Kept = read(folder.appending(path: Self.kept)) else { throw ServiceFault.files(folder.path) }
         if isTouched {
+            let foreign = foreign(to: under)
+            guard foreign.isEmpty else { throw ServiceFault.changedSince(foreign) }
             for label in [ServicePlaces.label, ServicePlaces.formerLabel] where try system.isLoaded(label) { try system.unload(label) }
             try told {
                 for one in kept.files {
@@ -393,11 +466,15 @@ public struct ServiceInstaller: Sendable {
             }
         }
         for label in kept.jobs where try !system.isLoaded(label) { try system.load(places.plist(label), label) }
-        if !kept.jobs.isEmpty, !answers(nil, nil) { throw ServiceFault.notStarted }
+        if !kept.jobs.isEmpty, kept.answered != false, !answers(nil, nil) { throw ServiceFault.notStarted }
         try told {
-            if var all: Shelf = read(shelf), all.last == name { all.last = nil; try put(JSONEncoder().encode(all), shelf) }
+            if var all = try backups(), all.last == under.folder {
+                all.last = under.last
+                try put(JSONEncoder().encode(all), shelf)
+            }
             try remove(journal)
         }
+        try? remove(folder)
         tidy()
     }
 
@@ -417,6 +494,13 @@ public struct ServiceInstaller: Sendable {
         return false
     }
 
+    /// Whether somebody answers now and still does a moment later.
+    private func stays() -> Bool {
+        guard let first = system.answer(at: places.socket) else { return false }
+        system.wait(.seconds(3))
+        return system.answer(at: places.socket)?.pid == first.pid
+    }
+
     /// Whoever holds the socket when no job does. One just told to stop is given a moment.
     private func holder() -> Int32? {
         for _ in 0..<10 {
@@ -428,26 +512,44 @@ public struct ServiceInstaller: Sendable {
 
     /// One change at a time among all copies of the app, and none over one that was broken off.
     private func alone<T>(_ work: () throws -> T) throws -> T {
+        try locked {
+            if exists(journal) {
+                // Unreadable, it says nothing of what was here: better to stop than to guess.
+                guard let under: Journal = read(journal) else { throw ServiceFault.notUndone(.files(journal.path), backup: places.backups.path) }
+                if try isWhole(under), answers(under.build, under.version) { try told { try commit(under.folder) } }
+                else {
+                    do { try undo(under) } catch let left as ServiceFault where left.isForeign { throw left } catch {
+                        throw ServiceFault.notUndone(error as? ServiceFault ?? .files(error.localizedDescription), backup: places.backups.appending(path: under.folder).path)
+                    }
+                }
+            } else { tidy() }
+            return try work()
+        }
+    }
+    /// Whether another copy of the app is at it now.
+    private var isLocked: Bool {
+        let lock = open(places.notes.appending(path: "lock").path, O_RDONLY | O_CLOEXEC)
+        guard lock >= 0 else { return false }
+        defer { close(lock) }
+        return flock(lock, LOCK_SH | LOCK_NB) != 0
+    }
+    private func locked<T>(_ work: () throws -> T) throws -> T {
         try told { try files.createDirectory(at: places.notes, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         let lock = open(places.notes.appending(path: "lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw ServiceFault.files(String(cString: strerror(errno))) }
         defer { close(lock) }
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw ServiceFault.busy }
-        if exists(journal) {
-            // Unreadable, it says nothing of what was here: better to stop than to guess.
-            guard let under: Journal = read(journal) else { throw ServiceFault.files(journal.path) }
-            let isLoaded = try system.isLoaded(ServicePlaces.label)
-            if let build = under.build, isLoaded, answers(build, under.version) { try told { try commit(under.folder) } }
-            else { do { try undo(under.folder) } catch { throw ServiceFault.notUndone(error as? ServiceFault ?? .files(error.localizedDescription), backup: places.backups.appending(path: under.folder).path) } }
-        } else { tidy() }
         return try work()
     }
 
     /// Leftovers of a change that was broken off before its note, and backups nobody will ask for.
     private func tidy() {
-        let all: Shelf = read(shelf) ?? Shelf()
-        for folder in (try? files.contentsOfDirectory(at: places.backups, includingPropertiesForKeys: nil)) ?? []
-        where exists(folder.appending(path: Self.kept)) && folder.lastPathComponent != all.last && !all.others.contains(folder.lastPathComponent) { try? files.removeItem(at: folder) }
+        if let all = try? backups() ?? Shelf(others: copies) {
+            // Without its list a copy was never finished: a change begins after that.
+            for name in (try? files.contentsOfDirectory(atPath: places.backups.path)) ?? [] where Self.isName(name) && name != all.last && !all.others.contains(name) {
+                try? files.removeItem(at: places.backups.appending(path: name))
+            }
+        }
         let own = [places.command, places.bridge, places.plist, places.plist(ServicePlaces.formerLabel), journal, shelf] + places.browsers.map(\.manifest)
         for place in own {
             for one in (try? files.contentsOfDirectory(atPath: place.deletingLastPathComponent().path)) ?? [] where one.hasPrefix(".\(place.lastPathComponent).") && UUID(uuidString: String(one.suffix(36))) != nil {

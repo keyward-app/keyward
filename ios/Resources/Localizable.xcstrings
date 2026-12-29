@@ -13023,6 +13023,76 @@
         }
       }
     },
+    "Keep what is here now…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить как есть…"
+          }
+        }
+      }
+    },
+    "Keep what is here now?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить всё как есть?"
+          }
+        }
+      }
+    },
+    "Keep": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить"
+          }
+        }
+      }
+    },
+    "Nothing on the disk is changed, and the change that was broken off is forgotten. What was here before it stays in ~/.keyward/backup.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На диске ничего не изменится, а оборванная замена будет забыта. То, что было до неё, останется в ~/.keyward/backup."
+          }
+        }
+      }
+    },
+    "Since then somebody else has changed the files below, so this app touches nothing by itself. What was here before is kept in %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С тех пор файлы ниже изменил кто-то другой, поэтому приложение само ничего не трогает. То, что было раньше, сохранено в %@."
+          }
+        }
+      }
+    },
+    "A change was broken off, and since then somebody else has changed %@. Nothing was touched.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замена службы оборвалась, и с тех пор кто-то другой изменил %@. Ничего не тронуто."
+          }
+        }
+      }
+    },
+    "The list of former services in ~/%@ cannot be read. Nothing was changed. Move that file away to go on: the copies themselves stay.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся прочитать список прежних служб в ~/%@. Ничего не изменено. Чтобы продолжить, уберите этот файл: сами копии останутся."
+          }
+        }
+      }
+    },
     "A change of the service was broken off": {
       "localizations": {
         "ru": {
