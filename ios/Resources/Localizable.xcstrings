@@ -751,6 +751,126 @@
         }
       }
     },
+    "Change the email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить почту"
+          }
+        }
+      }
+    },
+    "Code from the letter": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код из письма"
+          }
+        }
+      }
+    },
+    "The server sent a code to %@. After the change you sign in with this address; the master password stays the same.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер отправил код на %@. После смены вы входите с этим адресом, мастер-пароль остаётся прежним."
+          }
+        }
+      }
+    },
+    "New email": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая почта"
+          }
+        }
+      }
+    },
+    "The server sends a code to the new address. Nothing changes until you type it in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер отправит код на новый адрес. Пока вы его не введёте, ничего не изменится."
+          }
+        }
+      }
+    },
+    "Send the code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить код"
+          }
+        }
+      }
+    },
+    "Another address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другой адрес"
+          }
+        }
+      }
+    },
+    "Email changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почта изменена"
+          }
+        }
+      }
+    },
+    "The session has ended. Sign in with the new address and the same master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс завершён. Войдите с новым адресом и прежним мастер-паролем."
+          }
+        }
+      }
+    },
+    "This is not an email address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не адрес почты"
+          }
+        }
+      }
+    },
+    "This is the address you have now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это ваш нынешний адрес"
+          }
+        }
+      }
+    },
+    "The address may have changed all the same. If the old one no longer signs you in, use the new one with the same master password.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адрес мог всё же измениться. Если со старым войти не удаётся, войдите с новым и прежним мастер-паролем."
+          }
+        }
+      }
+    },
     "Change the password": {
       "localizations": {
         "ru": {
@@ -807,6 +927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Очистка буфера"
+          }
+        }
+      }
+    },
+    "Minimize the window after copying": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сворачивать окно после копирования"
           }
         }
       }
@@ -1087,6 +1217,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить аккаунт"
+          }
+        }
+      }
+    },
+    "Delete all personal items": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить все личные записи"
+          }
+        }
+      }
+    },
+    "All personal items, %lld, and all folders are deleted from the server for good, past the trash. Organizations stay as they are. This cannot be undone: export the vault first if in doubt.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все личные записи (%lld) и все папки удаляются с сервера навсегда, минуя корзину. Организации останутся как есть. Отменить это нельзя: если сомневаетесь, сначала экспортируйте хранилище."
           }
         }
       }
@@ -5285,6 +5435,16 @@
         }
       }
     },
+    "Never, only when the app closes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Никогда, только при закрытии приложения"
+          }
+        }
+      }
+    },
     "Whoever gets this file reads every password in it. Delete it as soon as it is used.": {
       "localizations": {
         "ru": {
@@ -6841,6 +7001,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Коллекции"
+          }
+        }
+      }
+    },
+    "New collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая коллекция"
+          }
+        }
+      }
+    },
+    "Rename the collection": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переименовать коллекцию"
+          }
+        }
+      }
+    },
+    "Delete this collection?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить эту коллекцию?"
+          }
+        }
+      }
+    },
+    "At first only you have access. Give it to others in the list of members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала доступ есть только у вас. Другим его дают в списке участников."
+          }
+        }
+      }
+    },
+    "At first only you and those who run the organization have access. Give it to others in the list of members.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала доступ есть только у вас и у тех, кто управляет организацией. Другим его дают в списке участников."
+          }
+        }
+      }
+    },
+    "“%@” goes, its items stay in the organization. Those in no other collection, %lld, are then seen only by the owner and administrators.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» исчезнет, а записи останутся в организации. Те, что не лежат в других коллекциях (%lld), будут видны только владельцу и администраторам."
+          }
+        }
+      }
+    },
+    "“%@” is deleted for everyone with all its items, %lld, past the trash. This cannot be undone. What is still needed has to be moved out first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» удаляется у всех вместе со всеми записями (%lld), минуя корзину. Отменить это нельзя. Что ещё нужно, сначала перенесите."
           }
         }
       }

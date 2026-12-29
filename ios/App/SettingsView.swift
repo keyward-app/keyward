@@ -141,7 +141,11 @@ struct UnlockingSettings: View {
                     Text("30 minutes").tag(1800.0)
                     Text("1 hour").tag(3600.0)
                     Text("4 hours").tag(14400.0)
+                    #if os(macOS)
+                    Text("Never, only when the app closes").tag(-1.0)
+                    #else
                     Text("When the app closes").tag(-1.0)
+                    #endif
                 } label: { Label("Time after leaving", image: "timer") }
                 Picker(selection: $signsOut) {
                     Text("Lock").tag(false)
@@ -225,6 +229,9 @@ struct LookSettings: View {
 struct ClipboardSettings: View {
     @AppStorage("clipboardSeconds", store: Shared.defaults) private var seconds = 30.0
     @AppStorage("clipboardShared", store: Shared.defaults) private var shared = false
+    #if os(macOS)
+    @AppStorage("minimisesOnCopy", store: Shared.defaults) private var minimises = false
+    #endif
 
     var body: some View {
         Panels {
@@ -241,6 +248,9 @@ struct ClipboardSettings: View {
             Section {
                 Toggle(isOn: $shared) { Label("Share with your other devices", image: "laptopcomputer.and.iphone") }
             } footer: { Text("A copied password can then be pasted on a Mac or iPad with the same Apple Account.") }
+            #if os(macOS)
+            Section { Toggle(isOn: $minimises) { Label("Minimize the window after copying", image: "minus") } }
+            #endif
         }
         .page().spokenTitle("Clipboard").navigationBarTitleDisplayMode(.inline)
     }

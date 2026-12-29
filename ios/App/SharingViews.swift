@@ -64,6 +64,8 @@ struct OrganizationView: View {
     @State private var inviting = false
     @State private var admitting: Member?
     @State private var leaving = false
+    @State private var naming: CollectionNaming?
+    @State private var dropping: Snapshot.Named?
 
     private var collections: [Snapshot.Named] { model.snapshot?.collections.filter { $0.organizationID == id } ?? [] }
     private var byEmail: Bool { model.vault?.invitations == .email }
@@ -87,6 +89,7 @@ struct OrganizationView: View {
                     ContentCount(organization: organization)
                     MoveItemsLink(organization: organization)
                 }
+                if !collections.isEmpty || organization.makesCollections { shelves(organization) }
                 if !model.decoyIsOpen { people(organization) }
                 Section {
                     if organization.isOwned {
@@ -105,9 +108,42 @@ struct OrganizationView: View {
         .onChange(of: organization == nil) { _, gone in if gone { dismiss() } }
         .sheet(isPresented: $inviting, onDismiss: { Task { await load() } }) { InviteView(organizationID: id, collections: collections) }
         .sheet(item: $admitting, onDismiss: { Task { await load() } }) { AdmitView(organizationID: id, member: $0, collections: collections) }
+        .sheet(item: $naming) { NameCollection(organizationID: id, collection: $0.collection) }
+        .alert("Delete this collection?", isPresented: Binding { dropping != nil } set: { if !$0 { dropping = nil } }, presenting: dropping) { collection in
+            Button("Delete", role: .destructive) { run { try await $0.deleteCollection(collection.id, in: id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { collection in
+            let inside = model.snapshot?.items.filter { $0.collectionIDs.contains(collection.id) } ?? []
+            if byEmail { Text("“\(collection.name)” goes, its items stay in the organization. Those in no other collection, \(inside.count { $0.collectionIDs.count == 1 }), are then seen only by the owner and administrators.") }
+            else { Text("“\(collection.name)” is deleted for everyone with all its items, \(inside.count), past the trash. This cannot be undone. What is still needed has to be moved out first.") }
+        }
         .confirmationDialog("Leave the organization?", isPresented: $leaving, titleVisibility: .visible) {
             if let me = sharing?.me { Button("Leave", role: .destructive) { run { try await $0.remove(me, from: id) } } }
         } message: { Text("Its items disappear from your devices. Only a new invitation brings you back.") }
+    }
+
+    private func shelves(_ organization: Snapshot.Named) -> some View {
+        Section {
+            ForEach(collections) { collection in
+                // Keyward's own server keeps the last collection of an organization.
+                let deletable = collection.isDeletable && (byEmail || collections.count > 1)
+                HStack {
+                    Label { Text(verbatim: collection.name).lineLimit(1).truncationMode(.middle) } icon: { Image(decorative: "folder") }
+                    Spacer()
+                    if collection.isRenamable || deletable {
+                        Menu { actions(collection, deletable: deletable) } label: { Image("ellipsis") }
+                            .menuIndicator(.hidden).fixedSize().foregroundStyle(.secondary).accessibilityLabel(Text("More")).disabled(busy)
+                    }
+                }
+                .contextMenu { actions(collection, deletable: deletable) }
+            }
+            if organization.makesCollections { Button { naming = CollectionNaming() } label: { Label("New collection", image: "folder.badge.plus") }.disabled(busy) }
+        } header: { Text("Collections") }
+    }
+
+    @ViewBuilder private func actions(_ collection: Snapshot.Named, deletable: Bool) -> some View {
+        if collection.isRenamable { Button("Rename", image: .pencil) { naming = CollectionNaming(collection: collection) } }
+        if deletable { Button("Delete", image: .trash, role: .destructive) { dropping = collection } }
     }
 
     /// Members, invitations and those who wait.
@@ -184,6 +220,64 @@ struct OrganizationView: View {
         busy = true; failure = nil
         Task {
             do { try await model.write(work); await load() } catch { let refused = Failure(error); await load(); failure = refused }
+            busy = false
+        }
+    }
+}
+
+struct CollectionNaming: Identifiable {
+    /// Nil for a new one.
+    var collection: Snapshot.Named?
+    var id: String { collection?.id ?? "" }
+}
+
+struct NameCollection: View {
+    let organizationID: String
+    let collection: Snapshot.Named?
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusal = 0
+    @FocusState private var typing: Bool
+
+    private var typed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Panels {
+                Section {
+                    TextField("Name", text: $name).focused($typing).submitLabel(.done).onSubmit { save() }.disabled(busy)
+                } footer: {
+                    if collection == nil, model.vault?.invitations == .link { Text("At first only you have access. Give it to others in the list of members.") }
+                    else if collection == nil { Text("At first only you and those who run the organization have access. Give it to others in the list of members.") }
+                }
+                if let failure {
+                    Section { FailureCard(failure: failure).bare() }
+                }
+                Section {
+                    PrimaryButton(title: collection == nil ? "Create" : "Save", busy: busy, action: save).bare().disabled(typed.isEmpty || typed == collection?.name)
+                }
+            }
+            .listSectionSpacing(.compact)
+            .page().spokenTitle(collection == nil ? "New collection" : "Rename the collection").navigationBarTitleDisplayMode(.inline).refused(refusal)
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .onAppear { name = collection?.name ?? ""; typing = true }
+        }
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func save() {
+        guard !typed.isEmpty, typed != collection?.name, !busy else { return }
+        busy = true; failure = nil
+        Task {
+            do {
+                try await model.write {
+                    if let collection { try await $0.renameCollection(collection.id, to: typed, in: organizationID) } else { try await $0.createCollection(typed, in: organizationID) }
+                }
+                dismiss()
+            } catch { failure = Failure(error); refusal += 1 }
             busy = false
         }
     }

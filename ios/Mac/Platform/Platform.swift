@@ -49,6 +49,8 @@ enum Platform {
         board.setString("", forType: concealed)
         board.setString("", forType: transient)
         ours = board.changeCount
+        // Not from under a sheet, and not the panel of quick search, which goes away by itself.
+        if Shared.defaults.bool(forKey: "minimisesOnCopy"), let window = NSApp.keyWindow, MainWindow.isMain(window), window.attachedSheet == nil, window.sheetParent == nil { window.miniaturize(nil) }
         clearing?.cancel()
         guard seconds > 0 else { return }
         clearing = Task {
