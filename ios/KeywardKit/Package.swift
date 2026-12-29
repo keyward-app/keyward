@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "KeywardKdbx", targets: ["KeywardKdbx"]),
         // Filling into other applications: macOS only, empty when built for iOS.
         .library(name: "KeywardFill", targets: ["KeywardFill"]),
+        // The screens plugins declare, the sealed road to them and the map's layout: no daemon and no UI in it.
+        .library(name: "KeywardPlugins", targets: ["KeywardPlugins"]),
     ],
     targets: [
         .target(name: "CArgon2", cSettings: [.define("ARGON2_NO_THREADS")]),
@@ -20,8 +22,10 @@ let package = Package(
         .target(name: "KeywardKdbx", dependencies: ["kdbxffiFFI"]),
         .target(name: "KeywardKit", dependencies: ["CArgon2", "CSealedBox"], resources: [.copy("Resources/eff_large_wordlist.txt")]),
         .target(name: "KeywardFill", dependencies: ["KeywardKit"]),
+        .target(name: "KeywardPlugins", dependencies: ["KeywardKit"]),
         .testTarget(name: "KeywardKitTests", dependencies: ["KeywardKit"], exclude: ["recovery_live.mjs"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardFillTests", dependencies: ["KeywardFill", "KeywardKit"]),
+        .testTarget(name: "KeywardPluginsTests", dependencies: ["KeywardPlugins", "KeywardKit"], exclude: ["Tools"], resources: [.copy("Fixtures")]),
     ]
 )

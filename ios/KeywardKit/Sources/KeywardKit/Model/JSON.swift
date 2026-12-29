@@ -2,7 +2,7 @@ import Foundation
 
 /// Server objects are kept whole: a write replaces an item entirely, so a field
 /// this app does not know must go back exactly as it came.
-public enum JSON: Codable, Equatable, Sendable {
+public enum JSON: Codable, Hashable, Sendable {
     case null
     case bool(Bool)
     case int(Int64)
