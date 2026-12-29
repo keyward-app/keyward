@@ -452,7 +452,7 @@ import Testing
         let server = try await Server(selfHosted: env["KW_ATTACH_SERVER"]!).identified()
         func enter() async throws -> (Vault, VaultStorage) {
             let id = UUID().uuidString
-            let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+            let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
             guard case .done(let vault) = try await Vault.signIn(storage: storage, server: server, email: env["KW_ACCOUNT_EMAIL"]!, password: env["KW_ACCOUNT_PASSWORD"]!, second: nil) else { throw VaultError.damaged }
             return (vault, storage)
         }

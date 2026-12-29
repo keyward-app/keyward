@@ -123,7 +123,7 @@ private struct MergeBackend: Backend {
 
     private func vault(_ ciphers: [JSON], profile: JSON = [:], _ work: (Vault, MergeServer) async throws -> Void) async throws {
         let server = MergeServer(ciphers), id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let expiry = Data(#"{"exp":4102444800}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         try storage.keychain.set(JSONEncoder().encode(Tokens(access: "a.\(expiry).c", refresh: "r")), for: "tokens")
         let account = Account(id: "u", email: "e", server: .us, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
@@ -484,7 +484,7 @@ private struct MergeBackend: Backend {
 
     @Test func aVaultWithoutAServerMerges() async throws {
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let model = Account(id: "u", email: "e", server: .eu, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
         do {
             let vault = try await Vault.createLocal(storage: storage, like: model, email: "me@x.org", password: "1470")

@@ -9,7 +9,7 @@ import Testing
         let email = env["KW_ACCOUNT_EMAIL"]!, first = env["KW_ACCOUNT_PASSWORD"]!, second = "another-long-password-1"
         let server = try await Server(selfHosted: env["KW_ACCOUNT_SERVER"]!).identified()
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         defer { try? storage.forget() }
         func enter(_ password: String, _ code: SecondFactor? = nil) async throws -> Vault {
             guard case .done(let vault) = try await Vault.signIn(storage: storage, server: server, email: email, password: password, second: code) else {
