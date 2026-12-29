@@ -32,7 +32,7 @@ struct MergeView: View {
         .bar {
             if case .choosing = screen.phase {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Merge", action: merge).disabled(!screen.canMerge) }
+                ToolbarItem(placement: .confirmationAction) { Button("Merge") { if screen.draft?.sharesFurther == true { guarded(merge) } else { merge() } }.disabled(!screen.canMerge) }
             } else if !screen.isMerging { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
         .interactiveDismissDisabled(screen.isMerging)
@@ -202,7 +202,7 @@ private struct MergeLineRows: View {
     var body: some View {
         if line.keeperHolds {
             VStack(alignment: .leading, spacing: 8) {
-                MergeValue(caption: Text("In the kept item"), value: item(keeper)?.value(line.slot) ?? "", secret: line.isSecret, guarded: guarded)
+                MergeValue(caption: Text("In the kept item"), value: item(keeper)?.value(line.slot) ?? "", secret: line.isSecret, guarded: guarded).id(keeper)
                 if let own = line.ownName, line.offers.contains(where: { $0.choice == .take }) {
                     KeptName(title: "Name for the old value", text: Binding { own } set: { name in change { $0.renameOld(line.slot, to: name) } })
                 }
@@ -210,7 +210,7 @@ private struct MergeLineRows: View {
         } else { Text("Not in the kept item").font(.kwSecond).foregroundStyle(Theme.dim) }
         ForEach(line.offers, id: \.group) { offer in
             VStack(alignment: .leading, spacing: 8) {
-                MergeValue(caption: caption(offer), value: item(offer.from)?.value(line.slot) ?? "", secret: line.isSecret, guarded: guarded)
+                MergeValue(caption: caption(offer), value: item(offer.from)?.value(line.slot) ?? "", secret: line.isSecret, guarded: guarded).id(offer.from)
                 Segments("What to do with it", selection: Binding { offer.choice } set: { choice in change { $0.choose(choice, for: line.slot, group: offer.group) } }) {
                     Text("Do not take").tag(MergeDraft.Choice.leave)
                     Text(line.keeperHolds ? "Replace" : "Take").tag(MergeDraft.Choice.take)

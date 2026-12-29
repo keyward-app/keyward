@@ -125,7 +125,9 @@ struct PhotoGrid: View {
                         Image(decorative: "play.circle.fill").font(.kwSign).foregroundStyle(Theme.accent)
                         Text(photo.size, format: .byteCount(style: .file)).font(.kwNote).foregroundStyle(.secondary)
                     }
-                } else if !model.coversSecrets, let image = store.small[photo.id] {
+                } else if model.coversSecrets {
+                    Image(decorative: "photo").font(.kwSign).foregroundStyle(.secondary)
+                } else if let image = store.small[photo.id] {
                     Unseen(fills: true) { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }.accessibilityHidden(true)
                 } else if store.failed.contains(photo.id) {
                     Image(decorative: "photo.badge.exclamationmark").font(.kwLead).foregroundStyle(.secondary)
