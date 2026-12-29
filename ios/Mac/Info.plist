@@ -29,5 +29,7 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>keyward asks the browser for the address of the page, to offer the items of that site first and to warn about another one.</string>
 </dict>
 </plist>

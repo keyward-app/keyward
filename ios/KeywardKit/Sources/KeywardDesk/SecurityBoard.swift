@@ -27,6 +27,18 @@ public enum SecurityReason: String, CaseIterable, Sendable {
         }
     }
 
+    /// Under the heading of the section, which says the rest.
+    public var short: Words {
+        switch self {
+        case .reused: Words("Reused")
+        case .expired: Words("Expired")
+        case .old: Words("Old")
+        case .weak: Words("Weak")
+        case .expiring: Words("Expiring")
+        case .duplicates: title
+        }
+    }
+
     /// What the list is made by.
     public var note: Words {
         switch self {

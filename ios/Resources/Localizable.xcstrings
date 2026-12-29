@@ -8764,16 +8764,6 @@
         }
       }
     },
-    "The others go to the trash once the server has confirmed that this one holds everything.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Остальные уйдут в корзину, когда сервер подтвердит, что в этой записи есть всё."
-          }
-        }
-      }
-    },
     "The same in all": {
       "localizations": {
         "ru": {
@@ -9040,6 +9030,81 @@
           "stringUnit": {
             "state": "translated",
             "value": "Не брать"
+          }
+        }
+      }
+    },
+    "The others go to the trash once the server has confirmed that this one holds all that was chosen. What is not taken stays only in the trash.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные уйдут в корзину, когда сервер подтвердит, что в этой записи есть всё выбранное. Невзятое останется только в корзине."
+          }
+        }
+      }
+    },
+    "What to do with it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что с этим сделать"
+          }
+        }
+      }
+    },
+    "Reused": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторные"
+          }
+        }
+      }
+    },
+    "Expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просроченные"
+          }
+        }
+      }
+    },
+    "Old": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Старые"
+          }
+        }
+      }
+    },
+    "Weak": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слабые"
+          }
+        }
+      }
+    },
+    "Expiring": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Истекают"
           }
         }
       }

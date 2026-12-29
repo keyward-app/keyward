@@ -78,12 +78,16 @@ targets:
     sources:
       - { path: App, excludes: [Phone, Info.plist, Keyward.entitlements] }
       - { path: Shared, excludes: [Phone] }
-      - { path: Resources, excludes: [Fonts] }
-      - { path: Mac, excludes: [Info.plist] }
+      - { path: Resources, excludes: [Fonts, InfoPlist.xcstrings] }
+      - { path: Mac, excludes: [Info.plist, Keyward.entitlements] }
     dependencies:
       - package: KeywardKit
       - package: KeywardKit
         product: KeywardKdbx
+      - package: KeywardKit
+        product: KeywardFill
+      - package: KeywardKit
+        product: KeywardDesk
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.keyward.mac
@@ -104,6 +108,12 @@ targets:
         CFBundleLocalizations: [en, ru]
         LSApplicationCategoryType: public.app-category.utilities
         ITSAppUsesNonExemptEncryption: false
+        NSAppleEventsUsageDescription: keyward asks the browser for the address of the page, to offer the items of that site first and to warn about another one.
+    # The hardened runtime lets no question to a browser out without it. It needs no provisioning profile.
+    entitlements:
+      path: Mac/Keyward.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
 schemes:
   Keyward:
     build: { targets: { Keyward: all } }

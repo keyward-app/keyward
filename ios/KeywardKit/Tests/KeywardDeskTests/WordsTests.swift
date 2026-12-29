@@ -27,7 +27,7 @@ import Testing
         struct Unit: Decodable { let value: String }
         let strings = try JSONDecoder().decode(Catalogue.self, from: Data(contentsOf: file)).strings
         let health = VaultHealth([entry("a"), entry("b"), entry("a2", .login, ["username": "me", "password": "tidal-Copper-94-lantern"])])
-        var words = Self.fill.flatMap { [$0.title, $0.text] } + Self.merge.map { $0.words { $0 } } + SecurityReason.allCases.flatMap { [$0.title, $0.note] }
+        var words = Self.fill.flatMap { [$0.title, $0.text] } + Self.merge.map { $0.words { $0 } } + SecurityReason.allCases.flatMap { [$0.title, $0.short, $0.note] }
         words += [FillMode.both, .username, .password, .totp, .card].compactMap(\.words) + [HotKeyError.taken, .takenBySystem, .failed(1)].map(\.words)
         words += [MergeSlot.username, .password, .totp, .notes].compactMap(\.words) + health.lines(for: "a").map(\.words)
         words += ["Copies of this item: %@", "The card has expired", "The card expires this month", "Months until the card expires: %@", "Months without a new password: %@", "The password looks easy to guess"].map { Words($0) }
