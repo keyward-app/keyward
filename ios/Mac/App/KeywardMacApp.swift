@@ -41,6 +41,7 @@ struct KeywardMacApp: App {
             .environment(\.locale, language.locale)
             .task {
                 Guard.shared.watch(model)
+                Arrows.watch(model, desk)
                 await model.start()
                 #if DEBUG
                 await Demo.open(model, desk)

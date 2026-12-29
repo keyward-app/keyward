@@ -3,7 +3,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -73,11 +73,40 @@ extension Demo {
                 if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
             }
         }
+        if let keys = asked.string(forKey: "demoKeys") { await press(keys.split(separator: ",").map(String.init), model, desk) }
         if let path = asked.string(forKey: "demoShot") {
             try? await Task.sleep(for: .seconds(2))
             picture(to: URL(fileURLWithPath: path))
             // An open sheet would hold up the usual way out.
             exit(0)
+        }
+    }
+
+    /// `down,cmd+f,…`: presses the keys in the window and prints after each what is open. No copying: the clipboard belongs to whoever sits here.
+    @MainActor private static func press(_ keys: [String], _ model: AppModel, _ desk: Desk) async {
+        let named: [String: (String, UInt16)] = ["down": ("\u{F701}", 125), "up": ("\u{F700}", 126), "esc": ("\u{1B}", 53)]
+        try? await Task.sleep(for: .seconds(1))
+        NSApp.activate()
+        try? await Task.sleep(for: .seconds(1))
+        print("active", NSApp.isActive, "| key window", NSApp.keyWindow != nil, "| main window", NSApp.mainWindow != nil)
+        for key in keys {
+            // The system asks the menus itself, but only those of the active app.
+            for menu in NSApp.mainMenu?.items ?? [] { if let sub = menu.submenu { sub.delegate?.menuNeedsUpdate?(sub) } }
+            try? await Task.sleep(for: .milliseconds(200))
+            let word = key.replacing("cmd+", with: "").replacing("comma", with: ","), command = key.hasPrefix("cmd+")
+            let (text, code) = named[word] ?? (word, 0)
+            guard let window = NSApp.windows.first(where: \.isVisible),
+                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { return }
+            if command, NSApp.mainMenu?.performKeyEquivalent(with: event) == true { print(key, "taken by the menu", terminator: " ") } else { NSApp.postEvent(event, atStart: false) }
+            try? await Task.sleep(for: .milliseconds(700))
+            let focus = window.firstResponder.map { String(describing: type(of: $0)).prefix(40) } ?? "-"
+            print(key, "| phase", model.phase, "| section", desk.section, "| item", model.items.first { $0.id == desk.item }?.name ?? "-", "| sheet", window.attachedSheet != nil, "| focus", focus)
+        }
+        for menu in NSApp.mainMenu?.items ?? [] {
+            if let sub = menu.submenu { sub.delegate?.menuNeedsUpdate?(sub) }
+            menu.submenu?.update()
+            for item in menu.submenu?.items ?? [] where !item.keyEquivalent.isEmpty { print("menu", item.title, item.keyEquivalentModifierMask.rawValue >> 16, item.keyEquivalent, item.isEnabled) }
         }
     }
 

@@ -7,7 +7,6 @@ struct ItemListPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(Desk.self) private var desk
     @Environment(\.accessibilityReduceMotion) private var still
-    @FocusState private var walking: Bool
 
     var body: some View {
         @Bindable var desk = desk
@@ -15,11 +14,6 @@ struct ItemListPanel: View {
         Group { if items.isEmpty { empty.frame(maxWidth: .infinity, maxHeight: .infinity) } else { rows(items) } }
             .page().barTitle(desk.section.title).searchable(text: $desk.query, prompt: "Name, login or site")
             .bar { NewItemMenu(place: desk.section.place ?? .all, new: $desk.new) }
-            // The arrows walk the list from the search as well.
-            .onKeyPress(keys: [.upArrow, .downArrow]) { key in
-                withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.step(key.key == .downArrow ? 1 : -1, model) }
-                return .handled
-            }
     }
 
     @ViewBuilder private var empty: some View {
@@ -34,12 +28,10 @@ struct ItemListPanel: View {
                 ForEach(items) { item in
                     ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
                         withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
-                        walking = true
                     }
                 }
             }
             .swipedList().contentMargins(.vertical, 6, for: .scrollContent)
-            .focusable().focused($walking).focusEffectDisabled()
             .onChange(of: desk.item) { _, id in if let id { scroll.scrollTo(id) } }
             .refreshable { await model.sync() }
         }
