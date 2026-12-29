@@ -14,6 +14,7 @@ struct KeywardMacApp: App {
         Demo.prepare()
         #endif
         Language.adopt()
+        Ringless.watch()
         _model = State(initialValue: AppModel())
         _desk = State(initialValue: Desk())
     }
@@ -22,13 +23,13 @@ struct KeywardMacApp: App {
         Window("keyward", id: "main") {
             ZStack {
                 switch model.phase {
-                case .signedOut: SignInView().padding(.top, Desk.strip).environment(\.isOnGround, true)
-                case .locked: LockView().id(model.slot).environment(\.isOnGround, true)
+                case .signedOut: SignInView()
+                case .locked: LockView().id(model.slot)
                 case .unlocked: MainView().id(model.slot)
                 }
             }
             .frame(minWidth: 760, maxWidth: .infinity, minHeight: 540, maxHeight: .infinity)
-            .background(Theme.back).ignoresSafeArea()
+            .background { Theme.back.ignoresSafeArea() }
             .sheet(item: $model.adding, onDismiss: model.dropUnfinished) { new in
                 NavigationStack {
                     SignInView(slot: new.id).bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.adding = nil } } }
@@ -55,7 +56,7 @@ struct KeywardMacApp: App {
                 Button("OK") {}
             } message: { Text("If you did not join it, save nothing there: its owner reads everything inside.") }
         }
-        .windowStyle(.hiddenTitleBar).defaultSize(width: 1180, height: 760)
+        .windowToolbarStyle(.unified).defaultSize(width: 1180, height: 760)
         .commands { DeskCommands(model: model, desk: desk).body }
     }
 }

@@ -73,7 +73,7 @@ struct SettingsView: View {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", image: "person.circle") }
                 NavigationLink { OrganizationsView() } label: { Label("Organizations", image: "building.2") }
                 NavigationLink { TransferView() } label: { Label("Export and import", image: "arrow.up.arrow.down") }
-                NavigationLink { TrashView() } label: { Label("Trash", image: "trash").badge(model.trash.count) }
+                NavigationLink { TrashView() } label: { Label("Trash", image: "trash").counted(model.trash.count) }
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", image: "lock.shield") }
@@ -102,7 +102,7 @@ struct SettingsView: View {
 }
 
 /// Belongs to the account in use: a work vault may be stricter than a personal one.
-private struct UnlockingSettings: View {
+struct UnlockingSettings: View {
     @Environment(AppModel.self) private var model
     @AppStorage private var lockSeconds: Double
     @AppStorage private var signsOut: Bool
@@ -170,7 +170,7 @@ private struct UnlockingSettings: View {
     }
 }
 
-private struct LookSettings: View {
+struct LookSettings: View {
     @AppStorage("appearance", store: Shared.defaults) private var appearance = Appearance.system
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
     @AppStorage("icons", store: Shared.defaults) private var icons = true
@@ -219,7 +219,7 @@ private struct LookSettings: View {
     }
 }
 
-private struct ClipboardSettings: View {
+struct ClipboardSettings: View {
     @AppStorage("clipboardSeconds", store: Shared.defaults) private var seconds = 30.0
     @AppStorage("clipboardShared", store: Shared.defaults) private var shared = false
 

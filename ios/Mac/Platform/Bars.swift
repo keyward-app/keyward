@@ -1,11 +1,21 @@
+import AppKit
 import SwiftUI
 
-/// A window has one toolbar and three panels, so each panel draws a bar of its own. The shared screens say `barTitle` and then
-/// `bar`; the names of SwiftUI's toolbar are taken here by plain views, so that their items land in it.
-enum PanelBar {
+/// In the window a screen has the toolbar, the title and the search of the system. A sheet of a Mac has none of the three: the system
+/// puts the buttons at its bottom and drops the title and the search, so there the bar is ours. The names of SwiftUI's toolbar
+/// are taken here by plain views, so that the shared screens say their buttons once for both.
+enum SheetBar {
     static let height: CGFloat = 60
-    /// The bar is as wide as the column under it, with its margins.
+    /// As wide as the column under it, with its margins.
     static let width: CGFloat = 632
+}
+
+extension EnvironmentValues {
+    @Entry var isSheet = false
+    /// In the stack of a sheet, where a presented screen has somewhere to go back to; the sheet itself is closed by its own button.
+    @Entry var isPushed = false
+    /// The search asked for around a title of a sheet: the title draws it under itself.
+    @Entry var barSearch: BarSearch?
 }
 
 enum ToolbarItemPlacement { case automatic, cancellationAction, confirmationAction, primaryAction, principal, topBarLeading, topBarTrailing, bottomBar, keyboard, destructiveAction }
@@ -15,9 +25,10 @@ typealias ToolbarContentBuilder = ViewBuilder
 struct ToolbarItem<Content: View>: View {
     var placement = ToolbarItemPlacement.automatic
     @ViewBuilder let content: Content
+    @Environment(\.isSheet) private var sheet
 
     var body: some View {
-        if placement == .confirmationAction { content.buttonStyle(Pill(prominent: true)) } else { content }
+        if sheet { content.glassButton(prominent: placement == .confirmationAction) } else { content }
     }
 }
 
@@ -28,57 +39,67 @@ struct ToolbarItemGroup<Content: View>: View {
     var body: some View { content }
 }
 
-struct ToolbarSpacer: View {
-    var body: some View { Spacer().frame(width: 4) }
-}
-
 extension View {
-    func bar(@ViewBuilder _ content: () -> some View) -> some View {
-        let items = content()
-        return overlay(alignment: .topTrailing) {
-            HStack(spacing: 6) { items }.buttonStyle(Pill()).menuStyle(.button).menuIndicator(.hidden).fixedSize().frame(height: PanelBar.height).padding(.trailing, 14)
-                .frame(maxWidth: PanelBar.width, alignment: .trailing).frame(maxWidth: .infinity)
-        }
-    }
+    func bar(@ViewBuilder _ content: () -> some View) -> some View { modifier(Bar(items: content())) }
 
     func barTitle(_ title: Text) -> some View { modifier(BarTitle(title: title)) }
     func barTitle(_ title: LocalizedStringKey) -> some View { barTitle(Text(title)) }
     @_disfavoredOverload func barTitle(_ title: String) -> some View { barTitle(Text(verbatim: title)) }
 
-    func rowActions(edge _: HorizontalEdge = .trailing, allowsFullSwipe _: Bool = true, @ViewBuilder _ content: () -> some View) -> some View { contextMenu { content() } }
+    /// Said after `barTitle`, whose bar shows the field in a sheet.
+    func searchable(text: Binding<String>, prompt: LocalizedStringKey = "Search") -> some View { modifier(Searching(text: text, prompt: prompt)) }
+
+    /// For a screen without a title.
+    func alwaysSearchable(_ text: Binding<String>) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            SearchField(text: text, prompt: "Search").padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: SheetBar.width).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private struct Bar<Items: View>: ViewModifier {
+    let items: Items
+    @Environment(\.isSheet) private var sheet
+
+    func body(content: Content) -> some View {
+        if sheet {
+            content.overlay(alignment: .topTrailing) {
+                HStack(spacing: 8) { items }.controlSize(.large).menuIndicator(.hidden).fixedSize().frame(height: SheetBar.height).padding(.trailing, 16)
+                    .frame(maxWidth: SheetBar.width, alignment: .trailing).frame(maxWidth: .infinity)
+            }
+        } else {
+            content.toolbar { SwiftUI.ToolbarItemGroup(placement: .primaryAction) { items.menuIndicator(.hidden) } }
+        }
+    }
 }
 
 private struct BarTitle: ViewModifier {
     let title: Text
+    @Environment(\.isSheet) private var sheet
     @Environment(\.isPresented) private var presented
     @Environment(\.isPushed) private var pushed
     @Environment(\.dismiss) private var dismiss
     @Environment(\.barSearch) private var search
 
     func body(content: Content) -> some View {
-        content.environment(\.barSearch, nil).navigationBarBackButtonHidden().safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    if presented, pushed {
-                        Button { dismiss() } label: { Image("chevron.left") }.buttonStyle(Pill()).accessibilityLabel(Text("Back")).keyboardShortcut("[")
+        if sheet {
+            content.environment(\.barSearch, nil).navigationBarBackButtonHidden().safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    HStack(spacing: 10) {
+                        if presented, pushed {
+                            Button { dismiss() } label: { Image("chevron.left") }.glassButton(circle: true).controlSize(.large).accessibilityLabel(Text("Back")).keyboardShortcut("[")
+                        }
+                        title.font(.kwSub.weight(.semibold)).lineLimit(1).truncationMode(.middle).accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 0)
                     }
-                    title.font(.kwPanel).lineLimit(1).truncationMode(.middle).accessibilityAddTraits(.isHeader).padding(.leading, presented && pushed ? 2 : 6)
-                    Spacer(minLength: 0)
+                    // The buttons of the bar lie over its other end.
+                    .padding(.leading, 20).padding(.trailing, 150).frame(height: SheetBar.height)
+                    if let search { SearchField(text: search.text, prompt: search.prompt).padding(.horizontal, 14).padding(.bottom, 10) }
                 }
-                // The buttons of the bar lie over its other end.
-                .padding(.leading, 14).padding(.trailing, 110).frame(height: PanelBar.height)
-                if let search { SearchField(text: search.text, prompt: search.prompt).padding(.horizontal, 14).padding(.bottom, 10) }
+                .frame(maxWidth: SheetBar.width).frame(maxWidth: .infinity).background(Theme.back)
             }
-            .frame(maxWidth: PanelBar.width).frame(maxWidth: .infinity).background(Theme.panel)
-        }
+        } else { content.navigationTitle(title) }
     }
-}
-
-extension EnvironmentValues {
-    /// In a stack, where a presented screen has somewhere to go back to; a sheet is closed by its own button.
-    @Entry var isPushed = false
-    /// The search asked for around a title: the title draws it under itself.
-    @Entry var barSearch: BarSearch?
 }
 
 struct BarSearch {
@@ -86,7 +107,31 @@ struct BarSearch {
     let prompt: LocalizedStringKey
 }
 
-/// The stack of the system with the bar of ours.
+private struct Searching: ViewModifier {
+    @Binding var text: String
+    let prompt: LocalizedStringKey
+    @Environment(\.isSheet) private var sheet
+    @Environment(Desk.self) private var desk: Desk?
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        if sheet { content.environment(\.barSearch, BarSearch(text: $text, prompt: prompt)) } else {
+            content.searchable(text: $text, placement: .toolbar, prompt: Text(prompt)).searchFocused($focused).onChange(of: desk?.finds) { focused = true }
+        }
+    }
+}
+
+/// The search field of the toolbar is AppKit's and draws a ring around itself in the colour of the system.
+@MainActor enum Ringless {
+    static func watch() {
+        NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: nil, queue: .main) { note in
+            guard let item = note.userInfo?["item"] as? NSSearchToolbarItem else { return }
+            MainActor.assumeIsolated { item.searchField.focusRingType = .none }
+        }
+    }
+}
+
+/// The stack of a sheet. The window has the system's: `SwiftUI.NavigationStack`.
 struct NavigationStack<Root: View>: View {
     private var path: Binding<NavigationPath>?
     private let root: Root
@@ -106,7 +151,7 @@ struct NavigationStack<Root: View>: View {
 
     var body: some View {
         SwiftUI.NavigationStack(path: path ?? $own) { root.environment(\.isPushed, false).environment(\.barSearch, nil) }
-            .environment(\.isPushed, true)
+            .environment(\.isPushed, true).environment(\.isSheet, true).environment(\.opensBeside, false)
             // A sheet takes the size of what is in it, and a scroll view has none.
             .frame(minWidth: 380, idealWidth: 560, minHeight: 320, idealHeight: 620)
             // Styles do not come into a sheet from the window under it.
@@ -114,24 +159,9 @@ struct NavigationStack<Root: View>: View {
     }
 }
 
-extension View {
-    /// The search of the system goes to the toolbar of the window, which has none. Said after `barTitle`, whose bar shows the field.
-    func searchable(text: Binding<String>, prompt: LocalizedStringKey = "Search") -> some View { environment(\.barSearch, BarSearch(text: text, prompt: prompt)) }
-
-    /// For a screen without a title.
-    func alwaysSearchable(_ text: Binding<String>) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
-            SearchField(text: text, prompt: "Search").padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
-                .frame(maxWidth: PanelBar.width).frame(maxWidth: .infinity).background(Theme.panel)
-        }
-    }
-}
-
 struct SearchField: View {
     @Binding var text: String
     var prompt: LocalizedStringKey = "Name, login or site"
-    /// Grows with every call for the field.
-    var calls = 0
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -143,7 +173,7 @@ struct SearchField: View {
                 Button { text = "" } label: { Image("xmark.circle.fill").foregroundStyle(Theme.dim) }.buttonStyle(.plain).accessibilityLabel(Text("Clear"))
             }
         }
-        .padding(.horizontal, 14).frame(height: 40).background(focused ? Theme.over : Theme.group, in: .capsule)
-        .contentShape(.capsule).onTapGesture { focused = true }.onChange(of: calls) { focused = true }
+        .padding(.horizontal, 12).frame(height: 34).background(focused ? Theme.text.opacity(0.12) : Theme.fill, in: .capsule)
+        .contentShape(.capsule).onTapGesture { focused = true }
     }
 }

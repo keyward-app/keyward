@@ -79,7 +79,7 @@ private struct OrganizationItems: View {
         .refreshable { await model.sync() }
     }
 
-    private func row(_ item: Item) -> some View { ItemRowLink(item: item).badge(held?(item) ?? 0) }
+    private func row(_ item: Item) -> some View { ItemRowLink(item: item).counted(held?(item) ?? 0) }
 }
 
 /// Only where there is something to move and somewhere to move it.

@@ -16,6 +16,10 @@ extension View {
 }
 
 extension View {
+    func counted(_ count: Int) -> some View { badge(count) }
+    /// A screen of the stack; on a Mac what the middle column opens stands in the last one.
+    func opens<Step: Hashable>(item: Binding<Step?>, @ViewBuilder _ destination: @escaping (Step) -> some View) -> some View { navigationDestination(item: item, destination: destination) }
+    func withoutChevron() -> some View { navigationLinkIndicatorVisibility(.hidden) }
     func grows(from id: some Hashable, in space: Namespace.ID) -> some View { navigationTransition(.zoom(sourceID: id, in: space)) }
 
     /// What rises under a held finger.

@@ -27,7 +27,7 @@ struct PasskeysView: View {
     var body: some View {
         let entries = entries, free = entries.filter(\.free)
         let broken = query.isEmpty ? model.items.filter { $0.hasPasskey && $0.passkeys.isEmpty } : []
-        Panels {
+        Panels(swipes: true) {
             Section {
                 ForEach(entries) { entry in
                     Group {

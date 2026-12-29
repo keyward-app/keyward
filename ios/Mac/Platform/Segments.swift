@@ -5,7 +5,7 @@ struct Segments<Value: Hashable, Content: View>: View {
     let title: LocalizedStringKey
     @Binding var selection: Value
     let content: Content
-    @Environment(\.isOnGround) private var ground
+    @Environment(\.colorScheme) private var scheme
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -18,13 +18,13 @@ struct Segments<Value: Hashable, Content: View>: View {
             ForEach(subviews: content) { word in
                 let value = word.containerValues.tag(for: Value.self), chosen = value == selection
                 Button { if let value { withAnimation(still ? nil : .snappy(duration: 0.2)) { selection = value } } } label: {
-                    word.font(.kwSecond.weight(.medium)).lineLimit(1).foregroundStyle(chosen ? Theme.mainOn : Theme.dim).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 32)
-                        .background { if chosen { Capsule().fill(Theme.main).matchedGeometryEffect(id: "chosen", in: space) } }
+                    word.font(.kwSecond.weight(.medium)).lineLimit(1).foregroundStyle(Theme.text).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 26)
+                        .background { if chosen { Capsule().fill(scheme == .dark ? Theme.text.opacity(0.22) : Theme.cell).panelShadow().matchedGeometryEffect(id: "chosen", in: space) } }
                         .hovers(in: .capsule, on: !chosen).contentShape(.capsule)
                 }
                 .buttonStyle(Press()).accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .padding(4).background(ground ? Theme.panel : Theme.group, in: .capsule).accessibilityElement(children: .contain).accessibilityLabel(Text(title))
+        .padding(2).background(Theme.fill, in: .capsule).accessibilityElement(children: .contain).accessibilityLabel(Text(title))
     }
 }

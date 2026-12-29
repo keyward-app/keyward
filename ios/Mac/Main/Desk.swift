@@ -3,32 +3,30 @@ import SwiftUI
 
 /// What the window shows. One for the app, so that the menu bar can turn to it too.
 @MainActor @Observable final class Desk {
-    /// The height the traffic lights take at the top of the window.
-    static let strip: CGFloat = 38
-    static let least: CGFloat = 260, most: CGFloat = 480
-    /// Below this width the sidebar comes over the panels.
-    static let narrow: CGFloat = 1000
-
     enum Section: Hashable { case all, favorites, codes, passkeys, files, place(Place), folders, trash, settings }
 
-    var section = Section.all { didSet { if section != oldValue { item = nil; query = ""; aside = false } } }
+    var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
     var item: String?
+    /// The screen that a link of the middle column has opened.
+    private(set) var beside: Beside?
     var query = ""
-    /// The sidebar over a narrow window.
-    var aside = false
     var new: EditorSeed?
     /// Grows with every call for the search field.
     private(set) var finds = 0
-    var listWidth = Shared.defaults.object(forKey: "listWidth") as? Double ?? 320 {
-        didSet { Shared.defaults.set(listWidth, forKey: "listWidth") }
-    }
+
+    struct Beside { let id: UUID; let screen: AnyView }
+
+    /// What the last column shows: another value is another screen.
+    var open: String? { item ?? beside?.id.uuidString }
+
+    func show(_ screen: some View, _ id: UUID) { beside = Beside(id: id, screen: AnyView(screen)) }
 
     /// Nothing of a closed vault stays, what was typed into the search included.
-    func clear() { (section, item, query, aside, new) = (.all, nil, "", false, nil) }
+    func clear() { (section, item, beside, query, new) = (.all, nil, nil, "", nil) }
 
     func find() {
-        if section.place == nil, section != .favorites { section = .all }
+        if [.codes, .folders, .settings].contains(section) { section = .all }
         finds += 1
     }
 

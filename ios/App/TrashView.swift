@@ -11,7 +11,7 @@ struct TrashView: View {
 
     var body: some View {
         let items = model.trash.filter { query.isEmpty || $0.matches(query) }, own = items.filter(\.canEdit)
-        Panels {
+        Panels(swipes: true) {
             ForEach(items) { item in
                 Group {
                     if let selected {

@@ -3,7 +3,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
+/// Also `-demoItem <name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoFind YES`, `-demoNew YES`, `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits.
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -50,7 +50,8 @@ extension Demo {
     @MainActor static func open(_ model: AppModel, _ desk: Desk) async {
         guard isOn, model.phase == .signedOut else { return }
         let asked = UserDefaults.standard, what = asked.string(forKey: "demo")
-        if let size = asked.string(forKey: "demoSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+        let size = (asked.string(forKey: "demoSize") ?? "1180x760").split(separator: "x").compactMap { Double($0) }
+        if size.count == 2 {
             NSApp.windows.first?.setContentSize(NSSize(width: size[0], height: size[1]))
         }
         if what != "signin" {
@@ -67,6 +68,8 @@ extension Demo {
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
                 if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name == name }?.id }
+                if let page = asked.string(forKey: "demoPage").flatMap({ page($0, model) }) { desk.show(page, UUID()) }
+                if asked.bool(forKey: "demoFind") { desk.find() }
                 if asked.bool(forKey: "demoNew") { desk.add(.login, model) }
             }
         }
@@ -78,8 +81,44 @@ extension Demo {
         }
     }
 
-    /// The window draws itself, its frame and traffic lights too: a picture by the system needs the permission to record the screen.
+    @MainActor private static func page(_ name: String, _ model: AppModel) -> AnyView? {
+        switch name {
+        case "account": AnyView(AccountSettingsView())
+        case "password": AnyView(ChangePasswordView())
+        case "kdf": AnyView(ChangeKdfView())
+        case "sessions": AnyView(SessionsView())
+        case "organizations": AnyView(OrganizationsView())
+        case "transfer": AnyView(TransferView())
+        case "export": AnyView(ExportView())
+        case "import": AnyView(ImportFileView())
+        case "unlocking": AnyView(UnlockingSettings(slot: model.slot))
+        case "look": AnyView(LookSettings())
+        case "clipboard": AnyView(ClipboardSettings())
+        case "trap": AnyView(TrapSettings())
+        case "generator": AnyView(GeneratorView())
+        case "recovery": AnyView(RecoveryCodeView())
+        case "twofactor": AnyView(TwoFactorView())
+        case "files": model.items.first { $0.name == "Passport" }.map { AnyView(AttachmentsScreen(item: $0) { $0() }) }
+        default: nil
+        }
+    }
+
+    private typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+
+    /// An app may take a picture of its own window as the screen shows it, glass too, but not while the screen is locked:
+    /// then the window draws itself, without glass and materials.
+    @MainActor private static func screen(_ window: NSWindow) -> NSBitmapImageRep? {
+        guard (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true,
+              let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        let shown = window.attachedSheet ?? window
+        return unsafeBitCast(found, to: Capture.self)(.null, 8, UInt32(shown.windowNumber), 1)?.takeRetainedValue().cropping(to: .infinite).map { NSBitmapImageRep(cgImage: $0) }
+    }
+
     @MainActor private static func picture(to file: URL) {
+        if let window = NSApp.windows.first(where: \.isVisible), let seen = screen(window) {
+            try? seen.representation(using: .png, properties: [:])?.write(to: file)
+            return
+        }
         guard let window = NSApp.windows.first(where: \.isVisible), let view = (window.attachedSheet ?? window).contentView?.superview,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)

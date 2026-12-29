@@ -28,7 +28,7 @@ struct ItemView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .page().barTitle(Text(verbatim: ""))
+        .page()
         .onAppear { model.noteOpened(id) }
         .bar { if let item { actions(item) } }
         // Alone at the bottom: deleting for good is at the other end of the screen, in a menu.
@@ -106,14 +106,14 @@ struct ItemView: View {
                     ForEach(groups, id: \.self) { group in
                         VStack(alignment: .leading, spacing: 6) {
                             // Files and old passwords open on a screen of their own.
-                            if group.isInline { Text(group.title).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).accessibilityAddTraits(.isHeader) }
+                            if group.isInline { Text(group.title).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16).accessibilityAddTraits(.isHeader) }
                             Rows { if group.isInline { ItemGroupRows(item: item, group: group) { guarded(item, $0) } } else { line(group, item) } }
                         }
                     }
                 }
-                Text(facts(item)).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).frame(maxWidth: .infinity, alignment: .leading)
+                Text(facts(item)).font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: Panels<EmptyView>.width).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 20).frame(maxWidth: .infinity)
+            .frame(maxWidth: Panels<EmptyView>.width).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 20).frame(maxWidth: .infinity)
         }
     }
 
@@ -137,7 +137,7 @@ struct ItemView: View {
     private func hero(_ item: Item) -> some View {
         let user = item.kind == .login && !item.subtitle.isEmpty ? item.subtitle : nil, password = item.canViewPassword && item.kind == .login ? item.value("password") : nil
         return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
                     ItemIcon(item: item, size: 52).environment(\.colorScheme, Theme.onMain(scheme))
                     VStack(alignment: .leading, spacing: 2) {
@@ -198,12 +198,11 @@ struct ValueRow: View {
     var link: URL?
     let allow: (@escaping () -> Void) -> Void
     @State private var shown = false
-    @State private var over = false
     @State private var copied = Copied()
 
     var body: some View {
         HStack(spacing: 4) {
-            Button { allow { Shared.copy(value); copied.note() } } label: {
+            Button { allow { Shared.copy(value); withAnimation { copied.note() } } } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         (copied.on ? Text("Copied") : title).font(.kwSmall).foregroundStyle(Theme.dim)
@@ -215,7 +214,7 @@ struct ValueRow: View {
                         .font(secret ? .kwMono : .kwBody).multilineTextAlignment(.leading).privacySensitive(secret)
                     }
                     Spacer(minLength: 0)
-                    if visible { Image(decorative: copied.on ? "checkmark" : "doc.on.doc").foregroundStyle(Theme.dim).opacity(over || copied.on ? 1 : 0) }
+                    if visible, link == nil { Image(decorative: copied.on ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).padding(.trailing, 8) }
                 }
                 .contentShape(.rect)
             }
@@ -226,7 +225,6 @@ struct ValueRow: View {
             }
             if let link { Link(destination: link) { side("arrow.up.right") }.buttonStyle(Press()).accessibilityLabel(Text("Open the site")) }
         }
-        .onHover { over = $0 }
     }
 
     private func side(_ icon: String) -> some View { Image(decorative: icon).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle) }

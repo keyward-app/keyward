@@ -32,9 +32,9 @@ struct ShareSheet: View {
     var body: some View {
         VStack(spacing: 16) {
             Text(files.count, format: .number).font(.kwTitle)
-            ShareLink(items: files) { Text("Share") }.buttonStyle(Pill(prominent: true, large: true))
+            ShareLink(items: files) { Text("Share") }.glassButton(prominent: true)
         }
-        .padding(32).background(Theme.panel)
+        .padding(32).brand()
     }
 }
 

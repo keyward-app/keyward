@@ -120,7 +120,7 @@ struct ItemRowLink: View {
     var body: some View {
         HStack(spacing: 4) {
             // Not by value: from a screen that was itself opened by a plain link such a link does nothing.
-            NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.navigationLinkIndicatorVisibility(.hidden)
+            NavigationLink { ItemView(id: item.id) } label: { ItemRow(item: item) }.withoutChevron()
             // The most frequent action, without opening the item.
             if item.kind == .login, !item.isTrashed, item.canViewPassword {
                 Button { if item.needsReprompt { asking = copy } else { copy() } } label: {
@@ -151,7 +151,7 @@ struct ItemRows: View {
         if items.isEmpty {
             Empty("Nothing here").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            Panels { ForEach(items) { ItemRowLink(item: $0) } }
+            Panels(swipes: true) { ForEach(items) { ItemRowLink(item: $0) } }
         }
     }
 }

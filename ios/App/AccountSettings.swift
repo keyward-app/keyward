@@ -73,7 +73,7 @@ private struct AccountProfileSection: View {
 
 // MARK: - Change password
 
-private struct ChangePasswordView: View {
+struct ChangePasswordView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var current = ""
@@ -152,7 +152,7 @@ private struct ChangePasswordView: View {
 
 // MARK: - Change KDF
 
-private struct ChangeKdfView: View {
+struct ChangeKdfView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
@@ -277,7 +277,7 @@ private struct ChangeKdfView: View {
 
 // MARK: - Two-step login
 
-private struct TwoFactorView: View {
+struct TwoFactorView: View {
     @Environment(AppModel.self) private var model
     @State private var methods: [TwoFactorMethod] = []
     @State private var loading = false
@@ -574,7 +574,7 @@ private struct EmailTwoFactorView: View {
 
 // MARK: - Recovery code
 
-private struct RecoveryCodeView: View {
+struct RecoveryCodeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""

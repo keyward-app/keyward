@@ -103,7 +103,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, ru]
         LSApplicationCategoryType: public.app-category.utilities
-        ATSApplicationFontsPath: .
         ITSAppUsesNonExemptEncryption: false
 schemes:
   Keyward:

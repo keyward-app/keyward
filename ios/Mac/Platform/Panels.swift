@@ -2,47 +2,126 @@ import SwiftUI
 
 extension View {
     func page() -> some View { modifier(Page()) }
+
+    /// What a row can do besides opening: two fingers on the trackpad where the rows are a list of the system, else the menu of a right click.
+    func rowActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
+        modifier(RowActions(edge: edge, full: allowsFullSwipe, actions: content()))
+    }
 }
 
-extension EnvironmentValues {
-    /// Straight on the ground of the window, with no panel around: before the vault is open.
-    @Entry var isOnGround = false
+private extension EnvironmentValues { @Entry var swipes = false }
+
+private struct RowActions<Actions: View>: ViewModifier {
+    let edge: HorizontalEdge
+    let full: Bool
+    let actions: Actions
+    @Environment(\.swipes) private var swipes
+
+    func body(content: Content) -> some View {
+        if swipes { content.swipeActions(edge: edge, allowsFullSwipe: full) { actions } } else { content.contextMenu { actions } }
+    }
 }
 
+/// The ground of the palette. A sheet lets the system's own ground through.
 private struct Page: ViewModifier {
-    @Environment(\.isOnGround) private var ground
+    @Environment(\.isSheet) private var sheet
 
-    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, maxHeight: .infinity).background(ground ? .clear : Theme.panel) }
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity).background { Theme.back.opacity(sheet ? 0.7 : 1).ignoresSafeArea() }
+    }
 }
 
-/// The list or the form of a screen, one column in the middle of its panel. Drawn by hand: a list of the system brings its own
-/// corners, its own selection and the ring of the focus.
+/// The list or the form of a screen: the groups of iOS, one column in the middle of its panel.
 struct Panels<Content: View>: View {
     static var width: CGFloat { 604 }
 
     var form = false
+    /// Its rows have `rowActions` and hold no fields to type into: a list of the system swipes, but takes the first click of a field for itself.
+    var swipes = false
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
-                Group(sections: content) { sections in
-                    ForEach(sections) { section in
-                        VStack(alignment: .leading, spacing: 6) {
-                            if !section.header.isEmpty { section.header.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18) }
-                            if !section.content.isEmpty { Rows { section.content } }
-                            if !section.footer.isEmpty { section.footer.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 18).fixedSize(horizontal: false, vertical: true) }
+        if swipes { SwipedPanels { content } } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    Group(sections: content) { sections in
+                        ForEach(sections) { section in
+                            VStack(alignment: .leading, spacing: 6) {
+                                if !section.header.isEmpty { section.header.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16) }
+                                if !section.content.isEmpty { Rows { section.content } }
+                                if !section.footer.isEmpty { section.footer.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true) }
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: Self.width).frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 20)
             }
-            .frame(maxWidth: Self.width).frame(maxWidth: .infinity).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 20)
+            .panelStyles()
         }
-        .buttonStyle(RowButton()).toggleStyle(RowToggle()).labeledContentStyle(RowContent())
     }
 }
 
-/// A group on a panel: a tinted ground, and lines that are cuts to the panel.
+private extension View {
+    func panelStyles() -> some View {
+        environment(\.drawsChevrons, true).buttonStyle(RowButton()).toggleStyle(RowToggle()).labeledContentStyle(RowContent())
+    }
+}
+
+/// The same look over a list of the system: each row carries its piece of the ground of the group.
+private struct SwipedPanels<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { space in
+            let side = max(14, (space.size.width - Panels<Content>.width) / 2)
+            List {
+                Group(sections: content) { sections in
+                    ForEach(sections) { section in
+                        if !section.header.isEmpty { plain(section.header, side) }
+                        ForEach(section.content) { row in
+                            let first = row.id == section.content.first?.id, last = row.id == section.content.last?.id
+                            row.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).swipedRow(first: first, last: last, side: side)
+                        }
+                        if !section.footer.isEmpty { plain(section.footer, side) }
+                        if section.id != sections.last?.id { Color.clear.frame(height: 10).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear) }
+                    }
+                }
+            }
+            .swipedList().panelStyles()
+        }
+    }
+
+    private func plain(_ words: some View, _ side: CGFloat) -> some View {
+        words.font(.kwSmall).foregroundStyle(Theme.dim).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 5, leading: side + 16, bottom: 5, trailing: side + 16))
+    }
+}
+
+extension View {
+    func swipedList() -> some View {
+        listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 1).environment(\.swipes, true).focusEffectDisabled()
+    }
+
+    /// A row of a system list as a piece of a panel.
+    func swipedRow(first: Bool, last: Bool, side: CGFloat = 14, chosen: Bool = false, cut: CGFloat = 16) -> some View {
+        let r = Theme.card
+        return listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 8, leading: side + 16, bottom: 8, trailing: side + 16)).listRowBackground(
+            UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0, bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0, style: .continuous)
+                .fill(Theme.cell)
+                .overlay(alignment: .bottom) { if !last { Line().padding(.leading, cut).padding(.trailing, 16) } }
+                .overlay { if chosen { RoundedRectangle(cornerRadius: r - 5, style: .continuous).fill(Theme.fill).padding(5) } }
+                .padding(.horizontal, side)
+        )
+    }
+}
+
+/// Between two rows.
+struct Line: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+    var body: some View { Rectangle().fill(Theme.text.opacity(contrast == .increased ? 0.4 : 0.09)).frame(height: 1) }
+}
+
+/// A group of rows: `cell` on the ground of the window, with the corners of iOS.
 struct Rows<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -50,13 +129,14 @@ struct Rows<Content: View>: View {
         VStack(spacing: 0) {
             Group(subviews: content) { rows in
                 ForEach(rows) { row in
-                    row.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 8)
-                    if row.id != rows.last?.id { Rectangle().fill(Theme.panel).frame(height: 1).padding(.leading, 18) }
+                    row.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
+                    if row.id != rows.last?.id { Line().padding(.horizontal, 16) }
                 }
             }
         }
         // On the whole, not on each row: a style given to a taken-apart view does not reach the button in it.
-        .buttonStyle(RowButton()).background(Theme.group).clipShape(.rect(cornerRadius: Theme.control, style: .continuous))
+        .buttonStyle(RowButton()).background(Theme.cell).clipShape(.rect(cornerRadius: Theme.control, style: .continuous))
+        .background { RoundedRectangle(cornerRadius: Theme.control, style: .continuous).fill(Theme.cell).panelShadow() }
     }
 }
 
@@ -68,12 +148,16 @@ struct RowButton: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         @State private var over = false
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.isChosen) private var chosen
 
         var body: some View {
             configuration.label.foregroundStyle(!enabled ? AnyShapeStyle(Theme.faint) : configuration.role == .destructive ? AnyShapeStyle(Theme.rose) : AnyShapeStyle(.foreground))
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle().inset(by: -8))
-                .background { if over, enabled { Rectangle().fill(Theme.fill).padding(.horizontal, -18).padding(.vertical, -20) } }
-                .onHover { over = $0 }
+                .background {
+                    RoundedRectangle(cornerRadius: Theme.row, style: .continuous).fill(Theme.fill).opacity(chosen || configuration.isPressed ? 1 : over && enabled ? 0.6 : 0)
+                        .padding(.horizontal, -10).padding(.vertical, -4)
+                }
+                .animation(.easeOut(duration: 0.12), value: over).onHover { over = $0 }
         }
     }
 }

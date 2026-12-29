@@ -102,7 +102,7 @@ struct AttachmentsScreen: View {
         }
         .toolbar(selected == nil ? .automatic : .hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) { if selected != nil || (item != nil && canWrite) { bar(all, owners, free).padding(.horizontal, 16).padding(.bottom, 8) } }
-        .navigationDestination(item: $visited) { ItemView(id: $0.id) }
+        .opens(item: $visited) { ItemView(id: $0.id) }
         .sheet(item: $sharing) { shared in ShareSheet(files: shared.files).presentationDetents([.medium, .large]).onDisappear { shared.files.forEach(AttachmentTempStore.shared.delete) } }
         .sensoryFeedback(.selection, trigger: selected)
         .alert(asking.count == 1 ? Text("Delete \u{201c}\(asking[0].fileName)\u{201d}?") : Text("Delete the selected files (\(asking.count))?"),

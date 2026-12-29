@@ -22,11 +22,11 @@ import SwiftUI
 
 /// `Palette.Tones` as the screen takes them.
 struct Colours {
-    let back, cell, group, tile, text, dim, faint, main, mainOn, mainDim, mainInner, mainRose, warm, warmOn, accent, accentOn, secret, digit, symbol: Color
+    let back, cell, tile, text, dim, faint, main, mainOn, mainDim, mainInner, mainRose, warm, warmOn, accent, accentOn, secret, digit, symbol: Color
 
     init(_ palette: Palette) {
         let t = palette.tones
-        (back, cell, group, tile, text, dim, faint) = (Color(t.back), Color(t.cell), Color(t.group), Color(t.tile), Color(t.text), Color(t.dim), Color(t.faint))
+        (back, cell, tile, text, dim, faint) = (Color(t.back), Color(t.cell), Color(t.tile), Color(t.text), Color(t.dim), Color(t.faint))
         (main, mainOn, mainDim, mainInner, mainRose) = (Color(t.main), Color(t.mainOn), Color(t.mainDim), Color(t.mainInner), Color(t.mainRose))
         (warm, warmOn, accent, accentOn) = (Color(t.warm), Color(t.warmOn), Color(t.accent), Color(t.accentOn))
         (secret, digit, symbol) = (Color(t.secret), Color(t.digit), Color(t.symbol))
@@ -42,8 +42,6 @@ extension Color {
 
     static var back: Color { now.back }
     static var cell: Color { now.cell }
-    /// A group on a panel of a wide screen.
-    static var group: Color { now.group }
     static var text: Color { now.text }
     static var dim: Color { now.dim }
     static var faint: Color { now.faint }

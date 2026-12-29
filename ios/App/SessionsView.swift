@@ -21,7 +21,7 @@ struct SessionsView: View {
     private var by: Session.Grouping { sessions.contains { $0.address != nil } ? grouping : .device }
 
     var body: some View {
-        Panels {
+        Panels(swipes: true) {
             if let failure {
                 Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             }

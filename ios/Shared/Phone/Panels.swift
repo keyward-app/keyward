@@ -7,6 +7,8 @@ extension View {
 /// The list or the form of a screen: its groups are panels of the palette.
 struct Panels<Content: View>: View {
     var form = false
+    /// Of the Mac: a list of the phone always swipes.
+    var swipes = false
     @ViewBuilder let content: Content
 
     var body: some View {

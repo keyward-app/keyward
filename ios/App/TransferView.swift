@@ -33,7 +33,7 @@ private struct VaultDocument: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-private struct ExportView: View {
+struct ExportView: View {
     @Environment(AppModel.self) private var model
     @State private var locked = true
     @State private var filePassword = ""
@@ -104,7 +104,7 @@ private struct ExportView: View {
     }
 }
 
-private struct ImportFileView: View {
+struct ImportFileView: View {
     @Environment(AppModel.self) private var model
     @State private var choosing = false
     @State private var file: Data?

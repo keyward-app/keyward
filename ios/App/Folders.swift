@@ -151,7 +151,7 @@ struct FoldersView: View {
 
     var body: some View {
         let space = model.space, snapshot = model.snapshot, tiles = model.folderTiles, loose = model.loose.count
-        Panels {
+        Panels(swipes: true) {
             if space.ownsFolders {
                 Section {
                     ForEach(tiles.filter { $0.folder?.organizationID == nil && $0.folder != nil }) { row($0) }

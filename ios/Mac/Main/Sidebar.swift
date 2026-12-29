@@ -1,53 +1,57 @@
 import KeywardKit
 import SwiftUI
 
+/// The first column. Its ground is the system's: glass, or the sidebar material before macOS 26. The selection of a list of the
+/// system is in the colour of the system, so the rows are ours.
 struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(Desk.self) private var desk
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var edit: FolderEdit?
+    @Namespace private var space
 
     var body: some View {
         let shown = model.shown, loose = model.loose.count, tiles = model.folderTiles
-        VStack(alignment: .leading, spacing: 0) {
-            space.padding(.top, Desk.strip - 10).padding(.bottom, 10)
-            VStack(spacing: 2) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                vaults.padding(.bottom, 6)
                 row(.all, shown.count)
                 if shown.contains(where: \.isFavorite) { row(.favorites, shown.count(where: \.isFavorite)) }
                 row(.codes, model.items.count(where: \.hasTOTP))
                 row(.passkeys, model.items.reduce(0) { $0 + $1.passkeys.count })
                 row(.files, model.items.reduce(0) { $0 + $1.attachments.count })
+                HStack {
+                    Text("Folders").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button { desk.section = .folders } label: { Image("ellipsis").foregroundStyle(.secondary) }.accessibilityLabel(Text("Folders"))
+                }
+                .padding(.leading, 10).padding(.top, 14)
+                ForEach(tiles) { tile in
+                    row(.place(tile.place), tile.items.count).contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+                }
+                if !tiles.isEmpty, loose > 0 { row(.place(.loose), loose) }
             }
-            HStack {
-                Text("Folders").font(.kwSmall).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { desk.section = .folders } label: { Image("ellipsis").foregroundStyle(Theme.dim) }.accessibilityLabel(Text("Folders"))
-            }
-            .padding(.leading, 14).padding(.top, 16).padding(.bottom, 4)
-            ScrollView {
-                VStack(spacing: 2) {
-                    ForEach(tiles) { tile in
-                        row(.place(tile.place), tile.items.count, height: 34)
-                            .contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
-                    }
-                    if !tiles.isEmpty, loose > 0 { row(.place(.loose), loose, height: 34) }
+            .padding(.horizontal, 10).padding(.bottom, 10)
+        }
+        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 2) {
+                row(.trash, model.trash.count)
+                HStack(spacing: 4) {
+                    row(.settings, 0)
+                    Button { Task { await model.lockByHand() } } label: { Image("lock").frame(width: 32, height: 32).hovers(in: .circle) }
+                        .buttonStyle(Press()).help(Text("Lock now")).accessibilityLabel(Text("Lock now"))
                 }
             }
-            .scrollIndicators(.never).frame(maxHeight: .infinity)
-            row(.trash, model.trash.count)
-            HStack(spacing: 4) {
-                row(.settings, 0)
-                Button { Task { await model.lockByHand() } } label: { Image("lock").frame(width: 40, height: 40).foregroundStyle(Theme.dim).hovers(in: .circle) }
-                    .buttonStyle(Press()).help(Text("Lock now")).accessibilityLabel(Text("Lock now"))
-            }
-            .padding(.top, 2)
+            .padding(10)
         }
         .folderEditing($edit)
     }
 
     /// Whose items are shown. Without organizations there is nothing to choose from.
-    @ViewBuilder private var space: some View {
+    @ViewBuilder private var vaults: some View {
         let organizations = model.snapshot?.organizations ?? []
-        if organizations.isEmpty { Text("Vault").font(.kwVault).padding(.horizontal, 14).frame(height: 44) } else {
+        if !organizations.isEmpty {
             Menu {
                 Picker("Vault", selection: Binding { model.space } set: { model.space = $0; desk.section = .all }) {
                     Text("Personal").tag(Space.personal)
@@ -56,11 +60,11 @@ struct Sidebar: View {
                 }
                 .pickerStyle(.inline).labelsHidden()
             } label: {
-                HStack(spacing: 8) {
-                    name(model.space).font(.kwVault).lineLimit(1)
-                    Image(decorative: "chevron.up.chevron.down").font(.kwNote).foregroundStyle(Theme.dim)
+                HStack(spacing: 6) {
+                    name(model.space).font(.kwSub.weight(.bold)).lineLimit(1)
+                    Image(decorative: "chevron.up.chevron.down").font(.kwNote).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 14).frame(height: 44).hovers(in: .capsule)
+                .padding(.horizontal, 10).frame(height: 32).hovers(in: .capsule)
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
         }
@@ -74,28 +78,47 @@ struct Sidebar: View {
         }
     }
 
-    private func row(_ section: Desk.Section, _ count: Int, height: CGFloat = 40) -> some View {
-        SidebarRow(section: section, count: count, height: height, chosen: desk.section == section) { desk.section = section; desk.aside = false }
+    private func row(_ section: Desk.Section, _ count: Int) -> some View {
+        SidebarRow(section: section, count: count, chosen: desk.section == section, space: space) {
+            withAnimation(still ? nil : .snappy(duration: 0.25)) { desk.section = section }
+        }
     }
 }
 
 private struct SidebarRow: View {
     let section: Desk.Section
     let count: Int
-    let height: CGFloat
     let chosen: Bool
+    let space: Namespace.ID
     let action: () -> Void
+    @State private var targeted = false
+
+    /// Where a dragged item can land.
+    private var target: Place? {
+        switch section {
+        case .place(let place): place
+        case .trash: .trash
+        default: nil
+        }
+    }
 
     var body: some View {
+        if let target {
+            button.takesItems(on: target) { targeted = $0 }.sensoryFeedback(.alignment, trigger: targeted) { _, now in now }
+        } else { button }
+    }
+
+    private var button: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                if let icon = section.icon { Image(decorative: icon).frame(width: 18) }
+            HStack(spacing: 10) {
+                Image(decorative: section.icon ?? section.place?.icon ?? "folder").foregroundStyle(chosen ? Theme.mainOn : Theme.accent).frame(width: 20)
                 section.title.fontWeight(chosen ? .medium : .regular).lineLimit(1)
                 Spacer(minLength: 0)
-                if count > 0 { Text(count, format: .number).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? Theme.mainDim : Theme.dim) }
+                if count > 0 { Text(count, format: .number).font(.kwSmall).monospacedDigit().foregroundStyle(chosen ? AnyShapeStyle(Theme.mainDim) : AnyShapeStyle(.secondary)) }
             }
-            .foregroundStyle(chosen ? Theme.mainOn : Theme.dim).padding(.horizontal, 14).frame(height: height)
-            .background { if chosen { Capsule().fill(Theme.main).panelShadow() } }.hovers(in: .capsule, on: !chosen).contentShape(.capsule)
+            .foregroundStyle(chosen ? Theme.mainOn : Theme.text).padding(.horizontal, 10).frame(height: 32)
+            .background { if chosen { Capsule().fill(Theme.main).matchedGeometryEffect(id: "chosen", in: space) } else if targeted { Capsule().fill(Theme.text.opacity(0.14)) } }
+            .hovers(in: .capsule, on: !chosen).contentShape(.capsule)
         }
         .buttonStyle(Press()).accessibilityAddTraits(chosen ? .isSelected : [])
     }
