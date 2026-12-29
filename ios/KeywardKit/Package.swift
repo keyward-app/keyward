@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "KeywardFill", targets: ["KeywardFill"]),
         // What the screens of the Mac app decide, without the screens: macOS only as well.
         .library(name: "KeywardDesk", targets: ["KeywardDesk"]),
+        // The screens plugins declare, the sealed road to them and the map's layout: no daemon and no UI in it.
+        .library(name: "KeywardPlugins", targets: ["KeywardPlugins"]),
     ],
     targets: [
         .target(name: "CArgon2", cSettings: [.define("ARGON2_NO_THREADS")]),
@@ -27,5 +29,7 @@ let package = Package(
         .testTarget(name: "KeywardKdbxTests", dependencies: ["KeywardKdbx", "KeywardKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "KeywardFillTests", dependencies: ["KeywardFill", "KeywardKit"]),
         .testTarget(name: "KeywardDeskTests", dependencies: ["KeywardDesk", "KeywardFill", "KeywardKit"]),
+        .target(name: "KeywardPlugins", dependencies: ["KeywardKit"]),
+        .testTarget(name: "KeywardPluginsTests", dependencies: ["KeywardPlugins", "KeywardKit"], exclude: ["Tools"], resources: [.copy("Fixtures")]),
     ]
 )
