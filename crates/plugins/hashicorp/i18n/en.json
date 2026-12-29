@@ -146,6 +146,7 @@
   "err.vaultAddrScheme": "A Vault address has to start with http:// or https://",
   "err.addrChangedNeedsCredentials": "This address leads to another server, and the saved secret_id is for the old one: enter role_id and secret_id again",
   "err.sharesOfAnotherConnection": "The shares of the key come from another connection’s item, so they were not sent: open the connection again",
+  "err.sharesFromNowhere": "keyward did not say which item the shares of the key come from, so they were not sent: update keyward",
   "err.shareFieldReserved": "The field {name} is keyward’s own and cannot hold a share of the key: put the share in a field with another name",
   "err.vaultLockedUnlockIt": "The vault is locked; unlock it",
   "err.versionTtlFormat": "A version lifetime is written as 30m, 24h or 768h",
