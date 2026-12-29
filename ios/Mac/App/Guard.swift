@@ -6,11 +6,12 @@ import AppKit
     static let shared = Guard()
     private var watching = false
 
-    func watch(_ model: AppModel) {
+    func watch(_ model: AppModel, _ onUse: @escaping @MainActor () -> Void) {
         guard !watching else { return }
         watching = true
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { event in
             model.used()
+            onUse()
             return event
         }
         let workspace = NSWorkspace.shared.notificationCenter

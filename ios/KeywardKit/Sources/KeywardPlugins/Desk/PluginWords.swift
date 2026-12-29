@@ -21,6 +21,16 @@ public struct PluginWords: Sendable {
         }
     }
 
+    /// A sentence the daemon sends as `key` or `key {json}`, as `text::render` of the core reads it; nil when the word is not here.
+    /// An argument may be such a message itself: the reason of a refusal, the name of a right.
+    func render(_ message: String) -> String? {
+        let parts = message.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ", maxSplits: 1), key = String(parts.first ?? "")
+        guard !entry(key).isNull else { return nil }
+        guard parts.count == 2 else { return say(.key(key)) }
+        guard case .object(let args)? = try? JSON.parse(Data(parts[1].utf8)) else { return nil }
+        return say(.key(key, args: .object(args.mapValues { value in value.text.map { .string(render($0) ?? $0) } ?? value })))
+    }
+
     private func entry(_ key: String) -> JSON {
         let whole = dictionary[key]
         guard whole.isNull, key.hasPrefix(plugin + ".") else { return whole }

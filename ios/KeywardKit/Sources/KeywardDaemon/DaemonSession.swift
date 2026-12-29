@@ -57,6 +57,7 @@ public struct DaemonPlugin: Hashable, Sendable, Identifiable {
     public let isOn: Bool
     /// The daemon's whole card: name, summary, icon, permissions, state.
     public let card: JSON
+    public var permissions: [String] { card["permissions"].array.compactMap(\.text) }
 }
 
 public struct DaemonNotice: Hashable, Sendable { public let title: String, body: String }
@@ -103,7 +104,10 @@ public struct DaemonNotice: Hashable, Sendable { public let title: String, body:
     /// The app was opened. `password`: the master password as typed, only when it was; after Touch ID or a PIN there is
     /// none, and `unlockByTouchID` is offered by a button.
     public func appUnlocked(_ account: DaemonAccount, password: String? = nil) async {
-        if self.account != account { dropScreens() }
+        if self.account != account {
+            dropScreens()
+            (plugins, state) = ([], .unknown)
+        }
         self.account = account
         await inTurn { session in
             await session.look()
@@ -114,40 +118,50 @@ public struct DaemonNotice: Hashable, Sendable { public let title: String, body:
 
     /// The app was locked: the screens and the keys of their links go. The daemon stays open, ssh works through it;
     /// `daemonToo` locks both.
-    public func appLocked(daemonToo: Bool = false) async {
+    @discardableResult public func appLocked(daemonToo: Bool = false) async -> PluginText? {
         account = nil
         dropScreens()
         (plugins, state, refusal) = ([], .unknown, nil)
-        guard daemonToo else { return }
-        await inTurn { session in
-            do { _ = try await session.daemon.call(["op": "lock"]) } catch { session.refusal = error.daemonText }
+        guard daemonToo else { return nil }
+        return await inTurn { session in
+            do { _ = try await session.daemon.call(["op": "lock"]) } catch { return error.daemonText }
+            return nil
         }
     }
 
     // MARK: Commands, each on the user's press
 
     /// The daemon's own prompt, for the password it keeps under Touch ID.
-    public func unlockByTouchID() async { await unlock(["op": "biometric_unlock"]) }
-    public func unlock(pin: String) async { await unlock(["op": "pin_unlock", "pin": .string(pin)]) }
+    @discardableResult public func unlockByTouchID() async -> PluginText? { await unlock(["op": "biometric_unlock"]) }
+    @discardableResult public func unlock(pin: String) async -> PluginText? { await unlock(["op": "pin_unlock", "pin": .string(pin)]) }
     /// The master password typed for the daemon alone.
-    public func unlock(password: String) async { await unlock(["op": "unlock", "password": .string(password)]) }
+    @discardableResult public func unlock(password: String) async -> PluginText? { await unlock(["op": "unlock", "password": .string(password)]) }
 
     /// Makes the app's account the daemon's active one, for the Tauri app as well.
-    public func switchAccount() async {
+    @discardableResult public func switchAccount() async -> PluginText? {
         await inTurn { session in
             await session.look()
-            guard case .anotherAccount = session.state, let id = await session.idOfOwnAccount() else { return }
+            guard case .anotherAccount = session.state, let id = await session.idOfOwnAccount() else { return nil }
             session.dropScreens()
-            await session.command(["op": "switch_account", "id": .string(id)])
+            return await session.command(["op": "switch_account", "id": .string(id)])
         }
     }
 
-    /// Switching a plugin on is consent to its permissions: the daemon asks for the finger, each time.
-    public func setPlugin(_ id: String, on: Bool) async {
+    /// Switching a plugin on is consent to its permissions: the daemon asks for the finger, each time. `agreed`: those the
+    /// person was shown. Compared before the finger here and after it by the daemon: nothing is turned on that asks for others.
+    @discardableResult public func turnOn(_ id: String, agreed: [String]) async -> PluginText? {
         await inTurn { session in
-            if !on { session.drop(id) }
-            await session.command(["op": "plugin_enable", "id": .string(id), "on": .bool(on)])
+            await session.look()
+            guard session.state == .open else { return .key("err.vaultLocked") }
+            guard let now = session.plugins.first(where: { $0.id == id }) else { return .key("err.noSuchPlugin", args: ["plugin": .string(id)]) }
+            guard Set(now.permissions) == Set(agreed) else { return .key("err.pluginAsksForOther", args: ["plugin": .string(id)]) }
+            return await session.command(["op": "plugin_enable", "id": .string(id), "on": true, "agreed": .array(agreed.map(JSON.string))])
         }
+    }
+
+    @discardableResult public func turnOff(_ id: String) async -> PluginText? {
+        // Its screens go once the daemon says it is off: after a refused finger the plugin is still on, and so are they.
+        await inTurn { await $0.command(["op": "plugin_enable", "id": .string(id), "on": false]) }
     }
 
     // MARK: Reading
@@ -185,35 +199,43 @@ public struct DaemonNotice: Hashable, Sendable { public let title: String, body:
         return screens
     }
 
-    // MARK: Inside
-
-    private func inTurn(_ work: @escaping @MainActor (DaemonSession) async -> Void) async {
-        let before = last
-        let task = Task { @MainActor [weak self] in
-            await before?.value
-            guard let self else { return }
-            await work(self)
-        }
-        last = task
-        await task.value
+    /// The words of a plugin's screens, or with an empty id the daemon's own.
+    public func words(of plugin: String, language: String) async throws -> JSON {
+        let words = try await daemon.call(["op": "plugin_words", "id": .string(plugin), "lang": .string(language)])["words"]
+        guard words.isObject else { throw DaemonFault.unreadable }
+        return words
     }
 
-    private func unlock(_ request: JSON) async {
+    // MARK: Inside
+
+    @discardableResult private func inTurn<T: Sendable>(_ work: @escaping @MainActor (DaemonSession) async -> T?) async -> T? {
+        let before = last
+        let task = Task { @MainActor [weak self] () -> T? in
+            await before?.value
+            guard let self else { return nil }
+            return await work(self)
+        }
+        last = Task { _ = await task.value }
+        return await task.value
+    }
+
+    private func unlock(_ request: JSON) async -> PluginText? {
         await inTurn { session in
             // Looked at again: it may have been given another account since the button was drawn.
             await session.look()
-            guard case .locked = session.state else { return }
-            await session.command(request)
+            guard case .locked = session.state else { return nil }
+            return await session.command(request)
         }
     }
 
     /// Carries a command out and looks at what became of the daemon.
-    private func command(_ request: JSON) async {
-        guard account != nil else { return }
+    @discardableResult private func command(_ request: JSON) async -> PluginText? {
+        guard account != nil else { return nil }
         var refused: PluginText?
         do { _ = try await daemon.call(request) } catch { refused = error.daemonText }
         await look()
         refusal = refused
+        return refused
     }
 
     private func look() async {
@@ -232,6 +254,7 @@ public struct DaemonNotice: Hashable, Sendable { public let title: String, body:
             case .absent: .absent
             case .tooOld: .tooOld
             case .notTrusted: .notTrusted
+            case .refused(let why) where why.code == "err.peerNotKeyward": .notTrusted
             default: .failed(error.daemonText)
             }
         }

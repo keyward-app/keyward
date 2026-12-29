@@ -10821,16 +10821,6 @@
         }
       }
     },
-    "Version %@ does not know these screens yet. Update it, and the plugins appear here.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Версия %@ ещё не знает этих экранов. Обновите её, и плагины появятся здесь."
-          }
-        }
-      }
-    },
     "The keyward service is locked": {
       "localizations": {
         "ru": {
@@ -11379,6 +11369,296 @@
           "stringUnit": {
             "state": "translated",
             "value": "От %lld до %lld"
+          }
+        }
+      }
+    },
+    "It does not know these screens yet. Update it, and the plugins appear here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она ещё не знает этих экранов. Обновите её, и плагины появятся здесь."
+          }
+        }
+      }
+    },
+    "The service and this app do not trust each other": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба и это приложение не доверяют друг другу"
+          }
+        }
+      }
+    },
+    "The keyward service is on this Mac, but the two are signed by different makers. Install both from one build. Until then your password is not sent to it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба keyward на этом Mac есть, но подписана не тем же ключом, что приложение. Установите обе части из одной сборки. До тех пор ваш пароль ей не отправляется."
+          }
+        }
+      }
+    },
+    "The service has no account": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В службе нет аккаунта"
+          }
+        }
+      }
+    },
+    "Sign in to it in the keyward app, and the plugins appear here.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войдите в него в приложении keyward, и плагины появятся здесь."
+          }
+        }
+      }
+    },
+    "The service does not answer as it should": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба отвечает не так, как должна"
+          }
+        }
+      }
+    },
+    "The service does not know this account. Add it in the keyward app.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба не знает этого аккаунта. Добавьте его в приложении keyward."
+          }
+        }
+      }
+    },
+    "The service does not trust this app": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба не доверяет этому приложению"
+          }
+        }
+      }
+    },
+    "One master password for the service too": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один мастер-пароль и для службы"
+          }
+        }
+      }
+    },
+    "Typed here, it also opens the keyward service with the same account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введённый здесь, он откроет и службу keyward с тем же аккаунтом."
+          }
+        }
+      }
+    },
+    "Lock with the keyward service": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировать вместе со службой keyward"
+          }
+        }
+      }
+    },
+    "There is no keyward service on this Mac.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac нет службы keyward."
+          }
+        }
+      }
+    },
+    "This app and the keyward service do not recognise each other’s signature.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это приложение и служба keyward не признают подписи друг друга."
+          }
+        }
+      }
+    },
+    "The keyward service is older than this app.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба keyward старее этого приложения."
+          }
+        }
+      }
+    },
+    "The keyward service did not answer in time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Служба keyward не ответила вовремя."
+          }
+        }
+      }
+    },
+    "The connection to the keyward service broke.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь со службой keyward прервалась."
+          }
+        }
+      }
+    },
+    "The answer cannot be read.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ответ не удалось прочитать."
+          }
+        }
+      }
+    },
+    "The connection broke while this was being done. It may have been done: look before you repeat it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связь прервалась во время действия. Возможно, оно выполнено: проверьте, прежде чем повторять."
+          }
+        }
+      }
+    },
+    "The plugin is turned off.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плагин выключен."
+          }
+        }
+      }
+    },
+    "Turn off…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить…"
+          }
+        }
+      }
+    },
+    "Turn off %@?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить %@?"
+          }
+        }
+      }
+    },
+    "%@ It is turned off in the other keyward app too. Its settings stay.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Плагин выключится и в другом приложении keyward. Его настройки останутся."
+          }
+        }
+      }
+    },
+    "ssh and git can no longer sign in with the keys of your vault, and the terminals opened here close.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ssh и git больше не смогут входить с ключами из вашего хранилища, а открытые здесь терминалы закроются."
+          }
+        }
+      }
+    },
+    "Your clusters are no longer shown, and the shells opened in them here close.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши кластеры больше не будут видны, а открытые в них отсюда терминалы закроются."
+          }
+        }
+      }
+    },
+    "keyward no longer warns that an access runs out and no longer removes the rights it added on the server. Access already given out is not revoked.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "keyward перестанет предупреждать, что доступ истекает, и убирать на сервере права, которые добавил. Уже выданные доступы не отзываются."
+          }
+        }
+      }
+    },
+    "The server’s admin panel is no longer shown here. The server itself goes on working.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Панель администратора сервера больше не будет видна здесь. Сам сервер продолжит работать."
+          }
+        }
+      }
+    },
+    "Its screens close, and everything it does for you stops.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Его экраны закроются, и всё, что он для вас делает, остановится."
+          }
+        }
+      }
+    },
+    "Allow screen capture": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить снимки экрана"
+          }
+        }
+      }
+    },
+    "While this is off, keyward asks macOS to leave its windows out of screenshots and recordings. Newer versions of macOS may show them all the same: hide your secrets before you share the screen.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока выключено, keyward просит macOS не показывать его окна на снимках и в записях экрана. Новые версии macOS могут всё равно их показать: скройте секреты, прежде чем показывать экран."
           }
         }
       }

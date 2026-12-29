@@ -25,6 +25,14 @@ import SwiftUI
         }
         CommandGroup(after: .appSettings) {
             Button(String(spoken: "Lock now")) { Task { await model.lockByHand() } }.keyboardShortcut("l").disabled(!open)
+            Button(String(spoken: "Lock with the keyward service")) {
+                Task {
+                    let plugins = desk.plugins
+                    await model.lockByHand()
+                    if let why = await plugins.session.appLocked(daemonToo: true) { model.problem = plugins.hub.say(why, of: "") }
+                }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .option]).disabled(!open || Demo.isOn || [.unknown, .absent].contains(desk.plugins.hub.state))
         }
         CommandGroup(after: .pasteboard) {
             Divider()

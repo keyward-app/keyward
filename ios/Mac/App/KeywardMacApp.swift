@@ -1,3 +1,4 @@
+import KeywardDaemon
 import KeywardKit
 import KeywardPlugins
 import SwiftUI
@@ -20,12 +21,13 @@ struct KeywardMacApp: App {
         Language.adopt()
         Ringless.watch()
         let model = AppModel()
+        let session = DaemonSession(defaults: Shared.defaults)
         #if DEBUG
-        let source: any PluginSource = Demo.isOn ? DemoDaemon() : NoDaemon()
+        let source: any PluginSource = Demo.isOn ? DemoDaemon() : DaemonPlugins(session)
         #else
-        let source = NoDaemon()
+        let source = DaemonPlugins(session)
         #endif
-        let desk = Desk(plugins: PluginDesk(source))
+        let desk = Desk(plugins: PluginDesk(source, session))
         _model = State(initialValue: model)
         _desk = State(initialValue: desk)
         _filler = State(initialValue: Filler(model))
@@ -76,7 +78,10 @@ struct KeywardMacApp: App {
 
     /// Once for the app and not for a window: the window may be closed and opened again, and all this goes on without it.
     private func begin() {
-        Guard.shared.watch(model)
+        let session = desk.plugins.session
+        Guard.shared.watch(model) { session.userIsActive() }
+        // The demo has a daemon of its own and never speaks to the real one.
+        if !Demo.isOn { DaemonLink.shared.join(model, desk.plugins) }
         Arrows.watch(model, desk)
         filler.register()
         // The daemon is spoken to only while the vault is open here.
@@ -107,6 +112,7 @@ struct KeywardMacApp: App {
     }
 
     func applicationDidFinishLaunching(_: Notification) {
+        ScreenPictures.watch()
         NotificationCenter.default.addObserver(self, selector: #selector(closed), name: NSWindow.willCloseNotification, object: nil)
     }
 

@@ -10,6 +10,7 @@ struct Sidebar: View {
     @Environment(Desk.self) private var desk
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var edit: FolderEdit?
+    @State private var turningOff: PluginInfo?
     @Namespace private var space
 
     var body: some View {
@@ -55,7 +56,7 @@ struct Sidebar: View {
             }
             .padding(10)
         }
-        .folderEditing($edit)
+        .folderEditing($edit).turnsOff($turningOff)
     }
 
     /// Whose items are shown. Without organizations there is nothing to choose from.
@@ -91,12 +92,13 @@ struct Sidebar: View {
     /// Not there without a daemon: a line in the settings tells of it.
     @ViewBuilder private var plugins: some View {
         let hub = desk.plugins.hub
-        if hub.state != .absent, hub.state != .ready([]) {
+        if ![.unknown, .absent, .ready([])].contains(hub.state) {
             Text("Plugins").font(.kwSmall.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader).padding(.leading, 10).padding(.top, 14)
-            if hub.plugins.isEmpty { row(.plugins, 0, icon: hub.state == .locked ? "lock" : "plug", name: hub.state == .locked ? String(spoken: "Locked") : String(spoken: "Not available")) }
+            if hub.plugins.isEmpty { row(.plugins, 0, icon: hub.state.isLocked ? "lock" : "plug", name: hub.state.isLocked ? String(spoken: "Locked") : String(spoken: "Not available")) }
             ForEach(hub.plugins) { one in
                 let level = hub.places[one.id]?.root.level ?? .healthy
                 row(.plugin(one.id), 0, icon: PluginIcon.name(one.icon), name: one.title, level: level.isLoud ? level : nil, isOff: !one.isEnabled)
+                    .contextMenu { if one.isEnabled { Button("Turn off…", role: .destructive) { turningOff = one }.disabled(hub.isBusy) } }
             }
         }
     }

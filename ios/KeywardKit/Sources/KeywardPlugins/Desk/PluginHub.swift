@@ -3,7 +3,7 @@ import Observation
 
 /// Everything the window knows of the plugins: the daemon's state, the places of those turned on, their words and open screens.
 @MainActor @Observable public final class PluginHub {
-    public private(set) var state = PluginsState.absent
+    public private(set) var state = PluginsState.unknown
     public private(set) var places: [String: PluginPlaces] = [:]
     /// Why the places of a plugin could not be read; what was read before stands.
     public private(set) var refusals: [String: PluginText] = [:]
@@ -16,6 +16,7 @@ import Observation
     private var words: [String: PluginWords] = [:]
     @ObservationIgnored private let source: any PluginSource
     @ObservationIgnored private let wait: ScreenStore.Wait
+    @ObservationIgnored private let own: @MainActor (AppWord) -> String
     @ObservationIgnored private var language: String
     @ObservationIgnored private var memory = ScreenMemory()
     @ObservationIgnored private var screens: [String: any PluginScreens] = [:]
@@ -23,7 +24,9 @@ import Observation
     @ObservationIgnored private var reading: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var listening: Task<Void, Never>?
 
-    public init(source: any PluginSource, language: String, wait: @escaping ScreenStore.Wait = { try await Task.sleep(for: $0) }) { (self.source, self.language, self.wait) = (source, language, wait) }
+    public init(source: any PluginSource, language: String, wait: @escaping ScreenStore.Wait = { try await Task.sleep(for: $0) }, own: @escaping @MainActor (AppWord) -> String = { $0.rawValue }) {
+        (self.source, self.language, self.own, self.wait) = (source, language, own, wait)
+    }
 
     public var plugins: [PluginInfo] { if case .ready(let all) = state { all } else { [] } }
     public func plugin(_ id: String) -> PluginInfo? { plugins.first { $0.id == id } }
@@ -37,16 +40,24 @@ import Observation
     public func stop() {
         listening?.cancel()
         listening = nil
-        take(.absent)
+        take(.unknown)
+        words = [:]
     }
 
     private func take(_ state: PluginsState) {
+        if !self.state.isLike(state) { refusal = nil }
         self.state = state
-        refusal = nil
         let on = Set(plugins.filter(\.isEnabled).map(\.id))
         for id in Set(reading.keys).union(places.keys).subtracting(on) { forget(id) }
         if on.isEmpty { memory.forget() }
         for id in on where reading[id] == nil { read(id) }
+        // Those turned off are spoken of too, and a daemon that is locked refuses in its own words.
+        let known: [String] = switch state {
+        case .unknown, .absent, .tooOld, .notTrusted: []
+        default: [""] + plugins.map(\.id)
+        }
+        let missing = known.filter { words[$0] == nil && !on.contains($0) }, language = language
+        if !missing.isEmpty { Task { for id in missing { await speak(language, of: id) } } }
     }
 
     private func forget(_ id: String) {
@@ -95,11 +106,20 @@ import Observation
 
     // MARK: Words
 
-    public func say(_ text: PluginText, of plugin: String) -> String { words[plugin]?.say(text) ?? PluginWords(.null, plugin: plugin, language: language).say(text) }
+    public func say(_ text: PluginText, of plugin: String) -> String {
+        if case .key(let key, _) = text, let word = AppWord(rawValue: key) { return own(word) }
+        return (words[plugin] ?? words[""] ?? PluginWords(.null, plugin: plugin, language: language)).say(text)
+    }
+
+    /// A message of the queue: nothing in it tells whose it is, so whoever has the word says it.
+    public func render(_ message: String) -> String {
+        for id in words.keys.sorted() { if let said = words[id]?.render(message) { return said } }
+        return message
+    }
 
     public func speak(_ language: String) async {
         self.language = language
-        for id in places.keys { await speak(language, of: id) }
+        for id in words.keys { await speak(language, of: id) }
     }
     private func speak(_ language: String, of id: String) async {
         guard let dictionary = try? await source.words(of: id, language: language), !Task.isCancelled, self.language == language else { return }
@@ -124,10 +144,19 @@ import Observation
 
     // MARK: Asking the daemon
 
-    public func unlock() async { await ask { try await $0.unlock() } }
+    public func unlock(by means: PluginUnlock) async { await ask { try await $0.unlock(by: means) } }
     public func switchAccount() async { await ask { try await $0.switchAccount() } }
     /// Turning it on is agreeing to what it asks for, and to no more than was shown.
     public func enable(_ plugin: PluginInfo) async { await ask { try await $0.enable(plugin.id, agreed: plugin.permissions) } }
+
+    /// Asked for from a menu, so a refusal is given back and not left for a screen that has no place for it.
+    public func disable(_ id: String) async -> PluginText? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        do { try await source.disable(id) } catch { return error.words }
+        return nil
+    }
 
     private func ask(_ work: (any PluginSource) async throws -> Void) async {
         guard !isBusy else { return }

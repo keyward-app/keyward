@@ -19,16 +19,24 @@ private final class QuietScreens: PluginScreens {
     var screens: [String: PluginPlaces] = [:]
     var enabled: [(String, [PluginPermission])] = [], opened = 0, switched = 0
     var refuses = false
-    func unlock() async throws { opened += 1; if refuses { throw PluginRefusal("err.noFinger") } }
+    func unlock(by _: PluginUnlock) async throws { opened += 1; if refuses { throw PluginRefusal("err.noFinger") } }
     func switchAccount() async throws { switched += 1 }
     func enable(_ id: String, agreed: [PluginPermission]) async throws { enabled.append((id, agreed)) }
+    var disabled: [String] = []
+    func disable(_ id: String) async throws {
+        if refuses { throw PluginRefusal("err.noFinger") }
+        disabled.append(id)
+        say.yield(.ready([info(id, enabled: false)]))
+    }
     func screens(of id: String) async throws -> any PluginScreens { QuietScreens(screens[id]) }
-    func words(of _: String, language: String) async throws -> JSON { language == "ru" ? ["ssh.hosts": "Хосты"] : ["ssh.hosts": "Hosts"] }
+    func words(of id: String, language: String) async throws -> JSON { id.isEmpty ? ["err.noFinger": "No finger", "notice.gone": "{what} is gone"] : language == "ru" ? ["ssh.hosts": "Хосты"] : ["ssh.hosts": "Hosts"] }
 }
 
 private func info(_ id: String, enabled: Bool = true) -> PluginInfo {
     PluginInfo(id: id, title: id.uppercased(), icon: "terminal", version: "0.2.0", about: .raw(""), permissions: [.entries, .network], added: [], isUnverified: false, isEnabled: enabled)
 }
+
+private let locked = PluginsState.locked(touchID: true, pin: false)
 
 @MainActor @Suite struct HubTests {
     private let source = FakeSource()
@@ -54,9 +62,9 @@ private func info(_ id: String, enabled: Bool = true) -> PluginInfo {
         source.say.yield(.ready([info("ssh")]))
         await settle()
         #expect(hub.store("ssh", "hosts") != nil)
-        source.say.yield(.locked)
+        source.say.yield(locked)
         await settle()
-        #expect(hub.places.isEmpty && hub.store("ssh", "hosts") == nil && hub.state == .locked)
+        #expect(hub.places.isEmpty && hub.store("ssh", "hosts") == nil && hub.state == locked)
     }
 
     @Test func aStoreIsTheSameWhileThePlaceIsOpenAndKnowsNewPlaces() async {
@@ -75,13 +83,51 @@ private func info(_ id: String, enabled: Bool = true) -> PluginInfo {
         #expect(source.enabled.map(\.0) == ["kube"] && source.enabled.first?.1 == [.entries, .network])
     }
 
+    @Test func aPluginTurnedOffLosesItsScreensAndARefusedOneKeepsThem() async {
+        hub.start()
+        source.say.yield(.ready([info("ssh")]))
+        await settle()
+        let hosts = hub.store("ssh", "hosts")
+        source.refuses = true
+        #expect(await hub.disable("ssh") == .key("err.noFinger"))
+        await settle()
+        #expect(hosts != nil && hub.store("ssh", "hosts") === hosts && source.disabled.isEmpty && !hub.isBusy)
+        #expect(hub.refusal == nil, "it was given back, not left for another plugin's page")
+        source.refuses = false
+        #expect(await hub.disable("ssh") == nil)
+        await settle()
+        #expect(source.disabled == ["ssh"] && hub.places.isEmpty && hub.store("ssh", "hosts") == nil && hub.plugin("ssh")?.isEnabled == false)
+    }
+
     @Test func aRefusalIsSaidAndTheStateStands() async {
         hub.start()
-        source.say.yield(.locked)
+        source.say.yield(locked)
         await settle()
         source.refuses = true
-        await hub.unlock()
-        #expect(hub.refusal == .key("err.noFinger") && hub.state == .locked && !hub.isBusy)
+        await hub.unlock(by: .touchID)
+        #expect(hub.refusal == .key("err.noFinger") && hub.state == locked && !hub.isBusy)
+        #expect(hub.say(.key("err.noFinger"), of: "") == "No finger", "a locked daemon has its words too")
+        source.say.yield(.locked(touchID: false, pin: false))
+        await settle()
+        #expect(hub.refusal != nil, "the daemon looked at again does not take it away")
+        source.say.yield(.ready([]))
+        await settle()
+        #expect(hub.refusal == nil)
+    }
+
+    @Test func whatIsTurnedOffIsSpokenOfAndTheAppSpeaksForASilentDaemon() async {
+        hub.start()
+        source.say.yield(.ready([info("ssh", enabled: false)]))
+        await settle()
+        #expect(hub.say(.key("ssh.hosts"), of: "ssh") == "Hosts" && hub.places.isEmpty)
+        #expect(hub.render("ssh.hosts") == "Hosts")
+        #expect(hub.render(#"notice.gone {"what":"ssh.hosts"}"#) == "ssh.hosts is gone")
+        #expect(hub.render("A sentence {as it is}") == "A sentence {as it is}")
+        #expect(hub.say(.key("err.daemonSilent"), of: "ssh") == "err.daemonSilent")
+        let spoken = PluginHub(source: source, language: "en", own: { "app: \($0)" })
+        #expect(spoken.say(.key("err.daemonSilent"), of: "") == "app: daemonSilent")
+        hub.stop()
+        #expect(hub.state == .unknown)
     }
 
     @Test func aPluginThatDoesNotAnswerSaysSoAndTheOthersStand() async throws {

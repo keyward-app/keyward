@@ -28,6 +28,7 @@ final class FillPanel: NSPanel {
     /// Made anew each time: a search or a half-typed password of the time before does not wait in it.
     func show() {
         follow(appearanceOf: self)
+        ScreenPictures.apply(to: self)
         contentView = hosting(FillView().environment(filler).environment(filler.model).ours())
         if let space = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
             setFrame(NSRect(x: space.midX - Self.size.width / 2, y: space.maxY - Self.size.height - space.height * 0.14, width: Self.size.width, height: Self.size.height), display: true)
@@ -101,6 +102,7 @@ final class FillNotice: NSPanel {
 
     func show(_ error: FillError) {
         follow(appearanceOf: self)
+        ScreenPictures.apply(to: self)
         contentView = hosting(NoticeView(title: error.title, words: error.text) { [weak self] in self?.hide() }.ours())
         if let space = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame { setFrameOrigin(NSPoint(x: space.midX - frame.width / 2, y: space.maxY - frame.height - 8)) }
         orderFrontRegardless()
