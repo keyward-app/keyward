@@ -13,9 +13,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 identity="${KEYWARD_SIGN_IDENTITY:-keyward-dev}"
-to=ios/Mac/Service.payload
-target="${CARGO_TARGET_DIR:-target}/release"
-cargo build --release --locked -p keyward-cli -p keyward-passkey-host
+# scripts/mac-13-rust.sh names another place and another processor.
+to="${KEYWARD_SERVICE_PAYLOAD:-ios/Mac/Service.payload}"
+triple="${KEYWARD_SERVICE_TARGET:-}"
+target="${CARGO_TARGET_DIR:-target}/${triple:+$triple/}release"
+cargo build --release --locked ${triple:+--target "$triple"} -p keyward-cli -p keyward-passkey-host
 
 # Beside its place, and there in one step: a build of the app never sees half.
 tmp="$(mktemp -d "$to.XXXXXX")"
