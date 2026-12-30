@@ -128,6 +128,17 @@ import Testing
         #expect(try EncString.encrypt(Data("key".utf8), to: pair).decrypt(with: again) == Data("key".utf8))
     }
 
+    /// Only an optimised build ever wrote them wrong, so this says something under `swift test -c release` alone.
+    @Test func lengthsOfDERAreWhatTheySay() throws {
+        for (count, length) in [(0, [0]), (127, [0x7f]), (128, [0x81, 0x80]), (255, [0x81, 0xff]), (256, [0x82, 1, 0]), (1190, [0x82, 4, 0xa6]), (65_536, [0x83, 1, 0, 0])] as [(Int, [UInt8])] {
+            #expect(RSAPrivateKey.der(4, Data(count: count)).prefix(1 + length.count) == Data([4] + length))
+        }
+        // What an organization is made with, down to the last byte of its key.
+        let pair = try RSAPrivateKey.generate(), open = try pair.publicKey()
+        #expect(try RSAPublicKey(spki: open).encrypt(Data("key".utf8)).count == 256)
+        #expect(try open == pair.publicKey())
+    }
+
     @Test func anAccountSavedEarlierIsBitwarden() throws {
         let old = try JSONDecoder().decode(Server.self, from: Data(#"{"base":"https://vault.example.com"}"#.utf8))
         #expect(old.kind == .bitwarden)
