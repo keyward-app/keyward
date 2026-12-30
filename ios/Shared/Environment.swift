@@ -1,4 +1,7 @@
 import AuthenticationServices
+#if os(macOS)
+import KeywardDesk
+#endif
 import KeywardKit
 import LocalAuthentication
 import SwiftUI
@@ -20,8 +23,22 @@ enum Shared {
     /// The first one is unnamed, as it was when there was only one.
     static func storage(_ slot: String) -> VaultStorage {
         VaultStorage(directory: base.appending(path: slot.isEmpty ? "vault" : "vault-\(slot)"),
-                     keychain: Platform.keychain(slot))
+                     keychain: Platform.keychain(slot), rules: rules(slot))
     }
+
+    /// The Mac alone asks before every show and copy. The false vault is not written about outside its own copy.
+    private static func rules(_ slot: String) -> RuleBook? {
+        #if os(macOS)
+        guard slot != Wipe.decoy else { return nil }
+        // Something else in its place is not "nothing there".
+        let list = RuleBook.Place { defaults.object(forKey: ruleBook).map { $0 as? Data ?? Data() } } set: { defaults.set($0, forKey: ruleBook) }
+        return RuleBook(list: list, witness: .init { try Platform.keychain("guard").get("rules") } set: { try Platform.keychain("guard").set($0, for: "rules") })
+        #else
+        return nil
+        #endif
+    }
+
+    private static let ruleBook = "ruleBook"
 
     /// The account in use, in the app and in AutoFill.
     static var storage: VaultStorage { storage(slot) }
@@ -83,7 +100,7 @@ enum Shared {
     static func signOutByTime(_ slot: String) throws {
         let account = try storage(slot).account()
         let seconds = lockSeconds(slot)
-        if let account { keepRule(of: account, slot) }
+        if let account { keepPlainRule(of: account, slot) }
         try forget(slot)
         slots.removeAll { $0 == slot }
         if self.slot == slot { self.slot = slots.first ?? "" }
@@ -92,32 +109,12 @@ enum Shared {
             + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds)]
     }
 
-    /// Of the Mac alone: whoever leaves and signs in once more does not come back less protected.
-    /// Still sealed with the key of the account; `AppModel.takeSecretRule` puts it back.
-    static func keepRule(of account: Account, _ slot: String) {
+    /// Before the slot is forgotten: a setting of a trial version whose vault was not opened since. The rule of any other is in the book already.
+    static func keepPlainRule(of account: Account, _ slot: String) {
         #if os(macOS)
-        var kept = keptRules
-        kept.keep(storage(slot).sealedSecretRule(), of: account)
-        keptRules = kept
+        PlainRules(defaults).keep(key("secretRule", slot), of: account)
         #endif
     }
-
-    #if os(macOS)
-    /// The settings alone can be erased by anybody with one command, so the keychain knows what was in the list.
-    static var keptRules: KeptRules {
-        get {
-            let witness: Data?
-            do { witness = try Platform.keychain("guard").get("rules") } catch { witness = Data() }
-            return KeptRules(stored: defaults.object(forKey: "keptRules"), witness: witness)
-        }
-        set {
-            defaults.set(newValue.stored, forKey: "keptRules")
-            let keys = Platform.keychain("guard")
-            // One that stays behind makes the list lost, never empty.
-            if let witness = newValue.witness { try? keys.set(witness, for: "rules") } else { try? keys.remove("rules") }
-        }
-    }
-    #endif
 
     static func welcomeBack(_ account: Account, _ slot: String) {
         guard let known = returning.first(where: { $0.id == account.id && $0.server == account.server }) else { return }
@@ -130,9 +127,9 @@ enum Shared {
     static var defaults: UserDefaults { Platform.domain == Bundle.main.bundleIdentifier ? .standard : UserDefaults(suiteName: Platform.domain)! }
     /// `signedOut`: the last account left by itself. A wipe leaves nothing at all.
     static func eraseDefaults(signedOut: Bool = false) {
-        let language = Language.current, kept = signedOut ? defaults.object(forKey: "keptRules") : nil
+        let language = Language.current, kept = signedOut ? ["keptRules", ruleBook].map { ($0, defaults.object(forKey: $0)) } : []
         defaults.removePersistentDomain(forName: Platform.domain)
-        if let kept { defaults.set(kept, forKey: "keptRules") }
+        for (name, value) in kept where value != nil { defaults.set(value, forKey: name) }
         language.use()
     }
 

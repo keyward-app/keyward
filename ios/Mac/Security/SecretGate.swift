@@ -11,20 +11,10 @@ extension AppModel {
     /// For what the master password has just been typed for: one secret is not asked about twice.
     func withoutAsking(_ work: () -> Void) { SecretGate.shared.spare(work) }
 
-    /// Before the vault is shown: takes over what it was protected with elsewhere, once, and only where nothing was ever set in it.
+    /// Before the vault is shown: what a trial version left in the plain settings.
     func takeSecretRule() async {
         guard let vault, let account else { return }
-        let isDecoy = inDecoy, plain = Shared.key("secretRule", slot), carried = Shared.defaults.object(forKey: plain)
-        do {
-            if await vault.secretRule == nil {
-                var kept = Shared.keptRules
-                if !isDecoy, let rule = kept.take(for: account) {
-                    try await vault.setSecretRule(sealed: rule)
-                    Shared.keptRules = kept
-                } else if let rule = SecretRule.carried(carried, over: nil) { try await vault.setSecretRule(rule.stored) }
-            }
-            if carried != nil { Shared.defaults.removeObject(forKey: plain) }
-        } catch { problem = describe(error) }
+        do { try await PlainRules(Shared.defaults).take(Shared.key("secretRule", slot), of: inDecoy ? nil : account, into: vault) } catch { problem = describe(error) }
     }
 }
 

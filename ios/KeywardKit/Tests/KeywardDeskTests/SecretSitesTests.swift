@@ -31,25 +31,59 @@ import Testing
         for gate in gates { #expect(text.contains(Self.bare(gate)), "\(file) no longer has: \(gate)") }
     }
 
-    /// Copies that need no question here: a username, what was made this minute, a link, or what is asked about a line above.
-    private static let plain = ["Shared.copy(item.subtitle)", "Shared.copy($0.subtitle)", "Shared.copy(user)", "use(password); dismiss() } else { Shared.copy(password) }", "Shared.copy(made.link.absoluteString)",
-                                "Shared.copy(s.key)", "Shared.copy(code)", "Shared.copy(text)", "Shared.copy(String(decoding: value, as: UTF8.self))", "allowed { Shared.copy(value)"].map(bare)
+    /// Copies that need no question here: a username, what was made this minute, a link, or what is asked about where `everyKnownWayAsks` looks.
+    /// Each counts once, and in its own file only.
+    private static let plain = [
+        "App/HomeView.swift": ["{ Shared.copy(item.subtitle) }"],
+        "App/AccountSettings.swift": ["Button { Shared.copy(s.key) }", "Button { Shared.copy(code) }"],
+        "App/KeePassViews.swift": ["{ Shared.copy(String(decoding: value, as: UTF8.self)) }"],
+        "App/SharingViews.swift": ["Button { Shared.copy(made.link.absoluteString) }"],
+        "App/ToolsViews.swift": ["use(password); dismiss() } else { Shared.copy(password) }"],
+        "Mac/App/DeskCommands.swift": ["free.map { Shared.copy($0.subtitle) }"],
+        "Mac/Main/ItemView.swift": ["{ done in Shared.copy(user); done() }", "allowed { Shared.copy(value)"],
+        "Mac/Plugins/TerminalNode.swift": ["getSelection(), !text.isEmpty else { return } Shared.copy(text)"],
+    ]
 
-    @Test func everyOtherCopyIsKnown() throws {
-        var found = 0
-        for folder in ["App", "Mac"] {
-            let files = try #require(FileManager.default.enumerator(at: Self.root.appending(path: folder), includingPropertiesForKeys: nil))
-            for case let file as URL in files where file.pathExtension == "swift" && !file.path.contains("/App/Phone/") {
-                let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { Self.bare(String($0)) }
-                for (at, line) in lines.enumerated() where line.contains("Shared.copy(") {
-                    found += 1
-                    // The question stands before the copy, on its line or on one just above.
-                    let before = lines[max(0, at - 2)..<at].joined() + line
-                    #expect(before.contains("model.secret{") || Self.plain.contains(where: line.contains), "\(file.lastPathComponent) copies without a question: \(line)")
-                }
+    /// Every file of the Mac app, by its name from `ios`.
+    private static func sources() throws -> [(name: String, text: String)] {
+        try ["App", "Mac", "Shared"].flatMap { folder in
+            let files = try #require(FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil))
+            return try files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && !$0.path.contains("/Phone/") }.map {
+                (String($0.standardizedFileURL.path.dropFirst(root.path.count + 1)), bare(try String(contentsOf: $0, encoding: .utf8)))
             }
         }
+    }
+
+    /// The question stands right before the copy: one of a neighbour does not count.
+    @Test func everyOtherCopyIsKnown() throws {
+        let copy = "Shared.copy(", asked = "model.secret{"
+        var found = 0
+        for (name, text) in try Self.sources() {
+            let known = (Self.plain[name] ?? []).map(Self.bare)
+            for one in known { #expect(text.components(separatedBy: one).count == 2, "\(name): not once: \(one)") }
+            let all = text.components(separatedBy: copy).count - 1, gated = text.components(separatedBy: asked + copy).count - 1
+            found += all
+            #expect(all == gated + known.count, "\(name) copies without a question")
+        }
         #expect(found > 10, "the source was not found")
+    }
+
+    /// Around `Shared.copy` nothing would be asked and nothing cleared in its time.
+    @Test func onlyOnePlaceWritesToTheClipboard() throws {
+        for (name, text) in try Self.sources() where name != "Mac/Platform/Platform.swift" {
+            let reads = text.replacingOccurrences(of: "NSPasteboard.general.string(forType:.string)", with: "")
+            for way in ["NSPasteboard", "UIPasteboard", ".copyable(", "onCopyCommand"] { #expect(!reads.contains(way), "\(name): \(way)") }
+            #expect(name == "Shared/Environment.swift" || !text.contains("Platform.copy("), "\(name): Platform.copy")
+        }
+    }
+
+    /// The two lines no test can run: who carries the rule of a trial version over.
+    @Test func thePlainRuleIsKeptBeforeItsSlotIsForgotten() throws {
+        let model = Self.bare(try Self.source("App/AppModel.swift")), shared = Self.bare(try Self.source("Shared/Environment.swift"))
+        #expect(model.contains("Shared.keepPlainRule(of:account,slot)}do{tryawaitvault?.signOut()"))
+        #expect(model.contains("Shared.keepPlainRule(of:old.account,old.slot)tryShared.forget(old.slot)"))
+        #expect(model.contains("awaittakeSecretRule()awaitreload()"))
+        #expect(shared.contains("keepPlainRule(of:account,slot)}tryforget(slot)"))
     }
 }
 #endif
