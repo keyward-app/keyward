@@ -44,6 +44,8 @@ final class AppModel {
     private(set) var hasPIN = false
     private(set) var syncedAt: Date?
     private(set) var biometricOn = false
+    /// The chip made no key for Touch ID: the person is asked whether to go on without it.
+    var chipRefused = false
     /// Opening the app asks for a face at once; locking it by hand does not.
     private(set) var asksOnOpen = true
     var offersBiometric = false
@@ -571,12 +573,13 @@ final class AppModel {
         await AutoFillIndex.update(items)
     }
 
-    func setBiometric(_ on: Bool) async {
+    func setBiometric(_ on: Bool, chipless: Bool = false) async {
         do {
             if on { try await Shared.confirmBiometry() }
-            try await vault?.setBiometric(on)
+            try await vault?.setBiometric(on, chipless: chipless)
+            Shared.defaults.set(chipless, forKey: Shared.key("biometricChipless"))
             keepBiometric(on)
-        } catch LAError.userCancel, LAError.systemCancel, LAError.appCancel {} catch { problem = describe(error) }
+        } catch VaultError.chipRefused { chipRefused = true } catch LAError.userCancel, LAError.systemCancel, LAError.appCancel {} catch { problem = describe(error) }
     }
 
     private func keepBiometric(_ on: Bool) {

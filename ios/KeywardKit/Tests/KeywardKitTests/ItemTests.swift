@@ -151,6 +151,10 @@ import Testing
         #expect(throws: CryptoError.macMismatch) { try lock.open(pin: "1234") }
     }
 
+    @Test(.enabled(if: SecureEnclave.isAvailable)) func aPINIsNotKeptWithoutTheChipThatRefused() {
+        #expect(throws: VaultError.chipRefused) { try PINLock(pin: "1234", key: key) { throw CryptoKitError.underlyingCoreCryptoError(error: -1) } }
+    }
+
     @Test func aPassphraseHasItsWordsItsSignAndOneDigit() {
         #expect(Generator.words.count == 7776)
         var options = Generator.Passphrase()

@@ -81,7 +81,7 @@ targets:
       - { path: App, excludes: [Phone, Info.plist, Keyward.entitlements] }
       - { path: Shared, excludes: [Phone] }
       - { path: Resources, excludes: [Fonts, InfoPlist.xcstrings] }
-      - { path: Mac, excludes: [Info.plist, Keyward.entitlements, Service.payload, Service.payload.*] }
+      - { path: Mac, excludes: [Info.plist, Keyward.entitlements, Service.payload, Service.payload.*, Service13.payload, Service13.payload.*] }
     dependencies:
       - package: KeywardKit
       - package: KeywardKit

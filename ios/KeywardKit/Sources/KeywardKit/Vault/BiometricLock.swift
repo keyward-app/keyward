@@ -13,7 +13,8 @@ import Security
 /// keychain is useless without it, to another program and on another Mac.
 ///
 /// An older Mac may have a sensor and no such chip for us. There the keychain alone keeps the key, to this app, and
-/// the app asks for the finger before it takes it: weaker, and the settings say so.
+/// the app asks for the finger before it takes it: weaker, and said so wherever it is turned on. The same where the chip is
+/// there and makes no key, but then only if the person chooses it.
 struct BiometricLock: Codable, Sendable {
     /// The chip's own sealed form of its key. Nil where there is no chip.
     private let chip: Data?
@@ -25,16 +26,17 @@ struct BiometricLock: Codable, Sendable {
 
     static var isAvailable: Bool { SecureEnclave.isAvailable }
 
-    init(_ data: Data) throws {
+    init(_ data: Data, chipless: Bool = false) throws {
         let context = LAContext()
-        guard Self.isAvailable else { try self.init(withoutChip: data, state: Self.fingers(context)); return }
+        guard Self.isAvailable, !chipless else { try self.init(withoutChip: data, state: Self.fingers(context)); return }
         try self.init(data, accessible: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, flags: [.privateKeyUsage, .biometryCurrentSet], state: Self.fingers(context))
     }
 
-    init(_ data: Data, accessible: CFString, flags: SecAccessControlCreateFlags, state: Data?) throws {
+    init(_ data: Data, accessible: CFString, flags: SecAccessControlCreateFlags, state: Data?,
+         make: (SecAccessControl) throws -> SecureEnclave.P256.KeyAgreement.PrivateKey = { try .init(accessControl: $0) }) throws {
         guard Self.isAvailable, let access = SecAccessControlCreateWithFlags(nil, accessible, flags, nil) else { throw VaultError.keychain(errSecUnimplemented) }
+        guard let key = try? make(access) else { throw VaultError.chipRefused }
         do {
-            let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
             // Only the public half of the chip's key is needed to seal: turning Touch ID on asks for no second touch.
             let once = P256.KeyAgreement.PrivateKey()
             chip = key.dataRepresentation

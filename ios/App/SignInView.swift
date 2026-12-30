@@ -379,6 +379,9 @@ struct BiometricOffer: View {
             Image(decorative: biometry.icon).font(.system(size: 48)).foregroundStyle(Theme.secret).frame(width: 104, height: 104).background(Theme.main, in: .circle).padding(.bottom, 4).accessibilityHidden(true)
             Text("Unlock with \(biometry.name)?").font(.kwLead.weight(.bold))
             Text("No need to type the master password every time.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            #if os(macOS)
+            if !Keychain.hasChip { Text.withoutChip.font(.kwSmall).fixedSize(horizontal: false, vertical: true) }
+            #endif
             Spacer(minLength: 0)
             PrimaryButton(title: "Turn on \(biometry.name)", icon: biometry.icon) {
                 Task { await model.setBiometric(true); dismiss() }

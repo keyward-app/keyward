@@ -31,8 +31,11 @@ extension View {
     }
 
     /// What every window and sheet begins with. The system would draw a ring around what has the focus.
-    func brand() -> some View {
-        font(.kwBody).foregroundStyle(Theme.text).buttonStyle(Quiet()).textFieldStyle(.plain).focusEffectDisabled().paletteTint().repainted()
+    func brand() -> some View { dressed().repainted() }
+
+    /// Without `repainted`, for what keeps its place when another palette is chosen.
+    func dressed() -> some View {
+        font(.kwBody).foregroundStyle(Theme.text).buttonStyle(Quiet()).textFieldStyle(.plain).focusEffectDisabled().paletteTint()
     }
 }
 

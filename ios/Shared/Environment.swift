@@ -158,6 +158,15 @@ enum Shared {
     }
 }
 
+#if os(macOS)
+extension Text {
+    /// Said wherever Touch ID goes without the chip (`BiometricLock`).
+    static var withoutChip: Text {
+        Text("Touch ID without the security chip: keyward asks for the finger itself and keeps the key in the keychain. Whoever knows the login password of this Mac can take the key out without a finger, from a backup too, and open your vault.")
+    }
+}
+#endif
+
 extension Failure {
     init(_ error: any Error) {
         switch error {
@@ -195,6 +204,7 @@ func describe(_ error: any Error) -> String {
     case VaultError.wrongPIN(let left): String(spoken: "Wrong PIN. Tries left: \(left)")
     case VaultError.pinWiped: String(spoken: "The PIN is erased. Use your master password.")
     case VaultError.keychain(errSecAuthFailed): String(spoken: "You were not recognised. Use your password or PIN.")
+    case VaultError.chipRefused: String(spoken: "The security chip did not make a key. Try once more. Your master password still opens the vault.")
     case VaultError.nameEmpty: String(spoken: "Give the item a name.")
     case VaultFile.Problem.needsPassword: String(spoken: "The file is locked. Type its password.")
     case VaultFile.Problem.wrongPassword: String(spoken: "This password does not open the file.")

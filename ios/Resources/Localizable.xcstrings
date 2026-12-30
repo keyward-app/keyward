@@ -921,12 +921,42 @@
         }
       }
     },
-    "This Mac gives keyward no chip to keep the key for Touch ID. keyward asks for the finger itself and keeps the key in the keychain, which is a weaker protection.": {
+    "Touch ID without the security chip: keyward asks for the finger itself and keeps the key in the keychain. Whoever knows the login password of this Mac can take the key out without a finger, from a backup too, and open your vault.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот Mac не даёт keyward чип, в котором хранился бы ключ для Touch ID. keyward сам спрашивает отпечаток и держит ключ в связке ключей: это более слабая защита."
+            "value": "Touch ID без чипа безопасности: keyward сам спрашивает отпечаток и держит ключ в связке ключей. Кто знает пароль входа в этот Mac, достанет ключ без отпечатка, в том числе из резервной копии, и откроет ваше хранилище."
+          }
+        }
+      }
+    },
+    "The security chip did not make a key for Touch ID": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чип безопасности не создал ключ для Touch ID"
+          }
+        }
+      }
+    },
+    "The security chip did not make a key. Try once more. Your master password still opens the vault.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чип безопасности не создал ключ. Попробуйте ещё раз. Мастер-пароль по-прежнему открывает хранилище."
+          }
+        }
+      }
+    },
+    "Turn on without the chip": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить без чипа"
           }
         }
       }

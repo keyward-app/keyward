@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -79,6 +80,12 @@ private let real = ProcessInfo.processInfo.environment["KW_REAL_KEYCHAIN"] != ni
         let lock = try JSONDecoder().decode(BiometricLock.self, from: made), silent = LAContext()
         silent.interactionNotAllowed = true
         #expect(throws: VaultError.self) { try lock.open(silent) }
+    }
+
+    @Test(.enabled(if: BiometricLock.isAvailable)) func aChipThatMakesNoKeyIsToldAndNotGoneRound() {
+        #expect(throws: VaultError.chipRefused) {
+            try BiometricLock(Data("key".utf8), accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, flags: .privateKeyUsage, state: Data("fingers".utf8)) { _ in throw CryptoKitError.underlyingCoreCryptoError(error: -1) }
+        }
     }
 
     @Test func aCancelledQuestionIsToldFromARefusal() {

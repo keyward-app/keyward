@@ -340,8 +340,8 @@ public actor Vault {
         self.key = key
     }
 
-    public func setBiometric(_ on: Bool) throws {
-        if on { try storage.keychain.set(unlocked(key).rawData(), for: "biometric", biometric: true) }
+    public func setBiometric(_ on: Bool, chipless: Bool = false) throws {
+        if on { try storage.keychain.set(unlocked(key).rawData(), for: "biometric", biometric: true, chipless: chipless) }
         else { try storage.keychain.remove("biometric") }
     }
 
