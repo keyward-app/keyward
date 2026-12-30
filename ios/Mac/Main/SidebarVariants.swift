@@ -397,6 +397,13 @@ private struct WordSidebar: View {
 
 // MARK: C
 
+/// The choice of C: the warm colour; the palettes without a hue have a warm colour like that of the tiles, so they take the accent.
+@MainActor private enum Pick {
+    private static var isPlain: Bool { [.mono, .graphite].contains(Look.shared.palette) }
+    static var ground: Color { isPlain ? Theme.accent : Theme.warm }
+    static var on: Color { isPlain ? Theme.accentOn : Theme.warmOn }
+}
+
 private struct TileSidebar: View {
     @Binding var edit: FolderEdit?
     @Binding var turningOff: PluginInfo?
@@ -433,8 +440,8 @@ private struct TileSidebar: View {
         } foot: {
             HStack(spacing: 2) {
                 row(.trash, counts.trash, icon: "trash")
-                PlaceButton(section: .settings, shape: .circle, chosen: desk.section == .settings, ground: Theme.warm) {
-                    Image(decorative: "gearshape").foregroundStyle(desk.section == .settings ? Theme.warmOn : Theme.dim).frame(width: 32, height: 32)
+                PlaceButton(section: .settings, shape: .circle, chosen: desk.section == .settings, ground: Pick.ground) {
+                    Image(decorative: "gearshape").foregroundStyle(desk.section == .settings ? Pick.on : Theme.dim).frame(width: 32, height: 32)
                 }
                 .help(Text("Settings")).accessibilityLabel(Text("Settings"))
                 LockButton()
@@ -448,11 +455,11 @@ private struct TileSidebar: View {
 
     private func tile(_ section: Desk.Section, _ count: Int, guessed: Bool = false) -> some View {
         let chosen = section == .safety ? desk.section.isSafety : desk.section == section
-        return PlaceButton(section: section, shape: .rect(cornerRadius: 18, style: .continuous), chosen: chosen, ground: Theme.warm, rest: Theme.cell) {
+        return PlaceButton(section: section, shape: .rect(cornerRadius: 18, style: .continuous), chosen: chosen, ground: Pick.ground, rest: Theme.cell) {
             VStack(alignment: .leading, spacing: 1) {
                 (guessed ? Text(verbatim: "≈") + Text(count, format: .number) : Text(count, format: .number)).font(.kwLead.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(chosen ? Theme.warmOn : count == 0 ? Theme.faint : Theme.text)
-                section.short.font(.kwSmall.weight(.medium)).lineLimit(1).minimumScaleFactor(0.9).foregroundStyle(chosen ? Theme.warmOn : Theme.dim)
+                    .foregroundStyle(chosen ? Pick.on : count == 0 ? Theme.faint : Theme.text)
+                section.short.font(.kwSmall.weight(.medium)).lineLimit(1).minimumScaleFactor(0.9).foregroundStyle(chosen ? Pick.on : Theme.dim)
             }
             .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         }
@@ -462,15 +469,15 @@ private struct TileSidebar: View {
 
     private func row(_ section: Desk.Section, _ count: Int, icon: String? = nil, name: String? = nil, level: PlaceLevel? = nil, isOff: Bool = false) -> some View {
         let chosen = desk.section == section
-        return PlaceButton(section: section, shape: .capsule, chosen: chosen, ground: Theme.warm) {
+        return PlaceButton(section: section, shape: .capsule, chosen: chosen, ground: Pick.ground) {
             HStack(spacing: 8) {
-                if let icon { Image(decorative: icon).foregroundStyle(chosen ? Theme.warmOn : Theme.dim).frame(width: 18) }
+                if let icon { Image(decorative: icon).foregroundStyle(chosen ? Pick.on : Theme.dim).frame(width: 18) }
                 (name.map { Text(verbatim: $0) } ?? section.short).fontWeight(chosen ? .medium : .regular).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if isOff { Text("Off").font(.kwSmall).foregroundStyle(chosen ? Theme.warmOn : Theme.dim) }
-                if let level { Sign(level: level, ink: chosen ? Theme.warmOn : nil) }
-                Count(count: count).foregroundStyle(chosen ? Theme.warmOn : Theme.dim)
+                if isOff { Text("Off").font(.kwSmall).foregroundStyle(chosen ? Pick.on : Theme.dim) }
+                if let level { Sign(level: level, ink: chosen ? Pick.on : nil) }
+                Count(count: count).foregroundStyle(chosen ? Pick.on : Theme.dim)
             }
-            .foregroundStyle(chosen ? Theme.warmOn : Theme.text).padding(.horizontal, 10).frame(height: 30)
+            .foregroundStyle(chosen ? Pick.on : Theme.text).padding(.horizontal, 10).frame(height: 30)
         }
     }
 }
@@ -493,9 +500,9 @@ struct SafetyFilter: View {
     }
 
     private func chip(_ section: Desk.Section, _ title: Text, _ count: Int, _ guessed: Bool) -> some View {
-        PlaceButton(section: section, shape: .capsule, chosen: desk.section == section, ground: SidebarVariant.chosen == .c ? Theme.warm : Theme.tint, rest: Theme.fill) {
+        PlaceButton(section: section, shape: .capsule, chosen: desk.section == section, ground: SidebarVariant.chosen == .c ? Pick.ground : Theme.tint, rest: Theme.fill) {
             HStack(spacing: 5) { title.font(.kwSecond.weight(.medium)); Count(count: count, guessed: guessed).opacity(0.7) }
-                .foregroundStyle(SidebarVariant.chosen == .c && desk.section == section ? Theme.warmOn : Theme.text).padding(.horizontal, 11).frame(height: 26)
+                .foregroundStyle(SidebarVariant.chosen == .c && desk.section == section ? Pick.on : Theme.text).padding(.horizontal, 11).frame(height: 26)
         }
     }
 }
