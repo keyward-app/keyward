@@ -90,7 +90,7 @@ private struct Finding: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: desk?.finds) {
-            guard let window = NSApp.mainWindow ?? NSApp.keyWindow, let frame = window.contentView?.superview, let field = Self.field(in: frame) else { return }
+            guard let window = NSApp.windows.first(where: MainWindow.isMain), let frame = window.contentView?.superview, let field = Self.field(in: frame) else { return }
             window.makeFirstResponder(field)
         }
     }
