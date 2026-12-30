@@ -1,7 +1,7 @@
 #if os(macOS)
 import KeywardKit
 
-/// The lists of the Security section, in the order of the sidebar.
+/// The lists of the Security section, the most serious first.
 public enum SecurityReason: String, CaseIterable, Sendable {
     case reused, duplicates, expired, expiring, old, weak
 
@@ -75,6 +75,12 @@ public struct SecurityBoard: Sendable {
 
     private func ids(_ reason: SecurityReason) -> [String] { (reason.kind.map(health.items(with:)) ?? health.weak).filter { items[$0] != nil } }
     public func count(_ reason: SecurityReason) -> Int { ids(reason).count }
+
+    /// Every item once, under the first of its reasons, so the counts of these add up to the items there are. Reasons without any are left out.
+    public var groups: [(reason: SecurityReason, items: [Item])] {
+        var seen = Set<String>()
+        return SecurityReason.allCases.map { reason in (reason, list(reason).filter { seen.insert($0.id).inserted }) }.filter { !$0.1.isEmpty }
+    }
 
     /// Items that are about one another stand together; the rest is by name.
     public func list(_ reason: SecurityReason) -> [Item] {

@@ -17,7 +17,7 @@ struct MainView: View {
         @Bindable var model = model
         @Bindable var desk = desk
         NavigationSplitView(columnVisibility: $columns) {
-            sidebar
+            Sidebar().navigationSplitViewColumnWidth(min: 226, ideal: 236, max: 300)
         } content: {
             middle.environment(\.opensBeside, true).navigationSplitViewColumnWidth(min: 290, ideal: 340, max: 480)
         } detail: {
@@ -32,15 +32,6 @@ struct MainView: View {
             if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry).frame(width: 400, height: 400).brand() }
         }
         .fullScreenCover(isPresented: Binding { model.showsRecoveryGate && !model.offersBiometric } set: { model.showsRecoveryGate = $0 }) { RecoveryGateView() }
-    }
-
-    @ViewBuilder private var sidebar: some View {
-        #if DEBUG
-        if let variant = SidebarVariant.chosen { SidebarChoice(variant: variant).navigationSplitViewColumnWidth(min: 226, ideal: 236, max: 300) }
-        else { Sidebar().navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300) }
-        #else
-        Sidebar().navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
-        #endif
     }
 
     @ViewBuilder private var middle: some View {

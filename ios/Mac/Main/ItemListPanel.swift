@@ -19,26 +19,30 @@ struct ItemListPanel: View {
 
     /// Under a filter the heading stays.
     private var title: Text {
-        #if DEBUG
-        if SidebarVariant.filters, desk.section.isSafety { return Desk.Section.safety.title }
-        #endif
-        return desk.section.title
+        desk.section.isSafety ? Desk.Section.safety.title : desk.section.title
     }
 
     @ViewBuilder private var empty: some View {
-        if !desk.query.isEmpty { Empty("Nothing found for “\(desk.query)”", scene: .nothing) }
+        if desk.section.isSafety {
+            VStack(spacing: 0) {
+                SafetyFilter().padding(.horizontal, 16).padding(.top, 8)
+                Group {
+                    if !desk.query.isEmpty { notFound } else if desk.safety.health != nil { Empty("Nothing needs attention", scene: .done) } else { ProgressView() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if !desk.query.isEmpty { notFound }
         else if desk.section == .all { Empty("The vault is empty", detail: Text("Add the first item with the plus button.")) }
         else { Empty("Nothing here") }
     }
 
+    private var notFound: some View { Empty("Nothing found for “\(desk.query)”", scene: .nothing) }
+
     private func rows(_ items: [Item]) -> some View {
         ScrollViewReader { scroll in
             List {
-                #if DEBUG
-                if SidebarVariant.filters, desk.section.isSafety { SafetyFilter().padding(.horizontal, 8).padding(.bottom, 6).listRowSeparator(.hidden).listRowBackground(Color.clear) }
-                #endif
+                if desk.section.isSafety { SafetyFilter().padding(.horizontal, 8).padding(.bottom, 6).listRowSeparator(.hidden).listRowBackground(Color.clear) }
                 if case .security(let reason) = desk.section { reason.note.text.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.bottom, 4).listRowSeparator(.hidden).listRowBackground(Color.clear) }
-                #if DEBUG
                 if desk.section == .safety {
                     let found = Set(items.map(\.id))
                     ForEach(desk.safety.board(model)?.groups ?? [], id: \.reason) { part in
@@ -50,9 +54,6 @@ struct ItemListPanel: View {
                         }
                     }
                 } else { sheet(items) }
-                #else
-                sheet(items)
-                #endif
             }
             .swipedList().contentMargins(.vertical, 6, for: .scrollContent)
             .onChange(of: desk.item) { _, id in if let id { scroll.scrollTo(id) } }

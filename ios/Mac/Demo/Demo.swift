@@ -4,7 +4,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoSidebar a|b|c` (a prototype: which sidebar), `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoSecrets <seconds of the pause>` (every show is confirmed), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
+/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoSecrets <seconds of the pause>` (every show is confirmed), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -19,8 +19,10 @@ enum Demo {
     static let takesHotKey = false
     static let showsAccess = false
     #endif
-    static let domain = "app.keyward.mac.demo"
-    static let folder = FileManager.default.temporaryDirectory.appending(path: "\(domain)-\(ProcessInfo.processInfo.processIdentifier)")
+    private static let family = "app.keyward.mac.demo"
+    /// Of this run alone: an open window follows its settings, so two demos over the same ones would repaint each other.
+    static let domain = "\(family)-\(ProcessInfo.processInfo.processIdentifier)"
+    static let folder = FileManager.default.temporaryDirectory.appending(path: domain)
 
     private static let keychains = Kept()
 
@@ -51,12 +53,24 @@ extension Demo {
     @MainActor static func prepare() {
         DemoHidden.begin()
         guard isOn, let defaults = UserDefaults(suiteName: domain) else { return }
+        sweep()
         defaults.removePersistentDomain(forName: domain)
         let asked = UserDefaults.standard
         defaults.set(true, forKey: "biometricOffered")
         // No answers of real servers in pictures of invented items.
         defaults.set(false, forKey: "icons")
         for (from, to) in [("demoLook", "appearance"), ("demoPalette", "palette")] { if let value = asked.string(forKey: from) { defaults.set(value, forKey: to) } }
+    }
+
+    /// The settings of demos that have ended. One that ends leaves its own to the next.
+    private static func sweep() {
+        let files = FileManager.default, folder = files.urls(for: .libraryDirectory, in: .userDomainMask)[0].appending(path: "Preferences")
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(family + "-") && name.hasSuffix(".plist") {
+            let one = String(name.dropLast(6))
+            guard let pid = pid_t(one.dropFirst(family.count + 1)), kill(pid, 0) != 0 else { continue }
+            UserDefaults.standard.removePersistentDomain(forName: one)
+            try? files.removeItem(at: folder.appending(path: name))
+        }
     }
 
     @MainActor static func open(_ model: AppModel, _ desk: Desk, _ filler: Filler) async {
@@ -205,7 +219,7 @@ extension Demo {
             NSGraphicsContext.current = context
             // Only what is in sight, on a plain ground instead of the glass.
             let seen = view.convert(view.bounds, to: nil).intersection(view.window?.contentLayoutRect ?? .infinite)
-            view.effectiveAppearance.performAsCurrentDrawingAppearance { (SidebarVariant.chosen == nil ? NSColor.windowBackgroundColor : NSColor(Theme.gutter)).setFill() }
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor(Theme.gutter).setFill() }
             seen.fill()
             NSBezierPath(rect: seen).addClip()
             part.draw(in: content.convert(content.bounds, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

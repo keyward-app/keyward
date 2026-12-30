@@ -13452,6 +13452,26 @@
           }
         }
       }
+    },
+    "Nothing needs attention": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не требует внимания"
+          }
+        }
+      }
+    },
+    "About %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Около %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor @Observable final class Desk {
     enum Section: Hashable { case all, favorites, codes, passkeys, files, safety, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
 
+    /// The arrows are the sidebar's then, and not the list's.
+    @ObservationIgnored var sidebarHasFocus = false
     var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
     var item: String?
@@ -62,14 +64,10 @@ import SwiftUI
         case .security(let reason):
             let list = safety.board(model)?.list(reason) ?? []
             return query.isEmpty ? list : list.filter { $0.matches(query) }
-        // All that needs a look, by its reasons.
+        // Every item that needs a look once, by its reasons.
         case .safety:
-            #if DEBUG
             let list = safety.board(model)?.groups.flatMap(\.items) ?? []
             return query.isEmpty ? list : list.filter { $0.matches(query) }
-            #else
-            return nil
-            #endif
         default: return nil
         }
         return (query.isEmpty ? all : all.filter { $0.matches(query) }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -119,8 +117,7 @@ extension Desk.Section {
         }
     }
 
-    var short: Text { if case .security(let reason) = self { reason.short.text } else { title } }
-
+    /// Of a row in the sidebar. The lists below the main places have none.
     var icon: String? {
         switch self {
         case .all: "square.3.layers.3d"
@@ -129,11 +126,9 @@ extension Desk.Section {
         case .passkeys: "person.badge.key"
         case .files: "paperclip"
         case .safety: "shield"
-        case .security(let reason): reason.icon
         case .trash: "trash"
         case .settings: "gearshape"
-        case .plugins: "plug"
-        case .place, .folders, .plugin: nil
+        case .security, .place, .folders, .plugins, .plugin: nil
         }
     }
 }

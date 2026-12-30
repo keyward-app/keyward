@@ -41,6 +41,14 @@ import Testing
         #expect(health.lines(for: "Weak").map(\.reason) == [.weak] && health.lines(for: "gone").isEmpty)
     }
 
+    @Test func anItemWithSeveralReasonsIsInTheWholeOnce() {
+        let twice = [login("Air", "c", "qwerty"), login("Zoo", "a", "qwerty"), login("Weak", "e", "abc123")], board = board(twice)
+        #expect(board.count(.reused) == 2 && board.count(.weak) == 3)
+        #expect(board.groups.map(\.reason) == [.reused, .weak] && board.groups.map { $0.items.map(\.id) } == [["Air", "Zoo"], ["Weak"]])
+        #expect(self.board(items).groups.flatMap(\.items).count == Set(SecurityReason.allCases.flatMap { self.board(items).list($0) }.map(\.id)).count)
+        #expect(self.board([]).groups.isEmpty)
+    }
+
     @Test func onlyTheWeakAreAnEstimate() { #expect(SecurityReason.allCases.filter(\.isEstimate) == [.weak]) }
 }
 #endif
