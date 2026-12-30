@@ -6,20 +6,22 @@ import Foundation
 public enum Observation {
     public protocol Observable {}
 
-    /// Every change is told twice: to who follows that very property, and to every view that holds something observed.
+    /// Every change is told twice: to who follows that very property, and to every view that holds something observed. The views are told
+    /// only of what somebody has read since they were told last: nobody shows the rest, and the time of the last touch changes with every
+    /// step of the wheel. Told once, they are all to be drawn, so nothing is lost until one of them has been and has read it again.
     public struct ObservationRegistrar: Sendable {
         private let followers = Followers()
 
         public init() {}
 
         public func access<Subject: Observable, Member>(_: Subject, keyPath: KeyPath<Subject, Member>) {
+            followers.read(keyPath)
             guard Thread.isMainThread else { return }
             Reading.now?.note(followers, keyPath)
         }
 
         public func willSet<Subject: Observable, Member>(_: Subject, keyPath: KeyPath<Subject, Member>) {
-            followers.tell(keyPath)
-            Pulse.shared.beat()
+            if followers.tell(keyPath) { Pulse.shared.beat() }
         }
 
         public func didSet<Subject: Observable, Member>(_: Subject, keyPath _: KeyPath<Subject, Member>) {}
@@ -65,6 +67,9 @@ public enum Observation {
     fileprivate final class Followers: @unchecked Sendable {
         private let lock = NSLock()
         private var readings: [AnyKeyPath: [ObjectIdentifier: Reading]] = [:]
+        private var seen: Set<AnyKeyPath> = []
+
+        func read(_ key: AnyKeyPath) { lock.withLock { _ = seen.insert(key) } }
 
         func add(_ reading: Reading, _ key: AnyKeyPath) -> Bool {
             lock.withLock { readings[key, default: [:]].updateValue(reading, forKey: ObjectIdentifier(reading)) == nil }
@@ -72,9 +77,11 @@ public enum Observation {
 
         func drop(_ reading: Reading, _ key: AnyKeyPath) { lock.withLock { _ = readings[key]?.removeValue(forKey: ObjectIdentifier(reading)) } }
 
-        func tell(_ key: AnyKeyPath) {
-            let all = lock.withLock { readings.removeValue(forKey: key) }
+        /// True when it has been read since the last change of it.
+        func tell(_ key: AnyKeyPath) -> Bool {
+            let (all, wasSeen) = lock.withLock { (readings.removeValue(forKey: key), seen.remove(key) != nil) }
             all?.values.forEach { $0.fire() }
+            return wasSeen
         }
     }
 }

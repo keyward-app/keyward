@@ -67,7 +67,8 @@ final class AppModel {
     /// Some account was signed out by time before the first screen.
     private var leftAtLaunch = false
     /// The last touch or typed letter.
-    private var usedAt = Date.now
+    /// Changes with every key, click and step of the wheel, and nothing shows it.
+    @ObservationIgnored private var usedAt = Date.now
     var joined: String?
     /// The address the account that has just left is signed in with from now on.
     var movedTo: String?
