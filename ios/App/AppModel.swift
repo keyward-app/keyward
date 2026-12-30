@@ -34,7 +34,9 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var files = ItemFiles(model: self)
     private(set) var account: Account?
     /// What the server holds, with the moves it has not confirmed yet already made.
-    private(set) var snapshot: Snapshot?
+    private(set) var snapshot: Snapshot? { didSet { version += 1 } }
+    /// Another for every snapshot.
+    @ObservationIgnored private(set) var version = 0
     enum Move { case folder(String?), vault(Snapshot.Named?), name(String), trash, restore, erase }
     private var moves: [(number: Int, item: String, move: Move)] = []
     private var moveCount = 0

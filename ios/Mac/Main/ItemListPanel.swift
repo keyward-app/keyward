@@ -7,7 +7,6 @@ import SwiftUI
 struct ItemListPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(Desk.self) private var desk
-    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         @Bindable var desk = desk
@@ -63,31 +62,33 @@ struct ItemListPanel: View {
 
     private func sheet(_ items: [Item]) -> some View {
         ForEach(items) { item in
-            ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
-                withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
-            }
+            ListRow(item: item, version: model.version, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id, model: model, desk: desk)
         }
     }
 }
 
-private struct ListRow: View {
+/// The list makes every row of it, and not only those in sight, so a step of the selection is to draw two of them and not a thousand.
+private struct ListRow: View, Equatable {
     let item: Item
+    /// Of the snapshot the item is from: it is another item only with another snapshot.
+    let version: Int
     let chosen, first, last: Bool
-    let action: () -> Void
-    @Environment(AppModel.self) private var model
+    /// For what is done here. Nothing of theirs is shown, so the row does not follow them.
+    let model: AppModel
+    let desk: Desk
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var asking: (() -> Void)?
-    @State private var copied = Copied()
+
+    /// SwiftUI asks this by itself. `.equatable()` would hide the ground and the insets of the row from the list.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.item.id == b.item.id && a.version == b.version && (a.chosen, a.first, a.last) == (b.chosen, b.first, b.last) && a.model === b.model && a.desk === b.desk
+    }
 
     var body: some View {
         HStack(spacing: 4) {
             ItemRow(item: item).contentShape(.rect)
             // The most frequent action, without opening the item.
-            if item.kind == .login, item.canViewPassword {
-                Button { if item.needsReprompt { asking = copy } else { copy() } } label: {
-                    Image(decorative: copied.on ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle)
-                }
-                .buttonStyle(Press()).help(Text("Copy password")).accessibilityLabel(Text(copied.on ? "Copied" : "Copy password")).accessibilityValue(Text(verbatim: item.name))
-            }
+            if item.kind == .login, item.canViewPassword { CopyPassword(item: item, model: model, asking: $asking) }
         }
         .contentShape(.rect).onTapGesture(perform: action)
         .onDrag {
@@ -103,6 +104,23 @@ private struct ListRow: View {
         .accessibilityElement(children: .contain).accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton).accessibilityAction(.default, action)
         .swipedRow(first: first, last: last, chosen: chosen, cut: 68)
         .asksPassword($asking)
+    }
+
+    private func action() { withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id } }
+}
+
+private struct CopyPassword: View {
+    let item: Item
+    let model: AppModel
+    @Binding var asking: (() -> Void)?
+    @State private var copied = Copied()
+    private let watching = Watching()
+
+    var body: some View {
+        Button { if item.needsReprompt { asking = copy } else { copy() } } label: {
+            Image(decorative: copied.on ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)).foregroundStyle(Theme.dim).frame(width: 32, height: 32).hovers(in: .circle).contentShape(.circle)
+        }
+        .buttonStyle(Press()).help(Text("Copy password")).accessibilityLabel(Text(copied.on ? "Copied" : "Copy password")).accessibilityValue(Text(verbatim: item.name))
     }
 
     private func copy() {
