@@ -11241,6 +11241,16 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все"
+          }
+        }
+      }
+    },
     "Folded": {
       "localizations": {
         "ru": {
@@ -13439,6 +13449,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Эти браузеры подключила другая установка: %@. Её записи для них сохранятся в ~/.keyward/backup."
+          }
+        }
+      }
+    },
+    "Nothing needs attention": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ничего не требует внимания"
+          }
+        }
+      }
+    },
+    "About %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Около %lld"
           }
         }
       }

@@ -17,7 +17,7 @@ struct MainView: View {
         @Bindable var model = model
         @Bindable var desk = desk
         NavigationSplitView(columnVisibility: $columns) {
-            Sidebar().navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
+            Sidebar().navigationSplitViewColumnWidth(min: 226, ideal: 236, max: 300)
         } content: {
             middle.environment(\.opensBeside, true).navigationSplitViewColumnWidth(min: 290, ideal: 340, max: 480)
         } detail: {

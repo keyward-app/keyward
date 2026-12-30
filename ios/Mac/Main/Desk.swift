@@ -4,8 +4,10 @@ import SwiftUI
 
 /// What the window shows. One for the app, so that the menu bar can turn to it too.
 @MainActor @Observable final class Desk {
-    enum Section: Hashable { case all, favorites, codes, passkeys, files, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
+    enum Section: Hashable { case all, favorites, codes, passkeys, files, safety, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
 
+    /// The arrows are the sidebar's then, and not the list's.
+    @ObservationIgnored var sidebarHasFocus = false
     var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
     var item: String?
@@ -62,6 +64,10 @@ import SwiftUI
         case .security(let reason):
             let list = safety.board(model)?.list(reason) ?? []
             return query.isEmpty ? list : list.filter { $0.matches(query) }
+        // Every item that needs a look once, by its reasons.
+        case .safety:
+            let list = safety.board(model)?.groups.flatMap(\.items) ?? []
+            return query.isEmpty ? list : list.filter { $0.matches(query) }
         default: return nil
         }
         return (query.isEmpty ? all : all.filter { $0.matches(query) }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -85,6 +91,13 @@ extension Desk.Section {
 
     var plugin: String? { if case .plugin(let id) = self { id } else { nil } }
 
+    var isSafety: Bool {
+        switch self {
+        case .safety, .security: true
+        default: false
+        }
+    }
+
     var title: Text {
         switch self {
         case .all: Text("All items")
@@ -92,6 +105,7 @@ extension Desk.Section {
         case .codes: Text("Codes")
         case .passkeys: Text("Passkeys")
         case .files: Text("Files")
+        case .safety: Text("Security")
         case .security(let reason): reason.title.text
         case .place(let place): place.title
         case .folders: Text("Folders")
@@ -103,8 +117,7 @@ extension Desk.Section {
         }
     }
 
-    var short: Text { if case .security(let reason) = self { reason.short.text } else { title } }
-
+    /// Of a row in the sidebar. The lists below the main places have none.
     var icon: String? {
         switch self {
         case .all: "square.3.layers.3d"
@@ -112,11 +125,10 @@ extension Desk.Section {
         case .codes: "clock"
         case .passkeys: "person.badge.key"
         case .files: "paperclip"
-        case .security(let reason): reason.icon
+        case .safety: "shield"
         case .trash: "trash"
         case .settings: "gearshape"
-        case .plugins: "plug"
-        case .place, .folders, .plugin: nil
+        case .security, .place, .folders, .plugins, .plugin: nil
         }
     }
 }

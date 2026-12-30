@@ -19,8 +19,10 @@ enum Demo {
     static let takesHotKey = false
     static let showsAccess = false
     #endif
-    static let domain = "app.keyward.mac.demo"
-    static let folder = FileManager.default.temporaryDirectory.appending(path: "\(domain)-\(ProcessInfo.processInfo.processIdentifier)")
+    private static let family = "app.keyward.mac.demo"
+    /// Of this run alone: an open window follows its settings, so two demos over the same ones would repaint each other.
+    static let domain = "\(family)-\(ProcessInfo.processInfo.processIdentifier)"
+    static let folder = FileManager.default.temporaryDirectory.appending(path: domain)
 
     private static let keychains = Kept()
 
@@ -51,12 +53,24 @@ extension Demo {
     @MainActor static func prepare() {
         DemoHidden.begin()
         guard isOn, let defaults = UserDefaults(suiteName: domain) else { return }
+        sweep()
         defaults.removePersistentDomain(forName: domain)
         let asked = UserDefaults.standard
         defaults.set(true, forKey: "biometricOffered")
         // No answers of real servers in pictures of invented items.
         defaults.set(false, forKey: "icons")
         for (from, to) in [("demoLook", "appearance"), ("demoPalette", "palette")] { if let value = asked.string(forKey: from) { defaults.set(value, forKey: to) } }
+    }
+
+    /// The settings of demos that have ended. One that ends leaves its own to the next.
+    private static func sweep() {
+        let files = FileManager.default, folder = files.urls(for: .libraryDirectory, in: .userDomainMask)[0].appending(path: "Preferences")
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(family + "-") && name.hasSuffix(".plist") {
+            let one = String(name.dropLast(6))
+            guard let pid = pid_t(one.dropFirst(family.count + 1)), kill(pid, 0) != 0 else { continue }
+            UserDefaults.standard.removePersistentDomain(forName: one)
+            try? files.removeItem(at: folder.appending(path: name))
+        }
     }
 
     @MainActor static func open(_ model: AppModel, _ desk: Desk, _ filler: Filler) async {
@@ -79,7 +93,7 @@ extension Demo {
             if asked.object(forKey: "demoSecrets") != nil { try? await model.write { try await $0.setSecretRule(SecretRule(isOn: true, pause: asked.integer(forKey: "demoSecrets")).stored) } }
             if what == "locked" { await model.lockByHand() } else {
                 let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites,
-                                                         "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]
+                                                         "safety": .safety, "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
                 if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name.hasPrefix(name) }?.id }
@@ -205,7 +219,7 @@ extension Demo {
             NSGraphicsContext.current = context
             // Only what is in sight, on a plain ground instead of the glass.
             let seen = view.convert(view.bounds, to: nil).intersection(view.window?.contentLayoutRect ?? .infinite)
-            view.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.setFill() }
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor(Theme.gutter).setFill() }
             seen.fill()
             NSBezierPath(rect: seen).addClip()
             part.draw(in: content.convert(content.bounds, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

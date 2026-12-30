@@ -13,29 +13,59 @@ struct ItemListPanel: View {
         @Bindable var desk = desk
         let items = desk.items(model) ?? []
         Group { if items.isEmpty { empty.frame(maxWidth: .infinity, maxHeight: .infinity) } else { rows(items) } }
-            .page().barTitle(desk.section.title).searchable(text: $desk.query, prompt: "Name, login or site")
+            .page().barTitle(title).searchable(text: $desk.query, prompt: "Name, login or site")
             .bar { NewItemMenu(place: desk.section.place ?? .all, new: $desk.new) }
     }
 
+    /// Under a filter the heading stays.
+    private var title: Text {
+        desk.section.isSafety ? Desk.Section.safety.title : desk.section.title
+    }
+
     @ViewBuilder private var empty: some View {
-        if !desk.query.isEmpty { Empty("Nothing found for “\(desk.query)”", scene: .nothing) }
+        if desk.section.isSafety {
+            VStack(spacing: 0) {
+                SafetyFilter().padding(.horizontal, 16).padding(.top, 8)
+                Group {
+                    if !desk.query.isEmpty { notFound } else if desk.safety.health != nil { Empty("Nothing needs attention", scene: .done) } else { ProgressView() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if !desk.query.isEmpty { notFound }
         else if desk.section == .all { Empty("The vault is empty", detail: Text("Add the first item with the plus button.")) }
         else { Empty("Nothing here") }
     }
 
+    private var notFound: some View { Empty("Nothing found for “\(desk.query)”", scene: .nothing) }
+
     private func rows(_ items: [Item]) -> some View {
         ScrollViewReader { scroll in
             List {
+                if desk.section.isSafety { SafetyFilter().padding(.horizontal, 8).padding(.bottom, 6).listRowSeparator(.hidden).listRowBackground(Color.clear) }
                 if case .security(let reason) = desk.section { reason.note.text.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.bottom, 4).listRowSeparator(.hidden).listRowBackground(Color.clear) }
-                ForEach(items) { item in
-                    ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
-                        withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
+                if desk.section == .safety {
+                    let found = Set(items.map(\.id))
+                    ForEach(desk.safety.board(model)?.groups ?? [], id: \.reason) { part in
+                        let own = part.items.filter { found.contains($0.id) }
+                        if !own.isEmpty {
+                            part.reason.short.text.font(.kwSmall.weight(.semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, 8).padding(.top, 8).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                            sheet(own)
+                        }
                     }
-                }
+                } else { sheet(items) }
             }
             .swipedList().contentMargins(.vertical, 6, for: .scrollContent)
             .onChange(of: desk.item) { _, id in if let id { scroll.scrollTo(id) } }
             .refreshable { await model.sync() }
+        }
+    }
+
+    private func sheet(_ items: [Item]) -> some View {
+        ForEach(items) { item in
+            ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
+                withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
+            }
         }
     }
 }
