@@ -1213,9 +1213,9 @@ impl keyward_ui::Ui for HashicorpPlugin {
                 let a: EntryArg = arg(payload)?;
                 let shares: Vec<String> = form.iter().filter(|(id, _)| id.starts_with("share")).map(|(_, v)| v.clone()).filter(|v| !v.is_empty()).collect();
                 let f = Form { name: String::new(), entry_id: Some(a.entry_id.clone()), addr: field("addr"), unseal_fields: shares, role_id: field("role_id"), secret_id: form.get("secret_id").cloned().unwrap_or_default(), namespace: field("namespace") };
-                store::connect(host, &f).await?;
+                let left_behind = store::connect(host, &f).await?;
                 store::set_active(host, &a.entry_id)?;
-                Ok(Reply { close_dialog: true, refresh: true, toast: Some(k("hc.connected")), ..Reply::go(conn_route(&a.entry_id)) })
+                Ok(Reply { close_dialog: true, refresh: true, toast: Some(k(if left_behind { "hc.connectedSharesAgain" } else { "hc.connected" })), ..Reply::go(conn_route(&a.entry_id)) })
             }
             "unseal_stored" => {
                 let s = broker::unseal(host, &[]).await?;

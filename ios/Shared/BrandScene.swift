@@ -99,7 +99,7 @@ struct Empty: View {
         ContentUnavailableView {
             VStack(spacing: 20) {
                 BrandScene(name: scene)
-                title.font(.title2.weight(.bold))
+                title.font(.kwLead.weight(.bold))
             }
         } description: { detail }
     }

@@ -43,6 +43,11 @@ pub enum Trust {
     /// ours, but anything the person runs can run it, so it gets its own,
     /// narrower list.
     Cli,
+    /// The native Mac app (`app.keyward.mac`): it keeps a vault of its own and
+    /// comes here for the plugins and a lock. Never for an item or its value,
+    /// so its list is short. A build another process may attach to
+    /// (`get-task-allow`) is not this role: whoever attaches speaks for it.
+    Mac,
     /// The signature belongs to somebody else, is ad hoc, or is not there at
     /// all.
     Alien,
@@ -124,6 +129,7 @@ impl Peer {
             Self::Socket { trust: Trust::App, .. } => "ours, the application",
             Self::Socket { trust: Trust::Cli, .. } => "ours, the CLI",
             Self::Socket { trust: Trust::Bridge, .. } => "ours, the passkey bridge",
+            Self::Socket { trust: Trust::Mac, .. } => "ours, the Mac app",
             Self::Socket { trust: Trust::Alien, .. } => "alien",
             Self::Socket { trust: Trust::Unknown, .. } => "nothing to check with",
             Self::Builtin => "a built-in plugin",
@@ -139,6 +145,13 @@ impl Peer {
 /// looked for: at start-up.
 pub fn init() {
     imp::init();
+}
+
+/// Whether this very program is one a daemon with the same certificate gives a
+/// role to. A refused program asks it to know whose fault that is: its own
+/// signature's (a wrong identifier, `get-task-allow`) or an old daemon's.
+pub fn own_role() -> Trust {
+    imp::own_role()
 }
 
 /// Whose signature the program at the other end of the socket carries. The
@@ -290,6 +303,12 @@ mod imp {
     /// `kSecCSSigningInformation`: asking the system for the signing
     /// certificates.
     const SIGNING_INFO: u32 = 1 << 1;
+    /// `kSecCSDynamicInformation`: what the kernel says of the running code.
+    const DYNAMIC_INFO: u32 = 1 << 3;
+    /// `CS_VALID` and `CS_RUNTIME` of the kernel's code signing flags.
+    const VALID_AND_HARDENED: i64 = 0x1 | 0x1_0000;
+    /// `CS_DEBUGGED`: a debugger has been in it.
+    const DEBUGGED: i64 = 0x1000_0000;
     /// `kCFStringEncodingUTF8`.
     const UTF8: u32 = 0x0800_0100;
 
@@ -338,12 +357,15 @@ mod imp {
     const ON_SCREEN: u32 = (1 << 0) | (1 << 4);
     /// `kCFNumberSInt32Type`.
     const NUMBER_I32: i32 = 3;
+    /// `kCFNumberSInt64Type`.
+    const NUMBER_I64: i32 = 4;
 
     #[link(name = "Security", kind = "framework")]
     extern "C" {
         static kSecGuestAttributeAudit: CFTypeRef;
         static kSecGuestAttributePid: CFTypeRef;
         static kSecCodeInfoCertificates: CFTypeRef;
+        static kSecCodeInfoStatus: CFTypeRef;
         fn SecCodeCopySelf(flags: u32, code: *mut CFTypeRef) -> OSStatus;
         fn SecCodeCopySigningInformation(
             code: CFTypeRef,
@@ -395,11 +417,26 @@ mod imp {
     static BRIDGE: OnceLock<Option<Requirement>> = OnceLock::new();
     static APP: OnceLock<Option<Requirement>> = OnceLock::new();
     static CLI: OnceLock<Option<Requirement>> = OnceLock::new();
+    static MAC: OnceLock<Option<Requirement>> = OnceLock::new();
 
     /// The signing identifiers of our programs (`scripts/signing.sh`).
     const BRIDGE_ID: &str = "me.loper.passkey-host";
     const APP_ID: &str = "me.loper";
     const CLI_ID: &str = "me.loper.cli";
+    const MAC_ID: &str = "app.keyward.mac";
+
+    /// The Mac app: the root, its identifier, and no right for another process
+    /// to attach to it.
+    fn mac_requirement(root: &str) -> String {
+        format!("{root} and identifier \"{MAC_ID}\" and !(entitlement[\"com.apple.security.get-task-allow\"] exists)")
+    }
+
+    /// The very certificate this program is signed with. The root alone would
+    /// do for one that is its own root; the root of what Apple issues is that
+    /// of every developer, any of whom may write our identifier into a program.
+    fn same_certificate(root: &str, leaf: &str) -> String {
+        format!("certificate root = H\"{root}\" and certificate leaf = H\"{leaf}\"")
+    }
 
     pub fn init() {
         let _ = requirement();
@@ -408,7 +445,7 @@ mod imp {
     fn requirement() -> Option<&'static Requirement> {
         REQUIREMENT
             .get_or_init(|| {
-                let Some(hash) = own_anchor() else {
+                let Some((root, leaf)) = own_certificates() else {
                     tracing::warn!(
                         "the daemon is not signed, so there is nothing to check a peer with; \
                          passwords go out on biometrics alone. \
@@ -416,10 +453,9 @@ mod imp {
                     );
                     return None;
                 };
-                // The root of the chain, not a name and not an identifier:
-                // anyone can forge a name with a certificate of their own,
-                // while the root is what "the same identity" means.
-                let text = format!("certificate root = H\"{hash}\"");
+                // Certificates, not a name and not an identifier: anyone can
+                // forge a name with a certificate of their own.
+                let text = same_certificate(&root, &leaf);
                 // The bridge: the same root plus its own identifier. The
                 // identifier alone proves nothing (anyone can sign anything
                 // with it); together with the root it can only be ours.
@@ -427,6 +463,7 @@ mod imp {
                 let _ = BRIDGE.set(create(&bridge));
                 let _ = APP.set(create(&format!("{text} and identifier \"{APP_ID}\"")));
                 let _ = CLI.set(create(&format!("{text} and identifier \"{CLI_ID}\"")));
+                let _ = MAC.set(create(&mac_requirement(&text)));
                 match create(&text) {
                     Some(req) => {
                         tracing::info!(requirement = %text, "the lock on the socket: passwords to our own only");
@@ -456,12 +493,36 @@ mod imp {
             Trust::App
         } else if is(&CLI) {
             Trust::Cli
+        } else if is(&MAC) && guest(token).is_some_and(|code| is_hardened(&code)) {
+            Trust::Mac
         } else {
             // Signed by us, but none of the programs the daemon knows: a role
-            // nobody gave it is no role at all.
-            tracing::warn!(pid = token.pid(), "a program with our signature but an unknown identifier was refused");
+            // nobody gave it is no role at all. A debuggable Mac app ends here
+            // too.
+            tracing::warn!(pid = token.pid(), "a program with our signature but an unknown identifier, or open to a debugger or to foreign libraries, was refused");
             Trust::Alien
         }
+    }
+
+    pub fn own_role() -> Trust {
+        if requirement().is_none() {
+            return Trust::Unknown;
+        }
+        let mut me: CFTypeRef = std::ptr::null();
+        // SAFETY: the result is checked and owned (the Copy rule).
+        if unsafe { SecCodeCopySelf(DEFAULT_FLAGS, &mut me) } != 0 || me.is_null() {
+            return Trust::Alien;
+        }
+        let me = Owned(me);
+        for (cell, role) in [(&BRIDGE, Trust::Bridge), (&APP, Trust::App), (&CLI, Trust::Cli), (&MAC, Trust::Mac)] {
+            if let Some(req) = cell.get().and_then(Option::as_ref) {
+                // SAFETY: both objects are alive and only read.
+                if unsafe { SecCodeCheckValidity(me.0, DEFAULT_FLAGS, req.0) } == 0 && (role != Trust::Mac || is_hardened(&me)) {
+                    return role;
+                }
+            }
+        }
+        Trust::Alien
     }
 
     /// The path to a process's binary, for the log.
@@ -480,23 +541,48 @@ mod imp {
         String::from_utf8(buf).ok()
     }
 
-    /// The SHA-1 of the root certificate of our own signature.
+    /// Whether the kernel runs this code with the hardened runtime: no foreign
+    /// library is loaded into it and no `DYLD_` variable heard. The word is the
+    /// kernel's about the process, not the file's about itself. No answer is a
+    /// no.
+    fn is_hardened(code: &Owned) -> bool {
+        // SAFETY: the code is alive; the dictionary is owned, the number in it
+        // borrowed by the Get rule.
+        unsafe {
+            let mut info: CFTypeRef = std::ptr::null();
+            if SecCodeCopySigningInformation(code.0, DYNAMIC_INFO, &mut info) != 0 || info.is_null() {
+                return false;
+            }
+            let info = Owned(info);
+            let status = CFDictionaryGetValue(info.0, kSecCodeInfoStatus);
+            let mut flags: i64 = 0;
+            !status.is_null()
+                && CFNumberGetValue(status, NUMBER_I64, std::ptr::addr_of_mut!(flags).cast()) != 0
+                && flags & VALID_AND_HARDENED == VALID_AND_HARDENED
+                && flags & DEBUGGED == 0
+        }
+    }
+
+    fn own_certificates() -> Option<(String, String)> {
+        let mut me: CFTypeRef = std::ptr::null();
+        // SAFETY: the result is checked and owned (the Copy rule).
+        if unsafe { SecCodeCopySelf(DEFAULT_FLAGS, &mut me) } != 0 || me.is_null() {
+            return None;
+        }
+        certificates(&Owned(me))
+    }
+
+    /// The SHA-1 of the root and of the leaf certificate of a signature.
     ///
     /// `None` means there is no signature (the linker's ad hoc signature
     /// carries no certificates), and then there is nothing to compare a peer
     /// against.
-    fn own_anchor() -> Option<String> {
+    fn certificates(code: &Owned) -> Option<(String, String)> {
         // SAFETY: every pointer is checked for null; objects from the Copy
         // rule are wrapped in `Owned`, those from the Get rule are not.
         unsafe {
-            let mut me: CFTypeRef = std::ptr::null();
-            if SecCodeCopySelf(DEFAULT_FLAGS, &mut me) != 0 || me.is_null() {
-                return None;
-            }
-            let me = Owned(me);
-
             let mut info: CFTypeRef = std::ptr::null();
-            if SecCodeCopySigningInformation(me.0, SIGNING_INFO, &mut info) != 0 || info.is_null() {
+            if SecCodeCopySigningInformation(code.0, SIGNING_INFO, &mut info) != 0 || info.is_null() {
                 return None;
             }
             let info = Owned(info);
@@ -511,12 +597,17 @@ mod imp {
             }
             // The last in the chain is the root. For a self-signed identity it
             // is also the leaf: a chain of one certificate.
-            let root = CFArrayGetValueAtIndex(certs, count - 1);
-            if root.is_null() {
-                return None;
-            }
+            Some((sha1_of(CFArrayGetValueAtIndex(certs, count - 1))?, sha1_of(CFArrayGetValueAtIndex(certs, 0))?))
+        }
+    }
 
-            let der = Owned(SecCertificateCopyData(root));
+    fn sha1_of(certificate: CFTypeRef) -> Option<String> {
+        if certificate.is_null() {
+            return None;
+        }
+        // SAFETY: the certificate is alive, its data is owned and checked.
+        unsafe {
+            let der = Owned(SecCertificateCopyData(certificate));
             if der.0.is_null() {
                 return None;
             }
@@ -587,18 +678,100 @@ mod imp {
         }
     }
 
-    fn matches_pid(pid: i32, req: &Requirement) -> bool {
-        // SAFETY: as in `matches`.
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[link(name = "Security", kind = "framework")]
+        extern "C" {
+            fn SecStaticCodeCreateWithPath(path: CFTypeRef, flags: u32, code: *mut CFTypeRef) -> OSStatus;
+            fn SecStaticCodeCheckValidity(code: CFTypeRef, flags: u32, requirement: CFTypeRef) -> OSStatus;
+        }
+        #[link(name = "CoreFoundation", kind = "framework")]
+        extern "C" {
+            fn CFURLCreateFromFileSystemRepresentation(allocator: CFTypeRef, path: *const u8, len: isize, is_dir: u8) -> CFTypeRef;
+        }
+
+        fn file(path: &str) -> Owned {
+            // SAFETY: the path outlives the call, the results are owned.
+            unsafe {
+                let url = Owned(CFURLCreateFromFileSystemRepresentation(std::ptr::null(), path.as_ptr(), path.len() as isize, 0));
+                let mut code: CFTypeRef = std::ptr::null();
+                assert_eq!(SecStaticCodeCreateWithPath(url.0, DEFAULT_FLAGS, &mut code), 0);
+                Owned(code)
+            }
+        }
+        fn is(code: &Owned, text: &str) -> bool {
+            let req = create(text).expect("the requirement parses");
+            // SAFETY: both objects are alive.
+            unsafe { SecStaticCodeCheckValidity(code.0, DEFAULT_FLAGS, req.0) == 0 }
+        }
+
+        #[test]
+        fn the_mac_requirement_parses() {
+            let sha = "ab".repeat(20);
+            assert!(create(&mac_requirement(&same_certificate(&sha, &sha))).is_some());
+        }
+
+        /// A program signed by somebody with the same issuer has our root and
+        /// not our leaf.
+        #[test]
+        fn a_common_root_is_not_the_same_certificate() {
+            let code = file("/bin/ls");
+            let (root, leaf) = certificates(&code).unwrap();
+            assert_ne!(root, leaf, "a chain of an issuer");
+            assert!(is(&code, &format!("certificate root = H\"{root}\"")), "what the check used to be");
+            assert!(is(&code, &same_certificate(&root, &leaf)));
+            assert!(!is(&code, &same_certificate(&root, &"ab".repeat(20))));
+            assert!(!is(&code, &same_certificate(&root, &root)));
+        }
+
+        /// The tests are signed by the linker alone, without the runtime.
+        #[test]
+        fn a_program_without_the_hardened_runtime_is_seen() {
+            let mut me: CFTypeRef = std::ptr::null();
+            // SAFETY: the result is owned.
+            assert_eq!(unsafe { SecCodeCopySelf(DEFAULT_FLAGS, &mut me) }, 0);
+            assert!(!is_hardened(&Owned(me)));
+        }
+
+        /// By hand, with the pid of a program whose signature has the flag and
+        /// of one that has not: `KW_PIDS="1 2" cargo test -p keyward-core hardened_live -- --ignored --nocapture`.
+        #[test]
+        #[ignore]
+        fn hardened_live() {
+            for pid in std::env::var("KW_PIDS").unwrap().split_whitespace() {
+                println!("{pid}: {}", guest_of_pid(pid.parse().unwrap()).is_some_and(|c| is_hardened(&c)));
+            }
+        }
+    }
+
+    fn guest_of_pid(pid: i32) -> Option<Owned> {
+        // SAFETY: the number is owned and checked, the key belongs to the system.
         unsafe {
-            if kSecGuestAttributePid.is_null() {
-                return false;
-            }
             let number = Owned(CFNumberCreate(std::ptr::null(), NUMBER_I32, std::ptr::addr_of!(pid).cast()));
-            if number.0.is_null() {
-                return false;
-            }
-            let keys = [kSecGuestAttributePid];
-            let values = [number.0];
+            guest_by(kSecGuestAttributePid, &number)
+        }
+    }
+
+    /// The code the kernel runs for this token.
+    fn guest(token: &AuditToken) -> Option<Owned> {
+        // SAFETY: the bytes are the token's own and copied, the key belongs to
+        // the system.
+        unsafe {
+            let data = Owned(CFDataCreate(std::ptr::null(), token.0.as_ptr().cast(), std::mem::size_of_val(&token.0) as isize));
+            guest_by(kSecGuestAttributeAudit, &data)
+        }
+    }
+
+    fn guest_by(key: CFTypeRef, value: &Owned) -> Option<Owned> {
+        if key.is_null() || value.0.is_null() {
+            return None;
+        }
+        // SAFETY: the dictionary is built out of live objects, and every
+        // result is checked for null and for a return code.
+        unsafe {
+            let (keys, values) = ([key], [value.0]);
             let attrs = Owned(CFDictionaryCreate(
                 std::ptr::null(),
                 keys.as_ptr(),
@@ -608,15 +781,31 @@ mod imp {
                 std::ptr::addr_of!(kCFTypeDictionaryValueCallBacks),
             ));
             if attrs.0.is_null() {
-                return false;
+                return None;
             }
             let mut guest: CFTypeRef = std::ptr::null();
-            if SecCodeCopyGuestWithAttributes(std::ptr::null(), attrs.0, DEFAULT_FLAGS, &mut guest) != 0 || guest.is_null() {
-                return false;
-            }
-            let guest = Owned(guest);
-            SecCodeCheckValidity(guest.0, DEFAULT_FLAGS, req.0) == 0
+            // The host is `NULL`: the system's root of trust.
+            let said = SecCodeCopyGuestWithAttributes(std::ptr::null(), attrs.0, DEFAULT_FLAGS, &mut guest);
+            (said == 0 && !guest.is_null()).then(|| Owned(guest))
         }
+    }
+
+    /// Does the process satisfy the requirement?
+    ///
+    /// Any refusal from the system — the process died, there is no code, the
+    /// signature did not check out — is a "no" rather than a panic: the daemon
+    /// is obliged to outlive its peer.
+    fn satisfies(guest: Option<Owned>, req: &Requirement) -> bool {
+        // SAFETY: both objects are alive and only read.
+        guest.is_some_and(|code| unsafe { SecCodeCheckValidity(code.0, DEFAULT_FLAGS, req.0) } == 0)
+    }
+
+    fn matches_pid(pid: i32, req: &Requirement) -> bool {
+        satisfies(guest_of_pid(pid), req)
+    }
+
+    fn matches(token: &AuditToken, req: &Requirement) -> bool {
+        satisfies(guest(token), req)
     }
 
     fn create(text: &str) -> Option<Requirement> {
@@ -640,50 +829,6 @@ mod imp {
             Some(Requirement(req))
         }
     }
-
-    /// Does the process satisfy the requirement?
-    ///
-    /// Any refusal from the system — the process died, there is no code, the
-    /// signature did not check out — is a "no" rather than a panic: the daemon
-    /// is obliged to outlive its peer.
-    fn matches(token: &AuditToken, req: &Requirement) -> bool {
-        // SAFETY: the dictionary is built out of our own objects, and every
-        // result is checked for null and for a return code.
-        unsafe {
-            if kSecGuestAttributeAudit.is_null() {
-                return false;
-            }
-            let data = Owned(CFDataCreate(std::ptr::null(), token.0.as_ptr().cast(), std::mem::size_of_val(&token.0) as isize));
-            if data.0.is_null() {
-                return false;
-            }
-
-            let keys = [kSecGuestAttributeAudit];
-            let values = [data.0];
-            let attrs = Owned(CFDictionaryCreate(
-                std::ptr::null(),
-                keys.as_ptr(),
-                values.as_ptr(),
-                1,
-                std::ptr::addr_of!(kCFTypeDictionaryKeyCallBacks),
-                std::ptr::addr_of!(kCFTypeDictionaryValueCallBacks),
-            ));
-            if attrs.0.is_null() {
-                return false;
-            }
-
-            let mut guest: CFTypeRef = std::ptr::null();
-            // The host is `NULL`: the system's root of trust.
-            if SecCodeCopyGuestWithAttributes(std::ptr::null(), attrs.0, DEFAULT_FLAGS, &mut guest) != 0
-                || guest.is_null()
-            {
-                return false;
-            }
-            let guest = Owned(guest);
-
-            SecCodeCheckValidity(guest.0, DEFAULT_FLAGS, req.0) == 0
-        }
-    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -695,6 +840,10 @@ mod imp {
     }
 
     pub fn trust(_token: &AuditToken) -> Trust {
+        Trust::Unknown
+    }
+
+    pub fn own_role() -> Trust {
         Trust::Unknown
     }
 

@@ -1,6 +1,5 @@
 import KeywardKit
 import SwiftUI
-import UIKit
 
 /// Files on their way to the server and off it. Lives with the app, not with a screen: leaving the item does not stop them.
 /// One at a time: every one of them rewrites the item.
@@ -31,7 +30,7 @@ import UIKit
     @ObservationIgnored private var sources: [UUID: (source: Source, vault: Vault)] = [:]
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var tail: Task<Void, Never>?
-    @ObservationIgnored private var awake = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored private let awake = StayAwake()
     @ObservationIgnored private unowned let model: AppModel
 
     init(model: AppModel) { self.model = model }
@@ -93,16 +92,8 @@ import UIKit
     }
 
     private func start(_ id: UUID) {
-        if awake == .invalid {
-            awake = UIApplication.shared.beginBackgroundTask { [weak self] in self?.rest() }
-        }
+        awake.begin()
         tasks[id] = queue { [self] in await send(id) }
-    }
-
-    private func rest() {
-        guard awake != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(awake)
-        awake = .invalid
     }
 
     @discardableResult private func queue(_ work: @escaping () async -> Void) -> Task<Void, Never> {
@@ -139,7 +130,7 @@ import UIKit
         } catch {
             change(id) { $0.state = .failed(describeAttachmentError(error, title: String(spoken: "The file was not added"))) }
             tasks[id] = nil
-            if tasks.isEmpty { rest() }
+            if tasks.isEmpty { awake.end() }
         }
     }
 
@@ -152,6 +143,6 @@ import UIKit
         sources.removeValue(forKey: id)?.source.done()
         tasks[id] = nil
         uploads.removeAll { $0.id == id }
-        if tasks.isEmpty { rest() }
+        if tasks.isEmpty { awake.end() }
     }
 }

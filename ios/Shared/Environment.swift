@@ -1,7 +1,10 @@
 import AuthenticationServices
+#if os(macOS)
+import KeywardDesk
+#endif
 import KeywardKit
 import LocalAuthentication
-import UIKit
+import SwiftUI
 
 enum Shared {
     static let group = "group.app.keyward.ios"
@@ -10,19 +13,32 @@ enum Shared {
     /// A free personal team cannot sign an app group, so when the container is
     /// absent we fall back to this app's own sandbox — the vault still works,
     /// only AutoFill (which needs the shared container) does not.
-    static let hasGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+    static let hasGroup = Platform.container != nil
 
     static var base: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        Platform.container ?? Platform.home
     }
 
     /// Every account has a slot: its own directory, keychain service and settings.
     /// The first one is unnamed, as it was when there was only one.
     static func storage(_ slot: String) -> VaultStorage {
         VaultStorage(directory: base.appending(path: slot.isEmpty ? "vault" : "vault-\(slot)"),
-                     keychain: Keychain(service: slot.isEmpty ? "app.keyward" : "app.keyward.\(slot)", accessGroup: hasGroup ? group : nil))
+                     keychain: Platform.keychain(slot), rules: rules(slot))
     }
+
+    /// The Mac alone asks before every show and copy. The false vault is not written about outside its own copy.
+    private static func rules(_ slot: String) -> RuleBook? {
+        #if os(macOS)
+        guard slot != Wipe.decoy else { return nil }
+        // Something else in its place is not "nothing there".
+        let list = RuleBook.Place { defaults.object(forKey: ruleBook).map { $0 as? Data ?? Data() } } set: { defaults.set($0, forKey: ruleBook) }
+        return RuleBook(list: list, witness: .init { try Platform.keychain("guard").get("rules") } set: { try Platform.keychain("guard").set($0, for: "rules") })
+        #else
+        return nil
+        #endif
+    }
+
+    private static let ruleBook = "ruleBook"
 
     /// The account in use, in the app and in AutoFill.
     static var storage: VaultStorage { storage(slot) }
@@ -42,7 +58,7 @@ enum Shared {
 
     static func forget(_ slot: String) throws {
         try storage(slot).forget()
-        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations", "signsOut", "usedAt"] { defaults.removeObject(forKey: key(name, slot)) }
+        for name in ["biometric", "biometricOffered", "opened", "space", "lockSeconds", "syncedAt", "organizations", "signsOut", "usedAt", "secretRule"] { defaults.removeObject(forKey: key(name, slot)) }
     }
 
     /// Below zero: only when the app closes. Unnamed is the choice made before accounts had their own.
@@ -84,12 +100,20 @@ enum Shared {
     static func signOutByTime(_ slot: String) throws {
         let account = try storage(slot).account()
         let seconds = lockSeconds(slot)
+        if let account { keepPlainRule(of: account, slot) }
         try forget(slot)
         slots.removeAll { $0 == slot }
         if self.slot == slot { self.slot = slots.first ?? "" }
         guard let account else { return }
         returning = returning.filter { $0.id != account.id || $0.server != account.server }
             + [Returning(id: account.id, email: account.email, server: account.server, lockSeconds: seconds)]
+    }
+
+    /// Before the slot is forgotten: a setting of a trial version whose vault was not opened since. The rule of any other is in the book already.
+    static func keepPlainRule(of account: Account, _ slot: String) {
+        #if os(macOS)
+        PlainRules(defaults).keep(key("secretRule", slot), of: account)
+        #endif
     }
 
     static func welcomeBack(_ account: Account, _ slot: String) {
@@ -100,10 +124,12 @@ enum Shared {
     }
 
     /// Without the app group a suite named after it silently drops every write.
-    static var defaults: UserDefaults { hasGroup ? UserDefaults(suiteName: group)! : .standard }
-    static func eraseDefaults() {
-        let language = Language.current
-        defaults.removePersistentDomain(forName: hasGroup ? group : Bundle.main.bundleIdentifier!)
+    static var defaults: UserDefaults { Platform.domain == Bundle.main.bundleIdentifier ? .standard : UserDefaults(suiteName: Platform.domain)! }
+    /// `signedOut`: the last account left by itself. A wipe leaves nothing at all.
+    static func eraseDefaults(signedOut: Bool = false) {
+        let language = Language.current, kept = signedOut ? ["keptRules", ruleBook].map { ($0, defaults.object(forKey: $0)) } : []
+        defaults.removePersistentDomain(forName: Platform.domain)
+        for (name, value) in kept where value != nil { defaults.set(value, forKey: name) }
         language.use()
     }
 
@@ -140,12 +166,18 @@ enum Shared {
     /// Stays on this device unless the user shares it, and wipes itself.
     @MainActor static func copy(_ text: String) {
         let seconds = defaults.object(forKey: "clipboardSeconds") as? Double ?? 30
-        var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: !defaults.bool(forKey: "clipboardShared")]
-        if seconds > 0 { options[.expirationDate] = Date.now.addingTimeInterval(seconds) }
-        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: options)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Platform.copy(text, for: seconds, shared: defaults.bool(forKey: "clipboardShared"))
     }
 }
+
+#if os(macOS)
+extension Text {
+    /// Said wherever Touch ID goes without the chip (`BiometricLock`).
+    static var withoutChip: Text {
+        Text("Touch ID without the security chip: keyward asks for the finger itself and keeps the key in the keychain. Whoever knows the login password of this Mac can take the key out without a finger, from a backup too, and open your vault.")
+    }
+}
+#endif
 
 extension Failure {
     init(_ error: any Error) {
@@ -184,6 +216,7 @@ func describe(_ error: any Error) -> String {
     case VaultError.wrongPIN(let left): String(spoken: "Wrong PIN. Tries left: \(left)")
     case VaultError.pinWiped: String(spoken: "The PIN is erased. Use your master password.")
     case VaultError.keychain(errSecAuthFailed): String(spoken: "You were not recognised. Use your password or PIN.")
+    case VaultError.chipRefused: String(spoken: "The security chip did not make a key. Try once more. Your master password still opens the vault.")
     case VaultError.nameEmpty: String(spoken: "Give the item a name.")
     case VaultFile.Problem.needsPassword: String(spoken: "The file is locked. Type its password.")
     case VaultFile.Problem.wrongPassword: String(spoken: "This password does not open the file.")
@@ -198,6 +231,11 @@ func describe(_ error: any Error) -> String {
     case SharingError.alreadyIn: String(spoken: "You are already in this organization.")
     case SharingError.changedKeys(let email): String(spoken: "The server gives other keys for \(email) than before. Nothing is shared with them: someone may pretend to be them.")
     case SharingError.damagedItems: String(spoken: "Some items do not open, so the keys cannot be changed.")
+    case SSHKey.Problem.empty: String(spoken: "Paste a private key or choose its file.")
+    case SSHKey.Problem.isPublic: String(spoken: "This is a public key. The private one is needed: it begins with BEGIN … PRIVATE KEY.")
+    case SSHKey.Problem.hasPassphrase: String(spoken: "This key is under a passphrase, and keyward cannot open such keys yet. Take the passphrase off a copy of the file with ssh-keygen -p, import the copy and delete it.")
+    case SSHKey.Problem.damaged: String(spoken: "The key is damaged or not whole. Copy all of it, with the first and the last line.")
+    case SSHKey.Problem.unsupported: String(spoken: "This is not a private key that keyward reads: OpenSSH or RSA in PEM is needed.")
     case PasskeyError.wrongSite: String(spoken: "This passkey belongs to another site.")
     default: error.localizedDescription
     }

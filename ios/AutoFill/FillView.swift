@@ -22,7 +22,7 @@ struct FillView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).page()
             .spokenTitle("keyward").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } } }
         }
         .paletteTint()
         .task {
@@ -200,7 +200,7 @@ struct ItemLine: View {
             if let brand = item.brand { BrandLogo(brand: brand) } else { Monogram(name: item.label.title, icon: item.kind == .login ? nil : item.kind.icon) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.name).fontWeight(.medium).lineLimit(1)
-                if !detail.isEmpty { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if !detail.isEmpty { Text(verbatim: detail).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()
         }

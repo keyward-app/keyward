@@ -18,11 +18,11 @@ struct OrganizationsView: View {
                             Monogram(name: organization.name)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: organization.name).lineLimit(1)
-                                Text("Items: \(model.contents(of: organization).items)").font(.footnote).foregroundStyle(.secondary)
+                                Text("Items: \(model.contents(of: organization).items)").font(.kwSmall).foregroundStyle(.secondary)
                             }
                         }
                     }
-                    .swipeActions(allowsFullSwipe: false) {
+                    .rowActions(allowsFullSwipe: false) {
                         if organization.isOwned { Button("Delete", image: .trash) { deleting = organization }.tint(Theme.danger) }
                     }
                 }
@@ -74,12 +74,12 @@ private struct OrganizationItems: View {
             if !trashed.isEmpty { Section { ForEach(trashed) { row($0) } } header: { Text("In the trash") } }
         }
         .overlay { if items.isEmpty { Empty("Nothing here") } }
-        .page().navigationTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
+        .page().barTitle(Text(title)).navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Name, login or site")
         .refreshable { await model.sync() }
     }
 
-    private func row(_ item: Item) -> some View { ItemRowLink(item: item).badge(held?(item) ?? 0) }
+    private func row(_ item: Item) -> some View { ItemRowLink(item: item).counted(held?(item) ?? 0) }
 }
 
 /// Only where there is something to move and somewhere to move it.
@@ -126,7 +126,7 @@ private struct MoveItemsView: View {
                 if target.isEmpty { Text("The other members will no longer see these items.") } else { Text("Everyone with access to that vault will see these items.") }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             Section {
                 ForEach(items) { item in
@@ -141,7 +141,10 @@ private struct MoveItemsView: View {
         .page().spokenTitle("Move items").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(busy).refused(refusal)
         .interactiveDismissDisabled(busy)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Move: \(chosen.count)", icon: "arrow.right", busy: busy) { move(items.map(\.id).filter(chosen.contains), places.first { $0.id == target }) }
+            PrimaryButton(title: "Move: \(chosen.count)", icon: "arrow.right", busy: busy) {
+                let ids = items.map(\.id).filter(chosen.contains), place = places.first { $0.id == target }
+                model.handing(to: place?.collection) { move(ids, place) }
+            }
                 .disabled(chosen.isEmpty).padding(.horizontal, 16).padding(.bottom, 8)
         }
         .onAppear { chosen = Set(items.map(\.id)) }
@@ -152,8 +155,8 @@ private struct MoveItemsView: View {
             Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
-                if item.isTrashed { Text("In the trash").font(.footnote).foregroundStyle(.secondary) }
-                else if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if item.isTrashed { Text("In the trash").font(.kwSmall).foregroundStyle(.secondary) }
+                else if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }
@@ -193,16 +196,16 @@ private struct NewOrganization: View {
                     if model.account?.server.kind == .bitwarden { Text("The server sees this name. The items inside are encrypted.") }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Create", busy: busy, action: create)
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(typed.isEmpty)
+                        .bare().disabled(typed.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("New organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
             .onAppear { typing = true }
         }
         .interactiveDismissDisabled(busy)
@@ -236,11 +239,11 @@ private struct DeleteOrganization: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: organization.name, size: 56)
-                        Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        Text(verbatim: organization.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                         Text("Everything in it is deleted for all its members, past the trash. This cannot be undone.")
-                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .font(.kwSecond).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 Section {
                     ContentCount(organization: organization)
@@ -251,16 +254,16 @@ private struct DeleteOrganization: View {
                     if asksCode { TextField("Two-step code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad).disabled(busy) }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: "Delete for good", icon: "trash", busy: busy, destructive: true, action: delete)
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(password.isEmpty || asksCode && code.isEmpty)
+                        .bare().disabled(password.isEmpty || asksCode && code.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Delete the organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         .interactiveDismissDisabled(busy)
     }

@@ -96,7 +96,7 @@ private struct FakeBackend: Backend {
     /// An open vault, as one device sees it.
     private func device(_ work: (Vault) async throws -> Void) async throws {
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let expiry = Data(#"{"exp":4102444800}"#.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         try storage.keychain.set(JSONEncoder().encode(Tokens(access: "a.\(expiry).c", refresh: "r")), for: "tokens")
         let account = Account(id: "u", email: "e", server: .us, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
@@ -228,7 +228,7 @@ private struct FakeBackend: Backend {
 
     private func falseVault(_ work: (Vault, VaultStorage) async throws -> Void) async throws {
         let id = UUID().uuidString
-        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
         let model = Account(id: "u", email: "e", server: .eu, kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
         do { try await work(Vault.createLocal(storage: storage, like: model, email: "Me@x.org", password: "1470"), storage) } catch { try storage.forget(); throw error }
         try storage.forget()
@@ -238,6 +238,19 @@ private struct FakeBackend: Backend {
         let vault = try Vault(storage: storage, account: #require(try storage.account()))
         try await vault.unlock(password: password)
         return vault
+    }
+
+    @Test func aFalseVaultAnswersAsIfTheServerWereAway() async throws {
+        try await falseVault { vault, _ in
+            let away = APIError.unreachable("")
+            await #expect(throws: away) { try await vault.purge(password: "1470") }
+            await #expect(throws: APIError.badPassword) { try await vault.purge(password: "0000") }
+            await #expect(throws: away) { try await vault.requestEmailChange(to: "new@x.org", password: "1470") }
+            await #expect(throws: away) { try await vault.changeEmail(to: "new@x.org", code: "1", password: "1470") }
+            await #expect(throws: away) { try await vault.createOrganization("Band", collection: "General") }
+            await #expect(throws: away) { try await vault.deleteCollection("c", in: "o") }
+            #expect(await vault.isUnlocked)
+        }
     }
 
     @Test func aFalseVaultKeepsItsWritesWithoutAServer() async throws {
@@ -297,6 +310,45 @@ private struct FakeBackend: Backend {
             _ = try await reopened(storage, "2581")
             await #expect(throws: APIError.badPassword) { try await reopened(storage, "1470") }
         }
+    }
+
+    #if DEBUG
+    @Test func theDemoHasAllThatScreensShow() async throws {
+        let id = UUID().uuidString
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
+        defer { try? storage.forget() }
+        let file = """
+        {"folders":[{"id":"f","name":"Home"}],"items":[
+        {"type":1,"name":"Mail","folderId":"f","login":{"username":"a","password":"p"}},
+        {"type":2,"name":"Old"},{"type":1,"name":"Shop","login":{"username":"team"}}]}
+        """
+        let vault = try await Vault.createDemo(storage: storage, email: "a@example.com", password: "demo", file: Data(file.utf8), files: ["Mail": [("scan.pdf", 1200)]],
+                                               organization: "Studio", collection: "Common", shared: ["Shop"], trashed: ["Old"])
+        await vault.lock()
+        try await vault.unlock(password: "demo")
+        let snapshot = try await vault.snapshot()
+        func item(_ name: String) throws -> Item { try #require(snapshot.items.first { $0.name == name }) }
+        #expect(snapshot.items.count == 3 && snapshot.folders.map(\.name) == ["Home"])
+        #expect(try item("Mail").attachments.map(\.fileName) == ["scan.pdf"])
+        #expect(try item("Mail").folderID == snapshot.folders[0].id)
+        #expect(try item("Old").isTrashed)
+        #expect(snapshot.organizations.map(\.name) == ["Studio"] && snapshot.collections.map(\.name) == ["Common"])
+        #expect(try item("Shop").collectionIDs == [snapshot.collections[0].id] && item("Shop").organizationID == snapshot.organizations[0].id)
+    }
+    #endif
+
+    /// Without a zone the screens could not read it, and the day of an item looked unlike that of a real vault.
+    @Test func aLocalVaultWritesWholeDates() async throws {
+        let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), keychain: .inMemory())
+        defer { try? storage.forget() }
+        let account = try Account(id: "", email: "a@example.com", server: Server(selfHosted: "https://vault.example.com"), kdf: .pbkdf2(iterations: 600_000), protectedKey: "", privateKey: nil)
+        let vault = try await Vault.createLocal(storage: storage, like: account, email: "a@example.com", password: "1234")
+        var draft = ItemDraft(new: .note)
+        draft.name = "Note"
+        try await vault.save(draft)
+        let changed = try #require(try await vault.snapshot().items.first?.changed)
+        let date = try Date(changed, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        #expect(abs(date.timeIntervalSinceNow) < 60)
     }
 
     @Test func aRealVaultTakesNoCopies() async throws {

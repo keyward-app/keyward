@@ -179,7 +179,7 @@ async fn plugin_catalog(refresh: bool) -> Result<Vec<serde_json::Value>, String>
 /// point at a typo without a trip to the daemon.
 #[tauri::command]
 async fn plugin_sources(set: Option<Vec<String>>) -> Result<Vec<String>, String> {
-    match ask(Request::PluginSources { set }).await? {
+    match ask(Request::PluginSources { set, was: None }).await? {
         Response::PluginSources { sources } => Ok(sources),
         Response::Error { message } => Err(humanize(&message)),
         other => Err(format!("an unexpected answer from the daemon: {other:?}")),
@@ -252,7 +252,7 @@ async fn plugin_remove(id: String) -> Result<(), String> {
 /// plugin asks for.
 #[tauri::command]
 async fn plugin_enable(id: String, on: bool) -> Result<(), String> {
-    match ask(Request::PluginEnable { id, on }).await? {
+    match ask(Request::PluginEnable { id, on, agreed: None }).await? {
         // The daemon answers with a fresh list; the shell will re-read it
         // itself anyway, so all that matters here is that it is done.
         Response::Plugins { .. } | Response::Done => Ok(()),

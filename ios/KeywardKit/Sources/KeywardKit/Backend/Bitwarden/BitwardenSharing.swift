@@ -121,18 +121,34 @@ extension BitwardenContents: SharingContents {
         if mine?["organizationUserId"].text == id { _ = try await call("POST", ["organizations", organizationID, "leave"], nil) } else { try await expel(id, from: organizationID, call) }
     }
 
+    func createCollection(_ name: String, in organizationID: String, _ call: Call) async throws {
+        let mine = raw["profile"]["organizations"].array.first { $0["id"].text == organizationID }
+        // Newer servers refuse a collection that nobody manages.
+        let users: [JSON] = mine?["organizationUserId"].text.map { [["id": .string($0), "readOnly": false, "hidePasswords": false, "manage": true]] } ?? []
+        _ = try await call("POST", ["organizations", organizationID, "collections"],
+                           ["name": .string(ring.base(organizationID: organizationID).seal(name)), "groups": [], "users": .array(users)])
+    }
+
+    /// The server replaces everyone's access with what comes along, so what is there goes back as it came.
+    func renameCollection(_ id: String, to name: String, in organizationID: String, _ call: Call) async throws {
+        let path = ["organizations", organizationID, "collections", id], now = try await call("GET", path + ["details"], nil)
+        guard case .array = now["users"], case .array = now["groups"] else { throw APIError.unreadable }
+        _ = try await call("PUT", path, ["name": .string(ring.base(organizationID: organizationID).seal(name)), "externalId": now["externalId"],
+                                         "groups": now["groups"], "users": now["users"]])
+    }
+
+    func deleteCollection(_ id: String, in organizationID: String, _ call: Call) async throws {
+        _ = try await call("DELETE", ["organizations", organizationID, "collections", id], nil)
+    }
+
     /// The organization has one key, and these servers have no way to change it.
     func staleCollection(in organizationID: String) -> String? { nil }
 }
 
 /// The five words Bitwarden shows in the settings of an account. The same as `crates/vault/src/fingerprint.rs`.
 enum Fingerprint {
-    private static let words: [String] = {
-        let url = Bundle.module.url(forResource: "eff_large_wordlist", withExtension: "txt")!
-        return try! String(contentsOf: url, encoding: .utf8).split(separator: "\n").map { String($0.split(separator: "\t")[1]) }
-    }()
-
     static func phrase(userID: String, publicKey: Data) throws -> String {
+        let words = Generator.words
         precondition(words.count == 7776, "the word list is damaged")
         var number = HKDF<SHA256>.expand(pseudoRandomKey: Data(SHA256.hash(data: publicKey)), info: Data(userID.utf8), outputByteCount: 32).withUnsafeBytes { [UInt8]($0) }
         return (0..<5).map { _ in

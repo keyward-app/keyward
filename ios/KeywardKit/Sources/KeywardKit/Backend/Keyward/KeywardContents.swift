@@ -63,6 +63,7 @@ struct KeywardContents: VaultContents {
         let stored = raw["items"].array
         let items = stored.compactMap { raw in raw["vault_id"].text.flatMap { vaults[$0] }.flatMap { Item(keyward: raw, in: $0) } }
         let shared = vaults.values.filter { !$0.isPersonal }
+        let managed = Set(raw["orgs"].array.filter { ["owner", "admin"].contains($0["role"].text) }.compactMap { $0["id"].text })
         return Snapshot(
             items: items,
             folders: raw["folders"].array.compactMap { folder in
@@ -72,13 +73,14 @@ struct KeywardContents: VaultContents {
                              readOnly: vault.readOnly, collectionID: vault.isPersonal ? nil : vault.id)
             },
             collections: shared.compactMap { vault in
-                name(vault.sealedName, vault.key).map { .init(id: vault.id, name: $0, organizationID: vault.organizationID, readOnly: vault.readOnly) }
+                name(vault.sealedName, vault.key).map { .init(id: vault.id, name: $0, organizationID: vault.organizationID, readOnly: vault.readOnly,
+                                                                  isDeletable: managed.contains(vault.organizationID)) }
             },
             organizations: raw["orgs"].array.compactMap { organization in
                 guard let id = organization["id"].text, !organization["is_personal"].flag,
                       let name = name(organization["name_enc"].text, organizationKeys[id]) else { return nil }
                 return .init(id: id, name: name, organizationID: nil, readOnly: false, isOwned: organization["role"].text == "owner",
-                             isManaged: ["owner", "admin"].contains(organization["role"].text))
+                             isManaged: managed.contains(id), makesCollections: managed.contains(id))
             },
             unreadable: stored.count - items.count, foldersAreShared: true)
     }

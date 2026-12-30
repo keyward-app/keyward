@@ -160,13 +160,13 @@ struct KeePassSheet: View {
             Group {
                 if let file = session.file { KeePassList(name: session.name, file: file, path: $path) } else { KeePassUnlock(session: session) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { model.closeKeePass() } } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Close") { model.closeKeePass() } } }
         }
     }
 }
 
 private struct KeePassUnlock: View {
-    let session: KeePassSession
+    @Bindable var session: KeePassSession
     @State private var password = ""
     @State private var keyFile: (name: String, data: Data)?
     @State private var choosing = false
@@ -180,8 +180,8 @@ private struct KeePassUnlock: View {
         VStack(spacing: 16) {
             VStack(spacing: 10) {
                 Monogram(name: session.name, icon: "lock.doc", size: 96, main: true)
-                Text(verbatim: session.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).truncationMode(.middle)
-                Text("Read only").font(.footnote).foregroundStyle(.secondary)
+                Text(verbatim: session.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2).truncationMode(.middle)
+                Text("Read only").font(.kwSmall).foregroundStyle(.secondary)
             }
             .padding(.top, 12)
             Field(title: "Password", text: $password, secret: true, wrong: failure != nil).refused(refusals)
@@ -209,7 +209,7 @@ private struct KeePassUnlock: View {
             HStack(spacing: 12) {
                 Image(decorative: "key.horizontal").foregroundStyle(Theme.accent).frame(width: 26)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Key file").font(.footnote).foregroundStyle(.secondary)
+                    Text("Key file").font(.kwSmall).foregroundStyle(.secondary)
                     Text(verbatim: keyFile.name).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 0)
@@ -269,20 +269,12 @@ private struct KeePassList: View {
             if !listing.trash.isEmpty { Section("Recycle bin") { rows(listing.trash) } }
         }
         .listSectionSpacing(.compact).page().navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        .barTitle(name: name, note: "Read only").alwaysSearchable($query)
         .overlay {
             if file.entries.isEmpty {
                 Empty("This file has no entries")
             } else if listing.sections.isEmpty, listing.trash.isEmpty {
                 Empty("Nothing found for “\(query)”", scene: .nothing)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(verbatim: name).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text("Read only").font(.caption2).foregroundStyle(.secondary)
-                }
             }
         }
         .navigationDestination(for: KdbxEntry.self) { KeePassEntryView(file: file, entry: $0) }
@@ -302,7 +294,7 @@ private struct KeePassList: View {
                     Monogram(name: entry.title ?? "")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: entry.title ?? String(spoken: "Untitled")).lineLimit(1)
-                        if let user = entry.username, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                        if let user = entry.username, !user.isEmpty { Text(verbatim: user).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }
                 .frame(minHeight: 44)
@@ -314,6 +306,7 @@ private struct KeePassList: View {
 private struct KeePassEntryView: View {
     let file: KdbxFile
     let entry: KdbxEntry
+    @Environment(AppModel.self) private var model
     @State private var totp: TOTP?
     @State private var totpBroken = false
     @State private var notes: String?
@@ -332,8 +325,8 @@ private struct KeePassEntryView: View {
         VStack(spacing: 20) {
             VStack(spacing: 10) {
                 Monogram(name: entry.title ?? "", size: 96, main: true)
-                Text(verbatim: entry.title ?? String(spoken: "Untitled")).font(.title.weight(.bold)).multilineTextAlignment(.center)
-                if !entry.group.isEmpty { Text(verbatim: entry.group).font(.subheadline).foregroundStyle(.secondary) }
+                Text(verbatim: entry.title ?? String(spoken: "Untitled")).font(.kwLarge.weight(.bold)).multilineTextAlignment(.center)
+                if !entry.group.isEmpty { Text(verbatim: entry.group).font(.kwSecond).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity)
             if entry.inRecycleBin { note("This entry is in the recycle bin.", icon: "trash") }
@@ -351,7 +344,7 @@ private struct KeePassEntryView: View {
             if entry.hasPasskey { note("A passkey is stored in this entry. It cannot be used from here.", icon: "person.badge.key") }
             if !entry.attachments.isEmpty { attachments }
             details
-            Text("Read only").font(.footnote).foregroundStyle(.secondary)
+            Text("Read only").font(.kwSmall).foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
         .padding(16).fitted()
@@ -365,9 +358,9 @@ private struct KeePassEntryView: View {
 
     private var code: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("One-time code").font(.footnote).foregroundStyle(.secondary)
+            Text("One-time code").font(.kwSmall).foregroundStyle(.secondary)
             if let totp { CodeLine(totp: totp) } else if totpBroken {
-                Text(verbatim: kdbxFailure(.totpUnreadable).text).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: kdbxFailure(.totpUnreadable).text).font(.kwSecond).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -386,7 +379,7 @@ private struct KeePassEntryView: View {
 
     private func info(_ title: Text, _ value: Text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            title.font(.footnote).foregroundStyle(.secondary)
+            title.font(.kwSmall).foregroundStyle(.secondary)
             value
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -395,7 +388,7 @@ private struct KeePassEntryView: View {
     private func note(_ text: LocalizedStringKey, icon: String, red: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(decorative: icon).foregroundStyle(red ? Theme.rose : Theme.accent).frame(width: 26)
-            Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).font(.kwSecond).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14).background(red ? Theme.wrong : Theme.cell, in: .rect(cornerRadius: Theme.control))
     }
@@ -404,12 +397,12 @@ private struct KeePassEntryView: View {
         VStack(spacing: 10) {
             Card {
                 ForEach(entry.attachments, id: \.name) { attachment in
-                    Button { open(attachment) } label: {
+                    Button { model.secret { open(attachment) } } label: {
                         HStack(spacing: 12) {
-                            Image(decorative: fileIcon(attachment.name)).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
+                            Image(decorative: fileIcon(attachment.name)).font(.kwSub).foregroundStyle(Theme.accent).frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: attachment.name).lineLimit(2).multilineTextAlignment(.leading)
-                                Text(Int64(clamping: attachment.size), format: .byteCount(style: .file)).font(.footnote).foregroundStyle(.secondary)
+                                Text(Int64(clamping: attachment.size), format: .byteCount(style: .file)).font(.kwSmall).foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             if downloading == attachment.name { ProgressView() } else { Image(decorative: "arrow.down.circle").foregroundStyle(.secondary) }
@@ -457,32 +450,40 @@ private struct KeePassValue: View {
     var secret = false
     let fetch: () throws -> Data?
     @State private var shown: String?
+    @Environment(AppModel.self) private var model
     @Environment(\.isSceneCaptured) private var captured
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { if let value = try? fetch() { Shared.copy(String(decoding: value, as: UTF8.self)) } } label: {
+            Button(action: copy) {
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.footnote).foregroundStyle(.secondary)
+                    title.font(.kwSmall).foregroundStyle(.secondary)
                     Group {
                         if let shown, !captured { Unseen(shown).accessibilityElement().accessibilityLabel(Text(verbatim: shown)) }
                         else { Text(verbatim: "••••••••••") }
                     }
-                    .font(.body.monospaced()).multilineTextAlignment(.leading).privacySensitive()
+                    .font(.kwMono).multilineTextAlignment(.leading).privacySensitive()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
             .buttonStyle(.plain).accessibilityHint(Text("Copies the value"))
             if secret, !captured {
-                Button { shown = shown == nil ? (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } : nil } label: {
+                Button { if shown == nil { model.secret(show) } else { shown = nil } } label: {
                     Image(decorative: shown == nil ? "eye" : "eye.slash").foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(shown == nil ? "Show" : "Hide"))
             }
         }
-        .task { if !secret { shown = (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } } }
+        .task { if !secret { show() } }
         .onChange(of: scene) { _, now in if secret, now != .active { shown = nil } }
         .onDisappear { shown = nil }
+    }
+
+    private func show() { shown = (try? fetch()).flatMap { $0 }.map { String(decoding: $0, as: UTF8.self) } }
+
+    private func copy() {
+        let work = { if let value = try? fetch() { Shared.copy(String(decoding: value, as: UTF8.self)) } }
+        if secret { model.secret(work) } else { work() }
     }
 }

@@ -6,7 +6,7 @@ import Foundation
 final class AttachmentTempStore: @unchecked Sendable {
     static let shared = AttachmentTempStore()
 
-    private let root: URL = FileManager.default.temporaryDirectory
+    private let root: URL = Platform.temporary
         .appending(path: "kwattach", directoryHint: .isDirectory)
 
     func write(_ data: Data, suggestedName: String) throws -> URL {

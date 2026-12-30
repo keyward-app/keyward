@@ -151,7 +151,7 @@ struct FoldersView: View {
 
     var body: some View {
         let space = model.space, snapshot = model.snapshot, tiles = model.folderTiles, loose = model.loose.count
-        Panels {
+        Panels(swipes: true) {
             if space.ownsFolders {
                 Section {
                     ForEach(tiles.filter { $0.folder?.organizationID == nil && $0.folder != nil }) { row($0) }
@@ -166,9 +166,9 @@ struct FoldersView: View {
                 }
             }
         }
-        .page().navigationTitle("Folders").navigationBarTitleDisplayMode(.inline)
+        .page().barTitle("Folders").navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.sync() }
-        .toolbar {
+        .bar {
             if space.ownsFolders {
                 Button { edit = .create } label: { Image("folder.badge.plus") }.accessibilityLabel(Text("New folder"))
             }
@@ -180,7 +180,7 @@ struct FoldersView: View {
         PlaceRow(place: tile.place, count: tile.items.count, chevron: false)
             .padding(.leading, tile.folder?.collectionID == nil || tile.organizationID == nil ? 0 : 24)
             .contextMenu { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
-            .swipeActions { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
+            .rowActions { if let folder = tile.folder { FolderMenu(folder: folder, edit: $edit) } }
     }
 }
 
@@ -279,6 +279,11 @@ extension AppModel {
         }
     }
 
+    /// What goes into a collection is read by all who are in it, in whatever keyward they have.
+    func handing(to collection: Snapshot.Named?, _ work: @escaping () -> Void) {
+        if collection == nil { work() } else { secret(work) }
+    }
+
     func destinations(for item: Item) -> [Destination] {
         item.canEdit ? destinations.filter { $0.collection?.id != item.collectionIDs.first } : []
     }
@@ -306,7 +311,7 @@ struct MoveMenu: View {
         if !vaults.isEmpty {
             Menu("Move to another vault", image: .arrowRightArrowLeft) {
                 ForEach(vaults) { vault in
-                    Button { model.move(item, .vault(vault.collection)) } label: { Label { Text(verbatim: vault.name) } icon: { Image(decorative: vault.icon) } }
+                    Button { model.handing(to: vault.collection) { model.move(item, .vault(vault.collection)) } } label: { Label { Text(verbatim: vault.name) } icon: { Image(decorative: vault.icon) } }
                 }
             }
         }
@@ -398,7 +403,7 @@ struct FolderCell: View {
                 }
             }
             .frame(width: Self.small * 2 + Self.gap, height: Self.small * 2 + Self.gap, alignment: .topLeading).frame(width: Self.size, height: Self.size)
-            .overlay { if tile.items.isEmpty { Image(decorative: "folder").font(.title2).foregroundStyle(.tertiary) } }
+            .overlay { if tile.items.isEmpty { Image(decorative: "folder").font(.kwLead).foregroundStyle(.tertiary) } }
             .background { Circle().fill(targeted ? Theme.main : Theme.cell).panelShadow() }
             .overlay(alignment: .bottomTrailing) { if model.space == .all, let organization = tile.path.first { Monogram(name: organization, size: 22).background(Theme.cell, in: .circle).offset(x: 6, y: 6) } }
             .scaleEffect(targeted ? 1.12 : 1).animation(.easeOut(duration: 0.16), value: targeted)
@@ -426,7 +431,7 @@ struct TrashZone: View {
                 Image(decorative: "trash.fill").font(.system(size: 34)).foregroundStyle(targeted ? .white : Theme.rose)
             }
             .scaleEffect(targeted ? 1.15 : 1).padding(.top, items.isEmpty ? 0 : 16)
-            Text("Move to trash").font(.footnote.weight(.medium)).foregroundStyle(targeted ? .white : .primary)
+            Text("Move to trash").font(.kwSmall.weight(.medium)).foregroundStyle(targeted ? .white : .primary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(targeted ? Theme.danger : Theme.wrong, in: .rect(cornerRadius: 28))
@@ -452,8 +457,8 @@ struct FolderPanel: View {
             VStack(spacing: 20) {
                 VStack(spacing: 4) {
                     if arranging, let folder = tile.folder, !folder.readOnly { NameField(name: folder.name) { rename(folder.id, $0) } }
-                    else { Text(verbatim: tile.name).font(.title.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) }
-                    if !tile.path.isEmpty, tile.path != [tile.name] { Label { Text(verbatim: tile.path.joined(separator: " · ")) } icon: { Image(decorative: "building.2") }.font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    else { Text(verbatim: tile.name).font(.kwLarge.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) }
+                    if !tile.path.isEmpty, tile.path != [tile.name] { Label { Text(verbatim: tile.path.joined(separator: " · ")) } icon: { Image(decorative: "building.2") }.font(.kwSecond).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Group {
                     if tile.items.isEmpty {
@@ -503,7 +508,7 @@ struct PlaceRow: View {
                 place.title
                 Spacer()
                 Text(count, format: .number).foregroundStyle(.secondary).monospacedDigit()
-                if chevron { Image(decorative: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+                if chevron { Image(decorative: "chevron.right").font(.kwSmall.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
             }
             .frame(minHeight: 34).contentShape(.rect)
         }

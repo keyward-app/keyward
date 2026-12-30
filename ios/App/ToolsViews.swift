@@ -2,22 +2,70 @@ import AuthenticationServices
 import KeywardKit
 import PhotosUI
 import SwiftUI
-import VisionKit
 
 struct GeneratorView: View {
     var use: ((String) -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @State var ofWords = false
     @State private var options = Generator.Password()
-    @State private var password = Generator.password()
+    @State private var phrase = Generator.Passphrase()
+    @State private var password = ""
     @Environment(\.isSceneCaptured) private var captured
 
     var body: some View {
         VStack(spacing: 14) {
-            Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.system(.title, design: .monospaced).weight(.medium)).multilineTextAlignment(.center)
+            Unseen(touchable: true) { captured ? Text(verbatim: "••••••••••") : Text(secret: password) }.font(.kwCode).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5).textSelection(.enabled).privacySensitive().padding(18)
                 .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity).card()
+            Segments("Kind", selection: $ofWords) {
+                Text("Password").tag(false)
+                Text("Words").tag(true)
+            }
+            if ofWords { words } else { signs }
+            HStack(spacing: 10) {
+                Button { make() } label: {
+                    Image(decorative: "arrow.clockwise").font(.kwSub).frame(width: 38, height: 38)
+                }
+                .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
+                PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
+                    if let use { use(password); dismiss() } else { Shared.copy(password) }
+                }
+            }
+        }
+        .padding(16).fitted().page().spokenTitle("Generator")
+        .onAppear { if password.isEmpty { make() } }
+        .onChange(of: options) { make() }.onChange(of: phrase) { make() }.onChange(of: ofWords) { make() }
+    }
+
+    private func make() { password = ofWords ? Generator.passphrase(phrase) : Generator.password(options) }
+
+    private var words: some View {
+        VStack(spacing: 14) {
             VStack(spacing: 6) {
-                HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.title3.weight(.semibold)).monospacedDigit() }
+                HStack { Text("Words"); Spacer(); Text(phrase.words, format: .number).font(.kwSub.weight(.semibold)).monospacedDigit() }
+                Slider(value: Binding { Double(phrase.words) } set: { phrase.words = Int($0) }, in: 3...10, step: 1).tint(Theme.accent).accessibilityLabel(Text("Words"))
+            }
+            .padding(18).card()
+            HStack {
+                Text("Between the words")
+                Spacer()
+                TextField("Nothing", text: Binding { phrase.separator } set: { phrase.separator = String($0.suffix(1)) })
+                    .font(.kwMono).multilineTextAlignment(.center).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .frame(width: 90).accessibilityLabel(Text("Between the words"))
+            }
+            .padding(.horizontal, 18).frame(minHeight: 56).card()
+            VStack(spacing: 0) {
+                turn("Capital first letters", $phrase.capitals).frame(minHeight: 48)
+                turn("A digit after one of the words", $phrase.digit).frame(minHeight: 48)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 4).card()
+        }
+    }
+
+    private var signs: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                HStack { Text("Length"); Spacer(); Text(options.length, format: .number).font(.kwSub.weight(.semibold)).monospacedDigit() }
                 Slider(value: Binding { Double(options.length) } set: { options.length = Int($0) }, in: 8...64, step: 1).tint(Theme.accent).accessibilityLabel(Text("Length"))
             }
             .padding(18).card()
@@ -27,24 +75,18 @@ struct GeneratorView: View {
                 chip("123", "Digits", $options.digits)
                 chip("#$&", "Symbols", $options.symbols)
             }
-            Toggle("Avoid look-alikes", isOn: $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
-            HStack(spacing: 10) {
-                Button { password = Generator.password(options) } label: {
-                    Image(decorative: "arrow.clockwise").font(.title3).frame(width: 38, height: 38)
-                }
-                .glassButton(circle: true).foregroundStyle(.primary).accessibilityLabel(Text("Another one"))
-                PrimaryButton(title: use == nil ? "Copy" : "Use this password", icon: use == nil ? "doc.on.doc" : nil) {
-                    if let use { use(password); dismiss() } else { Shared.copy(password) }
-                }
-            }
+            turn("Avoid look-alikes", $options.avoidAmbiguous).padding(.horizontal, 18).frame(minHeight: 56).card()
         }
-        .padding(16).fitted().page().spokenTitle("Generator")
-        .onChange(of: options) { password = Generator.password(options) }
+    }
+
+    /// Outside a form a Mac makes a switch only as wide as its words.
+    private func turn(_ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
+        Toggle(isOn: on) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
     }
 
     private func chip(_ sample: String, _ title: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
-            Text(verbatim: sample).font(.body.monospaced().weight(.semibold)).foregroundStyle(on.wrappedValue ? Theme.mainOn : Theme.text)
+            Text(verbatim: sample).font(.kwMono.weight(.semibold)).foregroundStyle(on.wrappedValue ? Theme.mainOn : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 50).contentShape(.rect)
                 .background(on.wrappedValue ? Theme.main : Theme.cell, in: .capsule)
         }
@@ -72,7 +114,7 @@ struct ScannerView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
+                if Scanner.isAvailable {
                     Scanner(read: read).ignoresSafeArea(edges: .bottom)
                 } else {
                     ContentUnavailableView("The camera is not available", image: "camera", description: Text("Allow the camera in Settings, or paste the code."))
@@ -97,7 +139,7 @@ struct ScannerView: View {
                 pictures = []
                 Task { await read(picked) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 
@@ -187,27 +229,4 @@ private struct CodeScanning: ViewModifier {
 
 extension View {
     func scansCodes(isPresented: Binding<Bool>) -> some View { modifier(CodeScanning(isPresented: isPresented)) }
-}
-
-private struct Scanner: UIViewControllerRepresentable {
-    let read: (String) -> Void
-
-    func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], isHighlightingEnabled: true)
-        scanner.delegate = context.coordinator
-        try? scanner.startScanning()
-        return scanner
-    }
-
-    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) { context.coordinator.read = read }
-    func makeCoordinator() -> Coordinator { Coordinator(read) }
-
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        var read: (String) -> Void
-        init(_ read: @escaping (String) -> Void) { self.read = read }
-
-        func dataScanner(_ scanner: DataScannerViewController, didAdd added: [RecognizedItem], allItems: [RecognizedItem]) {
-            for case .barcode(let code) in added { if let text = code.payloadStringValue { read(text); return } }
-        }
-    }
 }

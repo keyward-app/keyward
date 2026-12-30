@@ -64,6 +64,21 @@ import Testing
         #expect(invited.organizationCode == made.organizationCode && invited.inviterCode == made.inviterCode)
     }
 
+    @Test func aNewCollectionOpensForTheOneWhoMadeIt() async throws {
+        let contents = try contents(), organization = try #require(contents.snapshot.organizations.first), sent = Sent()
+        #expect(organization.makesCollections && contents.snapshot.collections.allSatisfy { $0.isDeletable && !$0.isRenamable })
+        try await contents.createCollection("Деньги", in: organization.id) { await sent.add($1, $2) }
+        let made = try #require(await sent.calls.first)
+        #expect(made.path == ["orgs", organization.id, "vaults"])
+        #expect(!String(decoding: try made.body.data(), as: UTF8.self).contains("Деньги"))
+        // The server gives it back in the form of the vaults that are there.
+        var now = sync, vault = try #require(sync["vaults"].array.first { $0["org_id"].text == organization.id })
+        for (name, value) in ["id": made.body["vault_id"], "name_enc": made.body["name_enc"], "wrapped_vault_key": made.body["wrapped_vault_key"], "key_version": 1] as [String: JSON] { vault[name] = value }
+        now["vaults"] = .array(now["vaults"].array + [vault])
+        #expect(try self.contents(now).snapshot.collections.contains { $0.name == "Деньги" && $0.organizationID == organization.id })
+        try await contents.deleteCollection("v", in: organization.id) { method, path, _ in #expect(method == "DELETE" && path == ["vaults", "v"]); return .null }
+    }
+
     @Test func aMembersKeyIsTakenOnlyFromItsIdentity() throws {
         let envelope = invitation["public_key"].text!, id = invitation["user_id"].text!
         let identity = try #require(Data(base64Encoded: invitation["answer"]["inviter_identity_public_key"].text!))
@@ -136,6 +151,17 @@ import Testing
         #expect(try Fingerprint.phrase(userID: "11111111-2222-3333-4444-555555555555", publicKey: Data(0...255) + Data(0...255)) == "preamble-dispersed-spree-doorknob-stable")
     }
 
+    @Test(arguments: [(0, true, true, true), (1, true, true, true), (2, false, false, false), (3, false, false, false), (4, false, true, false)] as [(Int64, Bool, Bool, Bool)])
+    func collectionsAreForThoseWhoRunThem(type: Int64, makes: Bool, renames: Bool, deletes: Bool) throws {
+        let user = try SymmetricKeyPair.generate(), mine = try RSAPrivateKey.generate(), key = try SymmetricKeyPair.generate()
+        let raw: JSON = ["profile": ["privateKey": .string(try EncString.encrypt(mine.pkcs8(), with: user).description), "organizations": [
+            ["id": "o", "name": "Band", "type": .int(type), "permissions": ["editAnyCollection": true], "key": .string(try EncString.encrypt(key.rawData(), to: mine).description)]]],
+            "collections": [["id": "c", "organizationId": "o", "name": .string(try key.seal("A"))], ["id": "d", "organizationId": "o", "name": .string(try key.seal("B")), "type": 1]]]
+        let snapshot = BitwardenContents(raw: raw, ring: KeyRing(user: user, profile: raw["profile"])).snapshot
+        #expect(snapshot.organizations.map(\.makesCollections) == [makes])
+        #expect(snapshot.collections.map(\.isRenamable) == [renames, false] && snapshot.collections.map(\.isDeletable) == [deletes, false], "a member's own corner is nobody else's")
+    }
+
     private func member(_ id: String, status: JSON, type: JSON = 2) -> JSON {
         ["id": .string(id), "userId": .string("u-" + id), "email": .string(id + "@x.y"), "status": status, "type": type, "groups": ["g"], "permissions": .null,
          "collections": [["id": "c1", "readOnly": false, "hidePasswords": true, "manage": true]]]
@@ -166,6 +192,20 @@ import Testing
         #expect(edited.body["collections"] == [["id": "c1", "readOnly": true, "hidePasswords": true, "manage": false]], "the rest stays")
         try await contents.takeAccess(in: "c1", from: "old", call)
         #expect(await server.calls.last?.body["collections"] == [])
+        try await contents.createCollection("Money", in: "o", call)
+        let new = try #require(await server.calls.last)
+        #expect(new.method == "POST" && new.path == ["organizations", "o", "collections"] && organization.open(new.body["name"].text!) == "Money")
+        #expect(new.body["users"].array.map { $0["id"] } == ["m0"] && new.body["users"].array.first?["manage"] == true)
+        await #expect(throws: APIError.unreadable, "without the list everyone would lose access") { try await contents.renameCollection("c1", to: "Work", in: "o", call) }
+        #expect(await server.calls.last?.method == "GET")
+        let access: JSON = [["id": "anna", "readOnly": true, "hidePasswords": true, "manage": false]]
+        let kept = Server(["details": ["users": access, "groups": [["id": "g"]], "externalId": "x"]])
+        try await contents.renameCollection("c1", to: "Work", in: "o") { await kept.answer($0, $1, $2) }
+        let renamed = try #require(await kept.calls.last)
+        #expect(renamed.method == "PUT" && renamed.path == ["organizations", "o", "collections", "c1"] && organization.open(renamed.body["name"].text!) == "Work")
+        #expect(renamed.body["users"] == access && renamed.body["groups"] == [["id": "g"]] && renamed.body["externalId"] == "x")
+        try await contents.deleteCollection("c1", in: "o", call)
+        #expect(await server.calls.last?.method == "DELETE")
         try await contents.remove(member: "m0", from: "o", call)
         #expect(await server.calls.last?.path == ["organizations", "o", "leave"])
     }
@@ -173,7 +213,7 @@ import Testing
 
 private func enter(_ email: String, _ server: Server) async throws -> Vault {
     let id = UUID().uuidString
-    let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: Keychain(service: "test.keyward.\(id)", accessGroup: nil))
+    let storage = VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id), keychain: .inMemory())
     guard case .done(let vault) = try await Vault.signIn(storage: storage, server: server, email: email, password: ProcessInfo.processInfo.environment["KW_SHARE_PASSWORD"]!, second: nil) else { throw VaultError.damaged }
     return vault
 }

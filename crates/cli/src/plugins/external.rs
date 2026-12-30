@@ -225,12 +225,15 @@ impl External {
         // to mean something.
         if let Some(rec) = super::registry::record(self.id()) {
             if !rec.manifest_sha256.is_empty() {
-                if let Err(e) = super::package::unchanged(
-                    &self.dir,
-                    &self.pkg.exec,
-                    &rec.manifest_sha256,
-                    &rec.exec_sha256,
-                ) {
+                // Read before the record was made, or while the file was another:
+                // its version and permissions are what is gone by. The one in the
+                // register is judged there (`is_changed`), and one that was
+                // updated meanwhile has no say over what took its place.
+                if self.pkg.manifest_sha256 != rec.manifest_sha256 {
+                    return Err(keyward_core::fault!("err.packageFileChanged", "file" => super::package::MANIFEST));
+                }
+                if let Err(e) = super::package::unchanged(&self.dir, &self.pkg.exec, &rec.manifest_sha256, &rec.exec_sha256)
+                {
                     super::registry::set_enabled(self.id(), false);
                     host.notice(
                         &keyward_core::text::message("notice.pluginOff.title", &[]),

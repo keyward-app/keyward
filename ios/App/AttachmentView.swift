@@ -1,6 +1,5 @@
 import KeywardKit
 import PhotosUI
-import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -65,8 +64,8 @@ struct AttachmentsScreen: View {
                 Section {
                     ForEach(sending) { UploadRow(upload: $0) }
                     ForEach(listed) { file in
-                        AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        AttachmentRow(attachment: file, place: item == nil ? owners[file.id]?.name : nil, locked: locked(file), page: model.coversSecrets ? nil : files.pictures.small[file.id], downloading: downloading == file.id, selected: selected.map { $0.contains(file.id) }) { touch(file) }
+                            .rowActions(edge: .trailing, allowsFullSwipe: false) {
                                 if free(file), selected == nil, let owner = owners[file.id] { Button("Delete", image: .trash, role: .destructive) { files.remove([file], from: owner) } }
                             }
                             .contextMenu {
@@ -77,7 +76,7 @@ struct AttachmentsScreen: View {
                                 }
                             }
                             // Files wait for a touch; a PDF of a sane size is fetched for its first page.
-                            .task(id: file.id) { if file.kind == .pdf, file.size < 10 << 20, !locked(file), let owner = owners[file.id] { await files.pictures.loadSmall(file, of: owner, from: model.vault) } }
+                            .task(id: file.id) { if file.kind == .pdf, file.size < 10 << 20, !locked(file), !model.coversSecrets, let owner = owners[file.id] { await files.pictures.loadSmall(file, of: owner, from: model.vault) } }
                     }
                 }
             }
@@ -88,9 +87,9 @@ struct AttachmentsScreen: View {
                 Empty("No files yet", detail: item == nil ? Text("Files are added on the screen of an item.") : canWrite ? Text("Photos, scans and documents are encrypted like the passwords.") : nil)
             }
         }
-        .page().navigationTitle(item == nil ? "Files" : "Attachments").navigationBarTitleDisplayMode(.inline)
+        .page().barTitle(item == nil ? "Files" : "Attachments").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(selected != nil)
-        .toolbar {
+        .bar {
             if selected != nil {
                 ToolbarItem(placement: .cancellationAction) {
                     let ids = Set(listed.filter { !locked($0) }.map(\.id)), whole = ids.isSubset(of: selected ?? [])
@@ -103,7 +102,7 @@ struct AttachmentsScreen: View {
         }
         .toolbar(selected == nil ? .automatic : .hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) { if selected != nil || (item != nil && canWrite) { bar(all, owners, free).padding(.horizontal, 16).padding(.bottom, 8) } }
-        .navigationDestination(item: $visited) { ItemView(id: $0.id) }
+        .opens(item: $visited) { ItemView(id: $0.id) }
         .sheet(item: $sharing) { shared in ShareSheet(files: shared.files).presentationDetents([.medium, .large]).onDisappear { shared.files.forEach(AttachmentTempStore.shared.delete) } }
         .sensoryFeedback(.selection, trigger: selected)
         .alert(asking.count == 1 ? Text("Delete \u{201c}\(asking[0].fileName)\u{201d}?") : Text("Delete the selected files (\(asking.count))?"),
@@ -148,7 +147,7 @@ struct AttachmentsScreen: View {
     }
 
     private func plain(_ content: some View) -> some View {
-        Section { content.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+        Section { content.bare().listRowSeparator(.hidden) }
     }
 
     /// Every way to add is one touch away, wherever the list is scrolled.
@@ -156,14 +155,14 @@ struct AttachmentsScreen: View {
         if let selected {
             let picked = all.filter { selected.contains($0.id) }, gone = picked.filter(free)
             HStack {
-                Button { allow { share(picked, owners) } } label: {
-                    Group { if preparing { ProgressView() } else { Label(picked.isEmpty ? "Share" : "Share \(picked.count)", image: "square.and.arrow.up").font(.body.weight(.semibold)) } }
+                Button { allow { model.secret { share(picked, owners) } } } label: {
+                    Group { if preparing { ProgressView() } else { Label(picked.isEmpty ? "Share" : "Share \(picked.count)", image: "square.and.arrow.up").font(.kwBody.weight(.semibold)) } }
                         .frame(minHeight: 44).padding(.horizontal, 6)
                 }
                 .glassButton().disabled(picked.isEmpty || preparing)
                 Spacer(minLength: 40)
                 if canWrite {
-                    Button { asking = gone } label: { Label(gone.isEmpty ? "Delete" : "Delete \(gone.count)", image: "trash").font(.body.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
+                    Button { asking = gone } label: { Label(gone.isEmpty ? "Delete" : "Delete \(gone.count)", image: "trash").font(.kwBody.weight(.semibold)).frame(minHeight: 44).padding(.horizontal, 6) }
                         .glassButton(prominent: true, destructive: true).disabled(gone.isEmpty)
                 }
             }
@@ -202,7 +201,7 @@ struct AttachmentsScreen: View {
             if locked { return }
             if selected?.remove(file.id) == nil { selected?.insert(file.id) }
         } else if locked { visited = Visited(id: owner.id) }
-        else { allow { if file.isPhoto { shown = file } else { open(file, of: owner) } } }
+        else { allow { model.secret { if file.isPhoto { shown = file } else { open(file, of: owner) } } } }
     }
 
     private func open(_ attachment: Attachment, of item: Item) {
@@ -279,12 +278,12 @@ struct AttachmentRow: View {
                 FileBadge(attachment: attachment, page: page)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: attachment.fileName)
-                        .font(.body).lineLimit(2).multilineTextAlignment(.leading)
+                        .font(.kwBody).lineLimit(2).multilineTextAlignment(.leading)
                     HStack(spacing: 4) {
                         Text(attachment.size, format: .byteCount(style: .file)).layoutPriority(1)
                         if let place { Text(verbatim: "· " + place).lineLimit(1) }
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.kwSmall).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if locked { Image(decorative: "lock").foregroundStyle(.secondary) }
@@ -308,9 +307,9 @@ private struct UploadRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: upload.name).lineLimit(2)
                 switch upload.state {
-                case .waiting: Text("Waiting").font(.footnote).foregroundStyle(.secondary)
-                case .sending: Text("Uploading\u{2026}").font(.footnote).foregroundStyle(.secondary)
-                case .failed(let failure): Text(verbatim: failure.title).font(.footnote).foregroundStyle(Theme.rose)
+                case .waiting: Text("Waiting").font(.kwSmall).foregroundStyle(.secondary)
+                case .sending: Text("Uploading\u{2026}").font(.kwSmall).foregroundStyle(.secondary)
+                case .failed(let failure): Text(verbatim: failure.title).font(.kwSmall).foregroundStyle(Theme.rose)
                 }
             }
         }
@@ -343,9 +342,9 @@ struct AttachmentViewerSheet: View {
                     }
                 }
             }
-            .navigationTitle(viewer.fileName)
+            .barTitle(viewer.fileName)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+            .bar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }
@@ -400,29 +399,6 @@ struct AttachmentViewerSheet: View {
     }
 }
 
-// MARK: - QuickLook bridge
-
-struct QuickLookView: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> QLPreviewController {
-        let vc = QLPreviewController()
-        vc.dataSource = context.coordinator
-        return vc
-    }
-
-    func updateUIViewController(_ vc: QLPreviewController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
-
-    final class Coordinator: NSObject, QLPreviewControllerDataSource {
-        let url: URL
-        init(url: URL) { self.url = url }
-        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
-        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem { url as NSURL }
-    }
-}
-
 // MARK: - Text viewer
 
 struct TextFileView: View {
@@ -438,7 +414,7 @@ struct TextFileView: View {
     var body: some View {
         ScrollView {
             Text(verbatim: text)
-                .font(.body.monospaced())
+                .font(.kwMono)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -459,7 +435,7 @@ struct ZipContentsView: View {
 
     var body: some View {
         Panels {
-            if failure != nil { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            if failure != nil { FailureCard(failure: failure).bare() }
             ForEach(entries) { entry in
                 ZipEntryRow(entry: entry, busy: extracting == entry.id) { openEntry(entry) }
             }
@@ -504,7 +480,7 @@ struct ZipEntryRow: View {
     var body: some View {
         if entry.isDirectory {
             Label {
-                Text(verbatim: entry.path).font(.footnote).foregroundStyle(.secondary)
+                Text(verbatim: entry.path).font(.kwSmall).foregroundStyle(.secondary)
             } icon: { Image(decorative: "folder").foregroundStyle(.secondary) }
         } else {
             Button(action: action) {
@@ -514,7 +490,7 @@ struct ZipEntryRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: entry.path).lineLimit(2)
                         Text(Int64(entry.uncompressedSize), format: .byteCount(style: .file))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.kwSmall).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if entry.isEncrypted {
@@ -548,15 +524,15 @@ struct NoPreviewView: View {
             Spacer()
             Image(decorative: "doc.questionmark").font(.system(size: 64)).foregroundStyle(.secondary)
             VStack(spacing: 6) {
-                Text(verbatim: fileName).font(.headline).multilineTextAlignment(.center)
+                Text(verbatim: fileName).font(.kwHeading).multilineTextAlignment(.center)
                 Text(verbatim: "\(ext) · \(size.formatted(.byteCount(style: .file)))")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.kwSecond).foregroundStyle(.secondary)
                 Text("No preview available for this file type.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.kwSmall).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             ShareLink(item: url) {
                 Label("Share", image: "square.and.arrow.up")
-                    .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
+                    .font(.kwBody.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 38)
             }
             .glassButton().padding(.horizontal, 32)
             Spacer()

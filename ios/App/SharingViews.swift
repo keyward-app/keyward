@@ -29,8 +29,8 @@ struct CodeRow: View {
     var body: some View {
         let isHex = code.allSatisfy(\.isHexDigit), groups = isHex ? stride(from: 0, to: code.count, by: 4).map { String(code.dropFirst($0).prefix(4)) } : [code]
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text(verbatim: groups.joined(separator: " ")).font(.body.monospaced()).textSelection(.enabled)
+            Text(title).font(.kwSmall).foregroundStyle(.secondary)
+            Text(verbatim: groups.joined(separator: " ")).font(.kwMono).textSelection(.enabled)
         }
         .accessibilityElement(children: .combine)
     }
@@ -64,6 +64,9 @@ struct OrganizationView: View {
     @State private var inviting = false
     @State private var admitting: Member?
     @State private var leaving = false
+    @State private var naming: CollectionNaming?
+    @State private var dropping: Snapshot.Named?
+    @State private var erasing: Snapshot.Named?
 
     private var collections: [Snapshot.Named] { model.snapshot?.collections.filter { $0.organizationID == id } ?? [] }
     private var byEmail: Bool { model.vault?.invitations == .email }
@@ -75,18 +78,19 @@ struct OrganizationView: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: organization.name, size: 96, main: true)
-                        Text(verbatim: organization.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                        if organization.isOwned { Text("You are the owner").font(.subheadline).foregroundStyle(.secondary) }
+                        Text(verbatim: organization.name).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                        if organization.isOwned { Text("You are the owner").font(.kwSecond).foregroundStyle(.secondary) }
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     ContentCount(organization: organization)
                     MoveItemsLink(organization: organization)
                 }
+                if !collections.isEmpty || organization.makesCollections { shelves(organization) }
                 if !model.decoyIsOpen { people(organization) }
                 Section {
                     if organization.isOwned {
@@ -105,9 +109,42 @@ struct OrganizationView: View {
         .onChange(of: organization == nil) { _, gone in if gone { dismiss() } }
         .sheet(isPresented: $inviting, onDismiss: { Task { await load() } }) { InviteView(organizationID: id, collections: collections) }
         .sheet(item: $admitting, onDismiss: { Task { await load() } }) { AdmitView(organizationID: id, member: $0, collections: collections) }
+        .sheet(item: $naming) { NameCollection(organizationID: id, collection: $0.collection) }
+        .alert("Delete this collection?", isPresented: Binding { dropping != nil } set: { if !$0 { dropping = nil } }, presenting: dropping) { collection in
+            Button("Delete", role: .destructive) { run { try await $0.deleteCollection(collection.id, in: id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { collection in
+            let inside = model.snapshot?.items.filter { $0.collectionIDs.contains(collection.id) } ?? []
+            Text("“\(collection.name)” goes, its items stay in the organization. Those in no other collection, \(inside.count { $0.collectionIDs.count == 1 }), are then seen only by the owner and administrators.")
+        }
+        .sheet(item: $erasing, onDismiss: { Task { await load() } }) { EraseCollection(organizationID: id, collection: $0) }
         .confirmationDialog("Leave the organization?", isPresented: $leaving, titleVisibility: .visible) {
             if let me = sharing?.me { Button("Leave", role: .destructive) { run { try await $0.remove(me, from: id) } } }
         } message: { Text("Its items disappear from your devices. Only a new invitation brings you back.") }
+    }
+
+    private func shelves(_ organization: Snapshot.Named) -> some View {
+        Section {
+            ForEach(collections) { collection in
+                // Keyward's own server keeps the last collection of an organization.
+                let deletable = collection.isDeletable && (byEmail || collections.count > 1)
+                HStack {
+                    Label { Text(verbatim: collection.name).lineLimit(1).truncationMode(.middle) } icon: { Image(decorative: "folder") }
+                    Spacer()
+                    if collection.isRenamable || deletable {
+                        Menu { actions(collection, deletable: deletable) } label: { Image("ellipsis") }
+                            .menuIndicator(.hidden).fixedSize().foregroundStyle(.secondary).accessibilityLabel(Text("More")).disabled(busy)
+                    }
+                }
+                .contextMenu { actions(collection, deletable: deletable) }
+            }
+            if organization.makesCollections { Button { naming = CollectionNaming() } label: { Label("New collection", image: "folder.badge.plus") }.disabled(busy) }
+        } header: { Text("Collections") }
+    }
+
+    @ViewBuilder private func actions(_ collection: Snapshot.Named, deletable: Bool) -> some View {
+        if collection.isRenamable { Button("Rename", image: .pencil) { naming = CollectionNaming(collection: collection) } }
+        if deletable { Button("Delete", image: .trash, role: .destructive) { if byEmail { dropping = collection } else { erasing = collection } } }
     }
 
     /// Members, invitations and those who wait.
@@ -146,10 +183,10 @@ struct OrganizationView: View {
             Section {
                 ForEach(invitations) { invitation in
                     VStack(alignment: .leading, spacing: 2) {
-                        if let email = invitation.email { Text(verbatim: email).lineLimit(1).truncationMode(.middle); Text(invitation.role.title).font(.footnote).foregroundStyle(.secondary) } else { Text(invitation.role.title) }
-                        if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.footnote).foregroundStyle(.secondary) }
+                        if let email = invitation.email { Text(verbatim: email).lineLimit(1).truncationMode(.middle); Text(invitation.role.title).font(.kwSmall).foregroundStyle(.secondary) } else { Text(invitation.role.title) }
+                        if let expires = invitation.expires { Text("Works until \(expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale)))").font(.kwSmall).foregroundStyle(.secondary) }
                     }
-                    .swipeActions(allowsFullSwipe: false) {
+                    .rowActions(allowsFullSwipe: false) {
                         Button("Cancel the invitation", image: .xmark) { run { try await $0.cancel(invitation: invitation.id, in: id) } }.tint(Theme.danger)
                     }
                     .contextMenu { Button("Cancel the invitation", image: .xmark, role: .destructive) { run { try await $0.cancel(invitation: invitation.id, in: id) } } }
@@ -164,9 +201,9 @@ struct OrganizationView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(verbatim: member.email).lineLimit(1).truncationMode(.middle)
-                    if member.isMe { Text("you").font(.footnote).foregroundStyle(.secondary) }
+                    if member.isMe { Text("you").font(.kwSmall).foregroundStyle(.secondary) }
                 }
-                Text(member.isChanged ? "The keys were replaced" : note).font(.footnote).foregroundStyle(member.isChanged ? Theme.rose : .secondary)
+                Text(member.isChanged ? "The keys were replaced" : note).font(.kwSmall).foregroundStyle(member.isChanged ? Theme.rose : .secondary)
             }
         }
     }
@@ -189,6 +226,103 @@ struct OrganizationView: View {
     }
 }
 
+/// On keyward's own server the items go with their collection, so they are counted as the server has them now.
+struct EraseCollection: View {
+    let organizationID: String
+    let collection: Snapshot.Named
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var count: Int?
+    @State private var failure: Failure?
+
+    var body: some View {
+        if let count {
+            ErasingView(title: "Delete the collection", text: "“\(collection.name)” is deleted for everyone with all its items, \(count), past the trash. Items that do not open here and those added in the meantime go too. This cannot be undone: move out first what is still needed.") { password in
+                guard let vault = model.vault else { throw VaultError.locked }
+                try await vault.check(password: password)
+                try await model.write(in: vault) { try await $0.deleteCollection(collection.id, in: organizationID) }
+            }
+        } else {
+            NavigationStack {
+                Panels {
+                    Section {
+                        if let failure { FailureCard(failure: failure).bare() } else { HStack { Spacer(); ProgressView(); Spacer() }.bare() }
+                    }
+                }
+                .page().spokenTitle("Delete the collection").navigationBarTitleDisplayMode(.inline)
+                .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            }
+            .task { await look() }
+        }
+    }
+
+    private func look() async {
+        do {
+            try await model.write { try await $0.sync() }
+            guard let snapshot = model.snapshot, snapshot.collections.contains(where: { $0.id == collection.id }) else { return dismiss() }
+            count = snapshot.items.count { $0.collectionIDs.contains(collection.id) }
+        } catch { if !Task.isCancelled { failure = Failure(error) } }
+    }
+}
+
+struct CollectionNaming: Identifiable {
+    /// Nil for a new one.
+    var collection: Snapshot.Named?
+    var id: String { collection?.id ?? "" }
+}
+
+struct NameCollection: View {
+    let organizationID: String
+    let collection: Snapshot.Named?
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var busy = false
+    @State private var failure: Failure?
+    @State private var refusal = 0
+    @FocusState private var typing: Bool
+
+    private var typed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Panels {
+                Section {
+                    TextField("Name", text: $name).focused($typing).submitLabel(.done).onSubmit { save() }.disabled(busy)
+                } footer: {
+                    if collection == nil, model.vault?.invitations == .link { Text("At first only you have access. Give it to others in the list of members.") }
+                    else if collection == nil { Text("At first only you and those who run the organization have access. Give it to others in the list of members.") }
+                }
+                if let failure {
+                    Section { FailureCard(failure: failure).bare() }
+                }
+                Section {
+                    PrimaryButton(title: collection == nil ? "Create" : "Save", busy: busy, action: save).bare().disabled(typed.isEmpty || typed == collection?.name)
+                }
+            }
+            .listSectionSpacing(.compact)
+            .page().spokenTitle(collection == nil ? "New collection" : "Rename the collection").navigationBarTitleDisplayMode(.inline).refused(refusal)
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .onAppear { name = collection?.name ?? ""; typing = true }
+        }
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func save() {
+        guard !typed.isEmpty, typed != collection?.name, !busy else { return }
+        busy = true; failure = nil
+        Task {
+            do {
+                try await model.write {
+                    if let collection { try await $0.renameCollection(collection.id, to: typed, in: organizationID) } else { try await $0.createCollection(typed, in: organizationID) }
+                }
+                dismiss()
+            } catch { failure = Failure(error); refusal += 1 }
+            busy = false
+        }
+    }
+}
+
 private struct MemberView: View {
     let organization: Snapshot.Named
     @State var member: Member
@@ -206,20 +340,22 @@ private struct MemberView: View {
     private var managed: Bool { !member.isMe && member.role != .owner && me.map { $0.role != .member } == true }
 
     var body: some View {
+        // Read so that a role or an access that was not confirmed goes back to what it is.
+        let _ = model.coversSecrets
         Panels {
             Section {
                 VStack(spacing: 8) {
                     Monogram(name: member.email, size: 96, main: true)
-                    Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                    Text(member.role.title).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(member.role.title).font(.kwSecond).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                .frame(maxWidth: .infinity).bare()
             }
             if member.isChanged {
-                Section { FailureCard(failure: Failure(SharingError.changedKeys(member.email))).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: Failure(SharingError.changedKeys(member.email))).bare() }
             }
             if let failure {
-                Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { FailureCard(failure: failure).bare() }
             }
             if !member.code.isEmpty {
                 Section { CodeRow(title: member.isMe ? "Your code" : "Code", code: member.code) } footer: {
@@ -228,7 +364,7 @@ private struct MemberView: View {
             }
             if managed {
                 Section {
-                    Picker("Role", selection: Binding { member.role } set: { role in run { try await $0.setRole(role, of: member, in: organization.id) } }) {
+                    Picker("Role", selection: Binding { member.role } set: { role in giving(role == .admin) { try await $0.setRole(role, of: member, in: organization.id) } }) {
                         ForEach([OrganizationRole.admin, .member], id: \.self) { Text($0.title).tag($0) }
                     }
                 } footer: { Text("Administrators invite and remove people.") }
@@ -237,7 +373,8 @@ private struct MemberView: View {
                 } else {
                     Section("Collections") {
                         AccessRows(collections: collections) { member.access[$0] } change: { collection, access in
-                            run { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
+                            // Every access given here comes with the passwords, which another client may have hidden from the member.
+                            giving(access != nil) { try await $0.setAccess(access, in: collection, of: member, organizationID: organization.id) }
                         }
                     }
                 }
@@ -247,7 +384,7 @@ private struct MemberView: View {
                     Button("Make the owner", image: .crown) { handing = true }
                 } footer: { Text("You stay as an administrator.") }
                 .confirmationDialog("Hand the organization over?", isPresented: $handing, titleVisibility: .visible) {
-                    Button("Hand over") { run(leaves: true) { try await $0.handOver(organization.id, to: member) } }
+                    Button("Hand over") { model.secret { run(leaves: true) { try await $0.handOver(organization.id, to: member) } } }
                 } message: { Text("Only \(member.email) will be able to delete the organization or give it back.") }
             }
             if managed {
@@ -262,6 +399,11 @@ private struct MemberView: View {
         .listSectionSpacing(.compact).disabled(busy)
         .overlay { if busy { ProgressView().controlSize(.large) } }
         .page().spokenTitle("Member").navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(busy)
+    }
+
+    /// Whoever is let in reads the secrets on a screen of their own.
+    private func giving(_ opens: Bool, _ work: @escaping (Vault) async throws -> Void) {
+        if opens { model.secret { run(work) } } else { run(work) }
     }
 
     private func run(leaves: Bool = false, _ work: @escaping (Vault) async throws -> Void) {
@@ -291,9 +433,9 @@ private struct AdmitView: View {
                 Section {
                     VStack(spacing: 8) {
                         Monogram(name: member.email, size: 96, main: true)
-                        Text(verbatim: member.email).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        Text(verbatim: member.email).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
                     }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    .frame(maxWidth: .infinity).bare()
                 }
                 Section { CodeRow(title: "Code", code: member.code) } footer: {
                     Text(model.vault?.invitations == .email
@@ -308,20 +450,21 @@ private struct AdmitView: View {
                     }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
-                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy, action: admit).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    PrimaryButton(title: "The codes match, let in", icon: "checkmark", busy: busy) { model.secret(admit) }.bare()
                 }
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Waiting for access").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
         }
         .interactiveDismissDisabled(busy)
     }
 
     private func admit() {
+        guard !busy else { return }
         busy = true; failure = nil
         Task {
             do { try await model.write { try await $0.admit(member, in: organizationID) }; dismiss() } catch { failure = Failure(error); refusal += 1 }
@@ -351,7 +494,7 @@ private struct InviteView: View {
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Invitation").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar {
+            .bar {
                 if made == nil { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
                 else { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             }
@@ -378,10 +521,10 @@ private struct InviteView: View {
             Section("Collections") { AccessRows(collections: collections) { access[$0] } change: { access[$0] = $1 } }
         }
         if let failure {
-            Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { FailureCard(failure: failure).bare() }
         }
         Section {
-            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy, action: create).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            PrimaryButton(title: byEmail ? "Invite" : "Create a link", icon: byEmail ? "paperplane" : "link", busy: busy) { model.secret(create) }.bare()
                 .disabled(byEmail && !email.contains("@"))
         } footer: { if byEmail { Text("After they accept, come back here, compare the words and let them in.") } }
     }
@@ -401,9 +544,9 @@ private struct InviteView: View {
                 }
                 // Not a footer: the row would cut the shadow of the buttons at its edge.
                 Text("Works once, until \(made.expires.formatted(.dateTime.day().month().hour().minute().locale(Language.current.locale))). The link is not kept: it is shown only now.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
+                    .font(.kwSmall).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
             }
-            .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            .frame(maxWidth: .infinity).bare()
         }
         Section {
             CodeRow(title: "Organization", code: made.organizationCode)
@@ -414,7 +557,7 @@ private struct InviteView: View {
     }
 
     private func create() {
-        guard let vault = model.vault else { return }
+        guard let vault = model.vault, !busy else { return }
         busy = true; failure = nil
         Task {
             do {
@@ -453,16 +596,16 @@ struct JoinView: View {
                     } footer: { Text("The person who invites you has the link and the QR code.") }
                 }
                 if let failure {
-                    Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                    Section { FailureCard(failure: failure).bare() }
                 }
                 Section {
                     PrimaryButton(title: invited == nil ? "Continue" : "Join", busy: busy) { if let invited { join(invited) } else { open(link) } }
-                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(invited == nil && link.isEmpty)
+                        .bare().disabled(invited == nil && link.isEmpty)
                 }
             }
             .listSectionSpacing(.compact)
             .page().spokenTitle("Join an organization").navigationBarTitleDisplayMode(.inline).refused(refusal)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
+            .bar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) } }
             .sheet(isPresented: $scanning) { ScannerView(invitations: true) { link = $0; open($0) } }
             .onAppear { if let scanned, link.isEmpty { link = scanned; open(scanned) } }
         }
@@ -473,10 +616,10 @@ struct JoinView: View {
         Section {
             VStack(spacing: 8) {
                 Monogram(name: invited.organization, size: 72)
-                Text(verbatim: invited.organization).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                Text(invited.role.title).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: invited.organization).font(.kwSub.weight(.semibold)).multilineTextAlignment(.center)
+                Text(invited.role.title).font(.kwSecond).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            .frame(maxWidth: .infinity).bare()
         }
         Section {
             CodeRow(title: "Organization", code: invited.organizationCode)

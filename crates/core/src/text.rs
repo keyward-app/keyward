@@ -132,6 +132,28 @@ pub fn load_dictionaries(dir: &std::path::Path) -> usize {
     added
 }
 
+/// The words for one plugin's screens: its own out of `<dir>/<id>/i18n`, and
+/// the core's `err.*` and `notice.*`, which it may not replace. An empty id: the core's alone.
+/// The caller answers for `id` being a plugin's name and not a path.
+pub fn dictionary(dir: &std::path::Path, id: &str, lang: Lang) -> serde_json::Map<String, serde_json::Value> {
+    let file = match lang {
+        Lang::Ru => "ru.json",
+        Lang::En => "en.json",
+    };
+    let mut words = if id.is_empty() {
+        serde_json::Map::new()
+    } else {
+        std::fs::read_to_string(dir.join(id).join("i18n").join(file))
+            .ok()
+            .and_then(|raw| serde_json::from_str(&raw).ok())
+            .unwrap_or_default()
+    };
+    for (key, text) in table(lang).iter().filter(|(key, _)| key.starts_with("err.") || key.starts_with("notice.")) {
+        words.insert(key.clone(), text.clone().into());
+    }
+    words
+}
+
 /// What a language says for a key: the compiled-in words first, then whatever
 /// the plugins brought.
 /// Every key is camelCase, segment by segment (`err.vaultLocked`). A key in
@@ -343,6 +365,22 @@ mod tests {
         // Anything that is not a key passes through as it is.
         assert_eq!(render("the server answered 500"), "the server answered 500");
         assert_eq!(render("err.no.such.key {\"a\":\"b\"}"), "err.no.such.key {\"a\":\"b\"}");
+    }
+
+    #[test]
+    fn a_window_gets_the_words_of_one_plugin_and_the_refusals() {
+        let dir = std::env::temp_dir().join(format!("kww{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("ssh/i18n")).unwrap();
+        std::fs::write(dir.join("ssh/i18n/en.json"), r#"{"ssh.hosts":"Hosts","err.vaultLocked":"ours","n":{"one":"1"}}"#).unwrap();
+        let words = dictionary(&dir, "ssh", Lang::En);
+        assert_eq!(words["ssh.hosts"], "Hosts");
+        assert_eq!(words["n"]["one"], "1", "plural forms go through whole");
+        assert_ne!(words["err.vaultLocked"], "ours", "the core's wording stands");
+        assert!(!words.contains_key("touch.macPluginOn"), "of the core's words the refusals and the notices alone");
+        let own = dictionary(&dir, "", Lang::Ru);
+        assert!(own.contains_key("err.vaultLocked") && own.contains_key("notice.pluginOff.title") && !own.contains_key("touch.macPluginOn"));
+        assert_eq!(dictionary(&dir, "nobody", Lang::Ru), own);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

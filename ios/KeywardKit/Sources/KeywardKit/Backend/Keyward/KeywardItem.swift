@@ -5,7 +5,7 @@ import Foundation
 /// question so no plaintext stays around.
 struct KeywardRecord: ItemRecord {
     /// Payload names with a place of their own; anything else is shown as a field.
-    private static let known: Set<String> = ["name", "notes", "url", "urls", "fields", "passkeys", "password_history",
+    static let known: Set<String> = ["name", "notes", "url", "urls", "fields", "passkeys", "password_history",
                                              "reprompt", "schema_version", "tags", "folder_id"]
 
     let raw: JSON
@@ -48,6 +48,9 @@ struct KeywardRecord: ItemRecord {
     var passwordHistory: [(password: String, date: String)] {
         payload()?["password_history"].array.compactMap { entry in entry["password"].text.map { ($0, entry["replaced_at"].text ?? "") } } ?? []
     }
+
+    /// The server keeps no such date, and like the desktop none is guessed from the history.
+    var passwordChanged: String? { nil }
 
     var attachments: [Attachment] {
         guard let list = payload()?["attachments"].array, !list.isEmpty else { return [] }
@@ -160,7 +163,7 @@ extension ItemDraft {
             if kind == .login, field == "password", let old = payload["password"].text, old != value {
                 let date = now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true))
                 payload["password_history"] = .array(Array(([["password": .string(old), "replaced_at": .string(date)]]
-                    + payload["password_history"].array).prefix(5)))
+                    + payload["password_history"].array).prefix(joined == nil ? 5 : .max)))
             }
             put(KeywardRecord.wire(field), value)
         }
@@ -176,6 +179,13 @@ extension ItemDraft {
             })
         }
         if forgetsHistory { payload["password_history"] = [] }
+        if let joined, kind == .login {
+            if !joined.passkeys.isEmpty { payload["passkeys"] = .array(payload["passkeys"].array + joined.passkeys) }
+            if !joined.history.isEmpty {
+                let old = joined.history.map { JSON.object(["password": .string($0.password), "replaced_at": .string($0.date)]) }
+                payload["password_history"] = .array(MergedIn.ordered(payload["password_history"].array + old, by: "replaced_at"))
+            }
+        }
 
         if original == nil, kind == .login {
             if !passkeys.isEmpty { payload["passkeys"] = .array(try passkeys.map { try $0.record { $0 } }) }

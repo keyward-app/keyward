@@ -6,6 +6,7 @@ struct EditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
+    @State private var making: Task<Void, Never>?
     @State private var error: Failure?
     @State private var scanning = false
     @State private var generating = false
@@ -16,8 +17,9 @@ struct EditorView: View {
                 if draft.original == nil, let organization { Section { destination(organization) } }
                 Section {
                     Field(title: "Name", text: $draft.name, boxed: false)
-                    ForEach(names.filter { !["password", "totp"].contains($0) }, id: \.self) { input($0, clears: true) }
+                    if draft.kind != .sshKey { ForEach(names.filter { !["password", "totp"].contains($0) }, id: \.self) { input($0, clears: true) } }
                 }
+                if draft.kind == .sshKey { SSHKeySections(draft: $draft, error: $error, making: $making) }
                 if names.contains("password") {
                     Section {
                         input("password")
@@ -55,22 +57,23 @@ struct EditorView: View {
             // Pinned: at the top of the form it was out of sight for a person who had scrolled.
             .safeAreaInset(edge: .top) { if let error { FailureCard(failure: error).padding(.horizontal) } }
             .spokenTitle(draft.original == nil ? "New item" : "Edit").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+            .bar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if busy { ProgressView() } else { Button("Save", action: save).disabled(draft.name.isEmpty) }
+                    if busy { ProgressView() } else { Button("Save", action: save).disabled(making != nil || draft.name.isEmpty || draft.kind == .sshKey && draft.original == nil && draft.values["privateKey"]?.isEmpty != false) }
                 }
             }
             .sheet(isPresented: $scanning) { ScannerView { draft.values["totp"] = $0 } }
             .sheet(isPresented: $generating) { NavigationStack { GeneratorView { draft.values["password"] = $0 } } }
         }
         .interactiveDismissDisabled()
+        .onDisappear { making?.cancel(); making = nil }
     }
 
     private func more(_ title: LocalizedStringKey, _ icon: String, _ count: Int, @ViewBuilder _ form: @escaping () -> some View) -> some View {
         NavigationLink {
             Panels(form: true) { form() }
-                .page().scrollDismissesKeyboard(.interactively).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .page().scrollDismissesKeyboard(.interactively).barTitle(title).navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
                 Label(title, image: icon)
@@ -87,7 +90,7 @@ struct EditorView: View {
 
     private func input(_ name: String, clears: Bool = false) -> some View {
         Field(title: fieldTitle(name), text: value(name), secret: ItemKind.secretFields.contains(name),
-              mono: ["password", "totp", "number", "code", "privateKey", "publicKey"].contains(name), keyboard: keyboard(name), boxed: false, clears: clears)
+              mono: ["password", "totp", "number", "code"].contains(name), keyboard: keyboard(name), boxed: false, clears: clears)
     }
 
     private var passkeys: some View {
@@ -98,7 +101,7 @@ struct EditorView: View {
                 removable { draft.removedPasskeys.insert(passkey.credentialID) } field: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: passkey.rpID)
-                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.footnote).foregroundStyle(.secondary) }
+                        if let user = passkey.userName, !user.isEmpty { Text(verbatim: user).font(.kwSmall).foregroundStyle(.secondary) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -134,7 +137,7 @@ struct EditorView: View {
                         Text("By default").tag(Int?.none)
                         ForEach(SiteRule.allCases, id: \.self) { Text($0.title).tag(Optional($0.rawValue)) }
                     }
-                    .font(.footnote)
+                    .font(.kwSmall)
                 }
             }
             link("Add a site", "plus") { draft.sites.append("") }

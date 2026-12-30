@@ -21,7 +21,7 @@ struct RecoveryLiveTests {
     private func storage() -> VaultStorage {
         let id = UUID().uuidString
         return VaultStorage(directory: FileManager.default.temporaryDirectory.appending(path: id),
-                            keychain: Keychain(service: "test.keyward.recovery.\(id)", accessGroup: nil))
+                            keychain: .inMemory())
     }
 
     private func signIn(_ storage: VaultStorage, _ c: Case, _ password: String) async throws -> Vault {

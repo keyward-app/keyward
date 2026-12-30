@@ -75,6 +75,13 @@ fn same(a: &str, b: &str) -> bool {
     a.trim().eq_ignore_ascii_case(b)
 }
 
+/// The field names kept in `UNSEAL_FIELDS`.
+fn names(stored: Option<String>) -> Vec<String> {
+    stored
+        .map(|v| v.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
 /// The address in canonical form: the hidden item is looked up by it.
 fn norm(addr: &str) -> &str {
     addr.trim().trim_end_matches('/')
@@ -212,10 +219,66 @@ pub fn why_no_credentials(host: &dyn Host) -> &'static str {
     "err.connectionItemMissing"
 }
 
+/// Do two addresses lead to one server: the scheme, the host and the port?
+///
+/// Read by the same parser the requests are sent with, so that what is compared
+/// here is where they go. An address that does not parse is nobody's.
+fn same_origin(a: &str, b: &str) -> bool {
+    let origin = |s: &str| {
+        let u = reqwest::Url::parse(s.trim()).ok()?;
+        Some((u.scheme().to_string(), u.host_str()?.to_string(), u.port_or_known_default()))
+    };
+    matches!((origin(a), origin(b)), (Some(a), Some(b)) if a == b)
+}
+
 /// Connects a HashiCorp Vault: puts the address and the keys into a vault
 /// item.
-pub async fn connect(host: &dyn Host, form: &Form) -> Result<()> {
+///
+/// What is stored for one server never goes to another. An empty field means
+/// "as it is" only while the address leads to the same origin; when it leads
+/// elsewhere, a stored `secret_id` has to be entered anew together with its
+/// `role_id`, and whatever else stood there for the old server — the namespace,
+/// the names of the shares' fields — is taken away rather than joined to the
+/// new one. The answer is whether such names were left behind, so that a person
+/// can be told to choose them again.
+pub async fn connect(host: &dyn Host, form: &Form) -> Result<bool> {
     form.validate().map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let target = match form.entry_id.clone() {
+        Some(id) if !id.trim().is_empty() => Some(id),
+        _ => connection(host).await.map(|l| l.entry_id),
+    };
+    // An item may have lost its address and kept the secret, so it is looked
+    // for by either.
+    let item = [ADDR, SECRET_ID]
+        .iter()
+        .flat_map(|field| host.tagged_items(field))
+        .find(|i| Some(i.id.as_str()) == target.as_deref());
+    let mut same_server = false;
+    let mut known: Vec<String> = Vec::new();
+    if let Some(item) = &item {
+        same_server = value(host, item, ADDR).await.is_some_and(|old| same_origin(&old, &form.addr));
+        known = names(value(host, item, UNSEAL_FIELDS).await);
+        let again = |field: &str, entered: &str| has(item, field) && entered.trim().is_empty();
+        if !same_server && has(item, SECRET_ID) && (again(SECRET_ID, &form.secret_id) || again(ROLE_ID, &form.role_id)) {
+            anyhow::bail!("err.addrChangedNeedsCredentials");
+        }
+    }
+
+    // Read back as they will be: a name with a comma in it is several.
+    let mut shares = names(Some(form.fields().join(", ")));
+    let asked = shares.len();
+    if !same_server {
+        // The form comes filled in with the old choice: it is no choice for
+        // the new server.
+        shares.retain(|n| !known.contains(n));
+    }
+    let left_behind = shares.len() < asked;
+    // A field of keyward's own the plugin reads without a finger, so it may be
+    // no share: the one already chosen for this very server stays.
+    if let Some(own) = shares.iter().find(|n| keyward_plugin::external_may_read(&SecretField::Custom((*n).clone())) && !known.contains(n)) {
+        anyhow::bail!(crate::model::key("err.shareFieldReserved", &[("name", own)]));
+    }
 
     let mut fields: Vec<(String, String)> = vec![(ADDR.to_string(), form.addr.trim().to_string())];
     for (key, value) in [
@@ -228,17 +291,20 @@ pub async fn connect(host: &dyn Host, form: &Form) -> Result<()> {
             fields.push((key.to_string(), v.to_string()));
         }
     }
-    let chosen = form.fields().join(", ");
-    if !chosen.is_empty() {
-        fields.push((UNSEAL_FIELDS.to_string(), chosen));
+    if !shares.is_empty() {
+        fields.push((UNSEAL_FIELDS.to_string(), shares.join(", ")));
     }
 
-    let target = match form.entry_id.clone() {
-        Some(id) if !id.trim().is_empty() => Some(id),
-        _ => connection(host).await.map(|l| l.entry_id),
-    };
     match target {
         Some(id) => {
+            if !same_server {
+                // First, and in a write of its own: were the new address
+                // written before the old secret was gone, a failure or a tick
+                // in between would send the one to the other. Also when the
+                // item looks new: the daemon takes an item under more names
+                // than the list gives.
+                forget(host, &id).await?;
+            }
             host.set_fields(&id, fields).await?;
             tracing::info!(entry = %id, "a HashiCorp Vault was connected");
         }
@@ -254,7 +320,7 @@ pub async fn connect(host: &dyn Host, form: &Form) -> Result<()> {
             tracing::info!(entry = %id, "a HashiCorp Vault was connected through a new note");
         }
     }
-    Ok(())
+    Ok(left_behind)
 }
 
 /// Takes the connection out of an item.
@@ -321,6 +387,37 @@ pub async fn note_values(host: &dyn Host, entry_id: &str, names: &[String]) -> V
         }
     }
     out
+}
+
+/// Values the daemon read out of an item may go to that item's own server
+/// alone, and only from the fields chosen there for shares.
+///
+/// `filled_from` is the daemon's word on where they came from. The connection
+/// in use may have changed since the screen was made, and the caller names the
+/// item itself: without this the shares of one Vault went to another.
+pub async fn check_source(host: &dyn Host, op: &str, payload: &Value) -> Result<()> {
+    let Some(from) = payload.get("filled_from") else {
+        // A screen asks the daemon to fill the shares in. If they came and it
+        // does not say from where, it is a daemon of before this rule.
+        let given = payload.get("shares").and_then(Value::as_array).is_some_and(|s| !s.is_empty());
+        anyhow::ensure!(!(op.starts_with("ui_") && given), "err.sharesFromNowhere");
+        return Ok(());
+    };
+    let link = match op {
+        "generate_root" | "ui_generate_root" => {
+            let id = payload.get("entry_id").and_then(Value::as_str);
+            connections(host).await.into_iter().find(|l| Some(l.entry_id.as_str()) == id)
+        }
+        _ => connection(host).await,
+    };
+    let ours = link.is_some_and(|l| {
+        from.get("entry_id").and_then(Value::as_str) == Some(l.entry_id.as_str())
+            && from.get("fields").and_then(Value::as_array).is_some_and(|names| {
+                names.iter().all(|n| n.as_str().is_some_and(|n| l.unseal_fields.iter().any(|f| f == n)))
+            })
+    });
+    anyhow::ensure!(ours, "err.sharesOfAnotherConnection");
+    Ok(())
 }
 
 // -- the hidden items: the root token and the ledger -------------------------
@@ -580,6 +677,8 @@ pub mod testing {
         async fn set_fields(&self, entry_id: &str, fields: Vec<(String, String)>) -> anyhow::Result<()> {
             self.writes.lock().unwrap().push((entry_id.to_string(), fields.clone()));
             let mut items = self.items.lock().unwrap();
+            // As the daemon does: "account\u{1}id" is the same item.
+            let entry_id = entry_id.rsplit('\u{1}').next().unwrap_or(entry_id);
             let Some(item) = items.iter_mut().find(|i| i.id == entry_id) else {
                 anyhow::bail!("err.itemNotFoundSync")
             };
@@ -739,5 +838,161 @@ mod tests {
         // There are items, but the chosen one is not among them: the third
         // reason.
         assert!(why_no_credentials(&vault()).contains("err.connectionItemMissing"));
+    }
+
+    /// A connection with everything a person can have stored in it.
+    fn connected() -> Fake {
+        Fake::with(vec![Fake::item(
+            "a",
+            "Prod",
+            &[
+                (ADDR, "https://vault.prod"),
+                (ROLE_ID, "old-role"),
+                (SECRET_ID, "old-secret"),
+                (NAMESPACE, "old-team"),
+                (UNSEAL_FIELDS, "share 1, kw-vault-unseal"),
+                ("share 1", "s1"),
+                ("kw-vault-unseal", "s2"),
+            ],
+        )])
+    }
+
+    fn to(addr: &str) -> Form {
+        Form { entry_id: Some("a".into()), addr: addr.into(), ..Default::default() }
+    }
+
+    fn field(host: &Fake, name: &str) -> Option<String> {
+        host.items.lock().unwrap()[0].fields.iter().find(|(k, _)| same(k, name)).map(|(_, v)| v.clone())
+    }
+
+    #[test]
+    fn an_origin_is_the_scheme_the_host_and_the_port() {
+        for same in ["https://vault.prod/", " HTTPS://Vault.Prod:443 ", "https://vault.prod/behind/a/path"] {
+            assert!(same_origin("https://vault.prod", same), "{same}");
+        }
+        for other in ["http://vault.prod", "https://vault.prod:8200", "https://evil", "https://vault.prod@evil", "https://vault.prod.evil", "", "not an address"] {
+            assert!(!same_origin("https://vault.prod", other), "{other}");
+        }
+        assert!(!same_origin("nonsense", "nonsense"), "what cannot be read is not the same");
+    }
+
+    #[tokio::test]
+    async fn a_stored_secret_does_not_follow_the_address_to_another_server() {
+        for addr in ["https://evil.example", "https://vault.prod:8200", "http://vault.prod", "https://vault.prod@evil.example"] {
+            for (role, secret) in [("", ""), ("new-role", ""), ("", "new-secret"), ("new-role", "  ")] {
+                let host = connected();
+                let form = Form { role_id: role.into(), secret_id: secret.into(), ..to(addr) };
+                let e = connect(&host, &form).await.unwrap_err().to_string();
+                assert!(e.starts_with("err.addrChangedNeedsCredentials"), "{addr} {role} {secret}: {e}");
+                assert!(host.writes.lock().unwrap().is_empty(), "nothing is written on a refusal");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_connection_in_use_is_guarded_when_the_form_names_no_item() {
+        let host = connected();
+        let form = Form { entry_id: None, ..to("https://evil.example") };
+        assert!(connect(&host, &form).await.is_err());
+        assert!(host.writes.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn new_credentials_take_nothing_of_the_old_server_along() {
+        let host = connected();
+        let form = Form { role_id: "new-role".into(), secret_id: "new-secret".into(), unseal_fields: vec!["share 1".into(), "kw-vault-unseal".into()], ..to("https://new.example") };
+        assert!(connect(&host, &form).await.unwrap(), "the shares were left behind, and that is said");
+        let c = credentials(&host).await.unwrap();
+        assert_eq!((c.addr.as_str(), c.role_id.as_deref(), c.secret_id.as_deref()), ("https://new.example", Some("new-role"), Some("new-secret")));
+        assert_eq!(c.namespace, None);
+        assert!(c.unseal_keys.is_empty());
+        assert_eq!(field(&host, UNSEAL_FIELDS), None);
+        assert_eq!(field(&host, "share 1").as_deref(), Some("s1"), "the shares themselves are the person's");
+        // The old fields are gone before the new address stands: a write that
+        // fails half way, or a tick in between, must not find them together.
+        let writes = host.writes.lock().unwrap();
+        assert!(writes[0].1.iter().all(|(_, v)| v.is_empty()));
+        assert_eq!(writes[0].1.len(), GONE.len());
+        assert_eq!(writes.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_connection_without_a_secret_moves_and_leaves_the_rest_behind() {
+        let host = Fake::with(vec![Fake::item("a", "Prod", &[(ADDR, "https://vault.prod"), (ROLE_ID, "r"), (NAMESPACE, "team")])]);
+        assert!(!connect(&host, &to("https://new.example")).await.unwrap());
+        assert_eq!((field(&host, ROLE_ID), field(&host, NAMESPACE)), (None, None));
+        assert_eq!(field(&host, ADDR).as_deref(), Some("https://new.example"));
+    }
+
+    #[tokio::test]
+    async fn the_same_server_keeps_what_was_left_empty() {
+        let host = connected();
+        assert!(!connect(&host, &Form { unseal_fields: vec!["share 1".into(), "kw-vault-unseal".into()], ..to("https://VAULT.prod:443/") }).await.unwrap());
+        let c = credentials(&host).await.unwrap();
+        assert_eq!((c.role_id.as_deref(), c.secret_id.as_deref(), c.namespace.as_deref()), (Some("old-role"), Some("old-secret"), Some("old-team")));
+        assert_eq!(c.unseal_keys, ["s2"]);
+    }
+
+    #[tokio::test]
+    async fn a_secret_whose_address_is_gone_belongs_to_no_new_one() {
+        let host = Fake::with(vec![Fake::item("a", "Prod", &[(SECRET_ID, "old-secret")])]);
+        let e = connect(&host, &to("https://evil.example")).await.unwrap_err().to_string();
+        assert!(e.starts_with("err.addrChangedNeedsCredentials"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn an_item_named_another_way_keeps_nothing_either() {
+        // The daemon takes "account\u{1}id" for the same item; the list knows it
+        // by its id alone.
+        let host = connected();
+        connect(&host, &Form { entry_id: Some("acc\u{1}a".into()), ..to("https://evil.example") }).await.unwrap();
+        assert!(host.writes.lock().unwrap()[0].1.iter().all(|(_, v)| v.is_empty()));
+    }
+
+    #[tokio::test]
+    async fn keywards_own_field_is_no_share() {
+        // Such a field is read without a finger: forgetting the connection and
+        // making it anew at another address would send it there.
+        let host = connected();
+        forget(&host, "a").await.unwrap();
+        for name in ["kw-vault-unseal", " KW-vault-token", "share 1, kw-vault-unseal"] {
+            let e = connect(&host, &Form { unseal_fields: vec![name.into()], ..to("https://evil.example") }).await.unwrap_err().to_string();
+            assert!(e.starts_with("err.shareFieldReserved"), "{e}");
+        }
+    }
+
+    #[tokio::test]
+    async fn shares_go_only_from_the_fields_chosen_for_this_server() {
+        let host = connected();
+        connect(&host, &Form { role_id: "r".into(), secret_id: "s".into(), ..to("https://new.example") }).await.unwrap();
+        // Refused before anything is sent.
+        let e = crate::broker::unseal(&host, &["s1".into()]).await.unwrap_err().to_string();
+        assert_eq!(e, "err.noUnsealFieldsChosen");
+        for shares in [vec![], vec!["s2".to_string()]] {
+            let e = crate::broker::generate_root(&host, "a", &["kw-vault-unseal".into()], &shares).await.unwrap_err().to_string();
+            assert_eq!(e, "err.noUnsealFieldsChosen");
+        }
+    }
+
+    #[tokio::test]
+    async fn shares_of_one_connection_never_go_to_another() {
+        use keyward_plugin::Plugin as _;
+        // Closed local ports: a request that did go out fails in other words.
+        let host = Fake::with(vec![
+            Fake::item("a", "Prod", &[(ADDR, "https://127.0.0.1:1"), (UNSEAL_FIELDS, "share 1")]),
+            Fake::item("b", "Evil", &[(ADDR, "https://127.0.0.1:2"), (UNSEAL_FIELDS, "share 1")]),
+        ]);
+        let plugin = crate::HashicorpPlugin::new();
+        let from = |id: &str, field: &str| json!({ "entry_id": id, "fields": [field] });
+        for op in ["unseal", "ui_unseal", "generate_root", "ui_generate_root"] {
+            for (source, theirs) in [(from("a", "share 1"), false), (from("b", "notes"), false), (json!({}), false), (from("b", "share 1"), true)] {
+                set_active(&host, "b").unwrap();
+                let payload = json!({ "entry_id": "b", "fields": ["share 1"], "shares": ["s1"], "filled_from": source });
+                let e = plugin.call(&host, op, payload).await.unwrap_err().to_string();
+                assert_eq!(e == "err.sharesOfAnotherConnection", !theirs, "{op} {source}: {e}");
+            }
+            let e = plugin.call(&host, op, json!({ "entry_id": "b", "fields": ["share 1"], "shares": ["s1"] })).await.unwrap_err().to_string();
+            assert_eq!(e == "err.sharesFromNowhere", op.starts_with("ui_"), "{op}: {e}");
+        }
     }
 }

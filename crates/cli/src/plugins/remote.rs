@@ -19,7 +19,7 @@
 //! its card travels with `unverified: true`: there was nothing to check
 //! against, and the consent dialogue is obliged to say so plainly.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::Context as _;
@@ -27,14 +27,13 @@ use sha2::{Digest, Sha256};
 
 use super::catalog;
 use super::net::Fetch;
-use super::package::{self, Temp};
+use super::parcel::{self, Parcel};
 use super::publishers;
 use super::registry::Record;
 
 /// The ceiling on a package. A plugin is a script or a small binary; 64 MiB is
-/// plenty, and without a ceiling the network could pour as much as it liked
-/// into `~/.keyward`.
-pub const CAP: usize = 64 * 1024 * 1024;
+/// plenty, and without a ceiling the network could pour in as much as it liked.
+pub const CAP: usize = parcel::PACKED_MAX as usize;
 
 /// How long a whole package is waited for.
 pub const TIMEOUT: Duration = Duration::from_secs(60);
@@ -44,11 +43,15 @@ pub fn is_url(path: &str) -> bool {
     path.starts_with("https://") || path.starts_with("file://")
 }
 
-/// A downloaded package: the file lives as long as `_tmp` does.
+/// A downloaded package. It stays in memory: what was checked is what is
+/// opened.
 #[derive(Debug)]
 pub struct Fetched {
-    _tmp: Temp,
-    pub file: PathBuf,
+    kind: parcel::Kind,
+    bytes: Vec<u8>,
+    /// The plugin the showcase says it is. Empty means the address is not from
+    /// it.
+    pub id: String,
     /// The publisher's signature checked out.
     pub verified: bool,
     /// Who signed it. Empty means the package is not from the showcase.
@@ -63,23 +66,23 @@ pub struct Fetched {
     pub permissions: Vec<String>,
 }
 
-/// The archive's name out of the address. The unpacking format is decided by
+impl Fetched {
+    pub fn open(&self) -> anyhow::Result<Parcel> {
+        Parcel::open(self.kind, &self.bytes)
+    }
+
+    pub fn promise(&self) -> super::package::Promise {
+        super::package::Promise { id: self.id.clone(), version: self.version.clone(), permissions: self.permissions.clone() }
+    }
+}
+
+/// The archive's format, by the name in the address. The unpacking format is decided by
 /// the extension, and we do not undertake to guess it from the contents: a
 /// package has to be named the way it was built.
-fn archive_name(url: &str) -> anyhow::Result<String> {
+fn archive_kind(url: &str) -> anyhow::Result<parcel::Kind> {
     let tail = url.split(['?', '#']).next().unwrap_or(url);
-    let name = tail.rsplit('/').next().unwrap_or_default();
-    let lower = name.to_ascii_lowercase();
-    if !(lower.ends_with(".tar.gz") || lower.ends_with(".tgz") || lower.ends_with(".zip")) {
-        return Err(keyward_core::fault!("err.notAPluginPackage", "url" => url));
-    }
-    // The name arrives from somebody else's file and becomes a file name on
-    // our disk.
-    let safe: String = name
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' })
-        .collect();
-    Ok(safe)
+    parcel::kind_of(tail.rsplit('/').next().unwrap_or_default())
+        .map_err(|_| keyward_core::fault!("err.notAPluginPackage", "url" => url))
 }
 
 pub fn digest(bytes: &[u8]) -> String {
@@ -88,8 +91,8 @@ pub fn digest(bytes: &[u8]) -> String {
     format!("{:x}", h.finalize())
 }
 
-/// Download a package into a temporary file and check everything that can be
-/// checked before unpacking. `installed` says what is installed under this
+/// Download a package and check everything that can be checked before
+/// unpacking. `installed` says what is installed under this
 /// identifier now: the record is what proves an update was signed by the same
 /// publisher.
 pub async fn fetch(
@@ -103,7 +106,7 @@ pub async fn fetch(
     if !is_url(url) {
         return Err(keyward_core::fault!("err.sourceScheme", "url" => url));
     }
-    let name = archive_name(url)?;
+    let kind = archive_kind(url)?;
     let known = catalog::found_for_url(dir, fetcher, sources, url, now).await;
 
     // Revocation is the first line: there is no point downloading something
@@ -135,7 +138,7 @@ pub async fn fetch(
     }
     let sha256 = digest(&bytes);
 
-    let (verified, publisher, version, permissions) = match (&known, signer) {
+    let (verified, id, publisher, version, permissions) = match (&known, signer) {
         (Some(found), Some(key)) => {
             let offer = &found.offer;
             if sha256 != offer.sha256 {
@@ -155,18 +158,15 @@ pub async fn fetch(
                     "publisher" => &offer.publisher,
                 )
             })?;
-            (true, offer.publisher.clone(), offer.version.clone(), offer.permissions.clone())
+            (true, offer.id.clone(), offer.publisher.clone(), offer.version.clone(), offer.permissions.clone())
         }
         _ => {
             tracing::warn!(url, "the address is not in the showcase; there is nothing to check against");
-            (false, String::new(), String::new(), Vec::new())
+            (false, String::new(), String::new(), String::new(), Vec::new())
         }
     };
 
-    let tmp = package::scratch(dir, "dl")?;
-    let file = tmp.path().join(name);
-    std::fs::write(&file, &bytes).with_context(|| format!("cannot write {}", file.display()))?;
-    Ok(Fetched { _tmp: tmp, file, verified, publisher, sha256, version, permissions })
+    Ok(Fetched { kind, bytes, id, verified, publisher, sha256, version, permissions })
 }
 
 /// The publisher of a showcase entry: whether they are trusted and whether
@@ -182,7 +182,7 @@ fn check_publisher(
     // Swapping the publisher of an installed plugin is a theft of a name, and
     // the new key being trusted changes nothing about that.
     if let Some(rec) = installed(&offer.id) {
-        if !rec.publisher.is_empty() && rec.publisher != offer.publisher {
+        if !rec.publisher.is_empty() && !publishers::same_name(&rec.publisher, &offer.publisher) {
             return Err(keyward_core::fault!(
                 "err.publisherChanged",
                 "installed" => &rec.publisher,
@@ -208,6 +208,7 @@ mod tests {
     use super::*;
     use base64::Engine as _;
     use std::collections::BTreeMap;
+    use std::path::PathBuf;
     use std::sync::Mutex;
 
     struct Canned {
@@ -307,13 +308,11 @@ mod tests {
     }
 
     #[test]
-    fn only_archives_have_names() {
-        assert_eq!(archive_name("https://a/b/hello-1.0.0.tar.gz").unwrap(), "hello-1.0.0.tar.gz");
-        assert_eq!(archive_name("https://a/b/hello.zip?v=2").unwrap(), "hello.zip");
-        // Neither `..` nor a slash from somebody else's name reaches the disk.
-        assert_eq!(archive_name("https://a/b/..%2Fevil.tar.gz").unwrap(), ".._2Fevil.tar.gz");
-        assert!(archive_name("https://a/b/hello").is_err());
-        assert!(archive_name("https://a/b/hello.tar").is_err());
+    fn only_archives_have_a_kind() {
+        assert_eq!(archive_kind("https://a/b/hello-1.0.0.tar.gz").unwrap(), parcel::Kind::TarGz);
+        assert_eq!(archive_kind("https://a/b/hello.zip?v=2").unwrap(), parcel::Kind::Zip);
+        assert!(archive_kind("https://a/b/hello").is_err());
+        assert!(archive_kind("https://a/b/hello.tar").is_err());
     }
 
     #[tokio::test]
@@ -327,10 +326,7 @@ mod tests {
         assert_eq!(got.publisher, "test-pub");
         assert_eq!(got.version, "1.0.0");
         assert_eq!(got.permissions, vec!["entries"]);
-        assert_eq!(std::fs::read(&got.file).unwrap(), body);
-        let file = got.file.clone();
-        drop(got);
-        assert!(!file.exists(), "the temporary file stayed on disk");
+        assert_eq!((got.id.as_str(), &got.bytes), ("hello", &body));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

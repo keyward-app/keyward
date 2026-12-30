@@ -13,10 +13,10 @@ struct SettingsView: View {
             Section {
                 VStack(spacing: 4) {
                     Monogram(name: model.account?.email ?? "", size: 96, main: true).padding(.bottom, 6)
-                    Text(verbatim: model.account?.email ?? "").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    Text(verbatim: model.account?.server.base.host() ?? "").font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: model.account?.email ?? "").font(.kwSub.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: model.account?.server.base.host() ?? "").font(.kwSecond).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                .frame(maxWidth: .infinity).bare()
                 .accessibilityElement(children: .combine)
                 .contentShape(.rect).modifier(WayOut())
             }
@@ -27,7 +27,7 @@ struct SettingsView: View {
                             Monogram(name: other.account.email, size: 36)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: other.account.email).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                                Text(verbatim: other.account.server.base.host() ?? "").font(.footnote).foregroundStyle(.secondary)
+                                Text(verbatim: other.account.server.base.host() ?? "").font(.kwSmall).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                         }
@@ -42,14 +42,14 @@ struct SettingsView: View {
                                 Monogram(name: file.name, icon: "lock.doc.fill", size: 36)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: file.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                                    Text("KeePass, read only").font(.footnote).foregroundStyle(.secondary)
+                                    Text("KeePass, read only").font(.kwSmall).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 0)
                             }
                             .contentShape(.rect)
                         }
                         .buttonStyle(Press())
-                        .swipeActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(Theme.danger) }
+                        .rowActions(allowsFullSwipe: false) { Button("Remove", image: .minusCircle) { model.keepassFiles.removeAll { $0.id == file.id } }.tint(Theme.danger) }
                         .contextMenu { Button("Remove from the list", image: .minusCircle, role: .destructive) { model.keepassFiles.removeAll { $0.id == file.id } } }
                     }
                 }
@@ -73,13 +73,16 @@ struct SettingsView: View {
                 NavigationLink { AccountSettingsView() } label: { Label("Account", image: "person.circle") }
                 NavigationLink { OrganizationsView() } label: { Label("Organizations", image: "building.2") }
                 NavigationLink { TransferView() } label: { Label("Export and import", image: "arrow.up.arrow.down") }
-                NavigationLink { TrashView() } label: { Label("Trash", image: "trash").badge(model.trash.count) }
+                NavigationLink { TrashView() } label: { Label("Trash", image: "trash").counted(model.trash.count) }
             }
             Section {
                 NavigationLink { UnlockingSettings(slot: model.slot) } label: { Label("Unlocking", image: "lock.shield") }
                 NavigationLink { LookSettings() } label: { Label("Look and language", image: "paintbrush") }
                 NavigationLink { ClipboardSettings() } label: { Label("Clipboard", image: "doc.on.clipboard") }
                 NavigationLink { TrapSettings() } label: { Label("Trap mode", image: "theatermasks") }
+                #if os(macOS)
+                MacSettings()
+                #endif
                 if !Shared.hasGroup {} else if fills { Label("AutoFill is on", image: "checkmark.circle") }
                 else { Button { ASSettingsHelper.openCredentialProviderAppSettings() } label: { Label("Turn on AutoFill in Settings", image: "text.cursor") } }
             }
@@ -102,7 +105,7 @@ struct SettingsView: View {
 }
 
 /// Belongs to the account in use: a work vault may be stricter than a personal one.
-private struct UnlockingSettings: View {
+struct UnlockingSettings: View {
     @Environment(AppModel.self) private var model
     @AppStorage private var lockSeconds: Double
     @AppStorage private var signsOut: Bool
@@ -129,6 +132,12 @@ private struct UnlockingSettings: View {
                     Label("PIN", image: "circle.grid.3x3")
                 }
             }
+            #if os(macOS)
+            if Shared.biometry() != nil, !Keychain.hasChip || (model.biometricOn && Shared.defaults.bool(forKey: Shared.key("biometricChipless"))) {
+                Section {} footer: { Text.withoutChip }
+            }
+            SecretRows()
+            #endif
             Section {
                 Picker(selection: $lockSeconds) {
                     Text("At once").tag(0.0)
@@ -138,14 +147,24 @@ private struct UnlockingSettings: View {
                     Text("30 minutes").tag(1800.0)
                     Text("1 hour").tag(3600.0)
                     Text("4 hours").tag(14400.0)
+                    #if os(macOS)
+                    Text("Never by time").tag(-1.0)
+                    #else
                     Text("When the app closes").tag(-1.0)
+                    #endif
                 } label: { Label("Time after leaving", image: "timer") }
                 Picker(selection: $signsOut) {
                     Text("Lock").tag(false)
                     Text("Sign out").tag(true)
                 } label: { Label("When it is out", image: "hourglass.bottomhalf.filled") }
             } footer: {
-                if !signsOut { Text("Only for \(model.account?.email ?? "").") }
+                #if os(macOS)
+                let staysOpen = !signsOut && lockSeconds < 0
+                #else
+                let staysOpen = false
+                #endif
+                if staysOpen { Text("The vault still locks when the Mac sleeps, its screen is locked, another person takes it, or keyward quits.") }
+                else if !signsOut { Text("Only for \(model.account?.email ?? "").") }
                 else if lockSeconds < 0 { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password. iOS may also close the app by itself.") }
                 else { Text("The vault, the PIN and biometrics are erased from this phone; you sign in with the master password.") }
             }
@@ -170,7 +189,7 @@ private struct UnlockingSettings: View {
     }
 }
 
-private struct LookSettings: View {
+struct LookSettings: View {
     @AppStorage("appearance", store: Shared.defaults) private var appearance = Appearance.system
     @AppStorage("language", store: Shared.defaults) private var language = Language.system
     @AppStorage("icons", store: Shared.defaults) private var icons = true
@@ -219,9 +238,12 @@ private struct LookSettings: View {
     }
 }
 
-private struct ClipboardSettings: View {
+struct ClipboardSettings: View {
     @AppStorage("clipboardSeconds", store: Shared.defaults) private var seconds = 30.0
     @AppStorage("clipboardShared", store: Shared.defaults) private var shared = false
+    #if os(macOS)
+    @AppStorage("minimisesOnCopy", store: Shared.defaults) private var minimises = false
+    #endif
 
     var body: some View {
         Panels {
@@ -238,6 +260,9 @@ private struct ClipboardSettings: View {
             Section {
                 Toggle(isOn: $shared) { Label("Share with your other devices", image: "laptopcomputer.and.iphone") }
             } footer: { Text("A copied password can then be pasted on a Mac or iPad with the same Apple Account.") }
+            #if os(macOS)
+            Section { Toggle(isOn: $minimises) { Label("Minimize the window after copying", image: "minus") } }
+            #endif
         }
         .page().spokenTitle("Clipboard").navigationBarTitleDisplayMode(.inline)
     }

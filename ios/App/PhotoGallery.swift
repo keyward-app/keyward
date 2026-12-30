@@ -2,7 +2,6 @@ import ImageIO
 import KeywardKit
 import PDFKit
 import SwiftUI
-import UIKit
 
 /// Opened pictures. They live in memory only and go away when the vault is locked.
 @MainActor @Observable final class PhotoStore {
@@ -85,10 +84,14 @@ struct PhotoGrid: View {
     let open: (Attachment) -> Void
     @Environment(AppModel.self) private var model
 
+    private static let gap: CGFloat = 6
+    /// Of each tile and not of the whole: the last row is seldom full.
+    private static let shape = RoundedRectangle(cornerRadius: Theme.control)
+
     private var store: PhotoStore { model.files.pictures }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: 3), spacing: Self.gap) {
             ForEach(uploads) { upload in
                 Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
                     .overlay {
@@ -97,7 +100,7 @@ struct PhotoGrid: View {
                         }
                     }
                     .overlay { UploadBadge(upload: upload, onPicture: upload.small != nil) }
-                    .clipped()
+                    .clipShape(Self.shape)
             }
             ForEach(photos) { photo in
                 Button { open(photo) } label: { tile(photo) }
@@ -111,25 +114,26 @@ struct PhotoGrid: View {
                     }
                     .accessibilityLabel(photo.isPhoto ? Text("Photo \(photo.fileName)") : Text(verbatim: photo.fileName))
                     .accessibilityAddTraits(selected?.contains(photo.id) == true ? .isSelected : [])
-                    .task(id: photo.id) { if photo.isPhoto, !locked(photo), let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
+                    .task(id: photo.id) { if photo.isPhoto, !locked(photo), !model.coversSecrets, let item = owner(photo) { await store.loadSmall(photo, of: item, from: model.vault) } }
             }
         }
-        .clipShape(.rect(cornerRadius: Theme.card))
     }
 
     private func tile(_ photo: Attachment) -> some View {
         Rectangle().fill(Theme.cell).aspectRatio(1, contentMode: .fit)
             .overlay {
-                if locked(photo) { Image(decorative: "lock").font(.title2).foregroundStyle(.secondary) }
+                if locked(photo) { Image(decorative: "lock").font(.kwLead).foregroundStyle(.secondary) }
                 else if !photo.isPhoto {
                     VStack(spacing: 8) {
-                        Image(decorative: "play.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
-                        Text(photo.size, format: .byteCount(style: .file)).font(.caption).foregroundStyle(.secondary)
+                        Image(decorative: "play.circle.fill").font(.kwSign).foregroundStyle(Theme.accent)
+                        Text(photo.size, format: .byteCount(style: .file)).font(.kwNote).foregroundStyle(.secondary)
                     }
+                } else if model.coversSecrets {
+                    Image(decorative: "photo").font(.kwSign).foregroundStyle(.secondary)
                 } else if let image = store.small[photo.id] {
                     Unseen(fills: true) { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }.accessibilityHidden(true)
                 } else if store.failed.contains(photo.id) {
-                    Image(decorative: "photo.badge.exclamationmark").font(.title2).foregroundStyle(.secondary)
+                    Image(decorative: "photo.badge.exclamationmark").font(.kwLead).foregroundStyle(.secondary)
                 } else { ProgressView().tint(Theme.accent) }
             }
             .overlay(alignment: .topTrailing) {
@@ -141,7 +145,7 @@ struct PhotoGrid: View {
                     }
                 }
             }
-            .clipped().contentShape(.rect).accessibilityElement(children: .ignore)
+            .clipShape(Self.shape).contentShape(Self.shape).accessibilityElement(children: .ignore)
     }
 }
 
@@ -150,7 +154,7 @@ struct SelectionMark: View {
     var onPicture = false
 
     var body: some View {
-        Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.title2)
+        Image(decorative: on ? "checkmark.circle.fill" : "circle").font(.kwLead)
             .foregroundStyle(on ? Theme.accent : onPicture ? .white : .secondary)
             .background { if on { Circle().fill(Theme.accentOn).padding(4) } else if onPicture { Circle().fill(.black.opacity(0.25)) } }
     }
@@ -172,7 +176,7 @@ struct UploadBadge: View {
                     Button("Remove", image: .xmark, role: .destructive) { model.files.cancel(upload.id) }
                 }
             } label: {
-                Image(decorative: "exclamationmark.arrow.circlepath").font(.title2.weight(.semibold)).foregroundStyle(onPicture ? .white : Theme.rose)
+                Image(decorative: "exclamationmark.arrow.circlepath").font(.kwLead.weight(.semibold)).foregroundStyle(onPicture ? .white : Theme.rose)
                     .frame(width: 48, height: 48).contentShape(.rect)
             }
             .accessibilityLabel(Text("\(upload.name) was not added"))
@@ -183,7 +187,7 @@ struct UploadBadge: View {
                     Circle().trim(from: 0, to: max(0.04, part)).stroke(onPicture ? Color.white : Theme.accent, style: .init(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90)).animation(.linear(duration: 0.2), value: part)
                     // All is sent: the server is writing it down, too late to stop.
-                    if part < 1 { Image(decorative: "xmark").font(.footnote.weight(.bold)).foregroundStyle(onPicture ? .white : Theme.accent) }
+                    if part < 1 { Image(decorative: "xmark").font(.kwSmall.weight(.bold)).foregroundStyle(onPicture ? .white : Theme.accent) }
                 }
                 .frame(width: 34, height: 34).frame(width: 48, height: 48).contentShape(.rect)
             }
@@ -217,19 +221,15 @@ struct PhotoViewer: View {
     private var index: Int? { photos.firstIndex { $0.id == current } }
 
     var body: some View {
-        TabView(selection: $current) {
-            ForEach(photos) { photo in
-                PhotoPage(photo: photo, item: owner(photo), store: store, active: photo.id == current) { withAnimation(.easeOut(duration: 0.2)) { bare.toggle() } }
-                    .ignoresSafeArea().tag(photo.id)
-            }
+        PhotoPages(photos: photos, current: $current) { photo in
+            PhotoPage(photo: photo, item: owner(photo), store: store, active: photo.id == current) { withAnimation(.easeOut(duration: 0.2)) { bare.toggle() } }
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
         .background(.black).ignoresSafeArea()
         .overlay(alignment: .top) { if !bare { top } }
         .overlay(alignment: .bottom) { if !bare { bottom } }
         .environment(\.colorScheme, .dark)
         .statusBarHidden(bare)
-        .navigationTransition(.zoom(sourceID: current, in: space))
+        .grows(from: current, in: space)
         .task(id: current) { await prepare() }
         .onDisappear(perform: dropShared)
     }
@@ -239,7 +239,7 @@ struct PhotoViewer: View {
             round("xmark", "Close") { dismiss() }
             Spacer()
             if photos.count > 1, let index {
-                Text("\(index + 1) of \(photos.count)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text("\(index + 1) of \(photos.count)").font(.kwSecond.weight(.semibold)).monospacedDigit()
                     .padding(.horizontal, 14).frame(minHeight: 36).background(.ultraThinMaterial, in: .capsule)
             }
             Spacer()
@@ -257,7 +257,7 @@ struct PhotoViewer: View {
                 } else { icon("square.and.arrow.up").opacity(0.4).accessibilityHidden(true) }
                 Spacer()
                 if let index {
-                    Text(verbatim: photos[index].fileName).font(.footnote).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: photos[index].fileName).font(.kwSmall).lineLimit(1).truncationMode(.middle)
                         .padding(.horizontal, 12).frame(minHeight: 32).background(.ultraThinMaterial, in: .capsule)
                 }
                 Spacer()
@@ -276,7 +276,7 @@ struct PhotoViewer: View {
     }
 
     private func icon(_ name: String) -> some View {
-        Image(decorative: name).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+        Image(decorative: name).font(.kwBody.weight(.semibold)).frame(width: 44, height: 44)
             .background(.ultraThinMaterial, in: .circle).contentShape(.circle)
     }
 
@@ -342,89 +342,5 @@ private struct PhotoPage: View {
             } catch is CancellationError {
             } catch { failure = describeAttachmentError(error) }
         }
-    }
-}
-
-private struct ZoomImage: UIViewRepresentable {
-    let image: UIImage
-    let active: Bool
-    let tapped: () -> Void
-
-    func makeUIView(context: Context) -> ZoomView { ZoomView() }
-
-    func updateUIView(_ view: ZoomView, context: Context) {
-        view.tapped = tapped
-        view.show(image)
-        if !active { view.zoomScale = 1 }
-    }
-}
-
-final class ZoomView: UIScrollView, UIScrollViewDelegate {
-    var tapped: () -> Void = {}
-    private let picture = UIImageView()
-    private var laidOut = CGSize.zero
-
-    init() {
-        super.init(frame: .zero)
-        delegate = self
-        maximumZoomScale = 5
-        showsVerticalScrollIndicator = false
-        showsHorizontalScrollIndicator = false
-        contentInsetAdjustmentBehavior = .never
-        // At rest the finger belongs to the pages and to the pull that closes them.
-        isScrollEnabled = false
-        addSubview(picture)
-        let twice = UITapGestureRecognizer(target: self, action: #selector(tapTwice))
-        twice.numberOfTapsRequired = 2
-        let once = UITapGestureRecognizer(target: self, action: #selector(tap))
-        once.require(toFail: twice)
-        addGestureRecognizer(twice)
-        addGestureRecognizer(once)
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    func show(_ image: UIImage) {
-        guard picture.image !== image else { return }
-        // The small copy gives way to the full one in place: same shape, same zoom.
-        let old = picture.image?.size
-        picture.image = image
-        if let old, abs(old.width / old.height - image.size.width / image.size.height) < 0.02 { return }
-        laidOut = .zero
-        setNeedsLayout()
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        if let size = picture.image?.size, bounds.width > 0, bounds.size != laidOut {
-            laidOut = bounds.size
-            zoomScale = 1
-            let fit = min(bounds.width / size.width, bounds.height / size.height)
-            picture.frame = CGRect(x: 0, y: 0, width: size.width * fit, height: size.height * fit)
-            contentSize = picture.frame.size
-        }
-        center()
-    }
-
-    private func center() {
-        let x = max(0, (bounds.width - contentSize.width) / 2), y = max(0, (bounds.height - contentSize.height) / 2)
-        let inset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
-        if contentInset != inset { contentInset = inset }
-        if !isScrollEnabled { contentOffset = CGPoint(x: -x, y: -y) }
-    }
-
-    func viewForZooming(in _: UIScrollView) -> UIView? { picture }
-
-    func scrollViewDidZoom(_: UIScrollView) {
-        isScrollEnabled = zoomScale > 1.01
-        center()
-    }
-
-    @objc private func tap() { tapped() }
-
-    @objc private func tapTwice(_ touch: UITapGestureRecognizer) {
-        if zoomScale > 1.01 { return setZoomScale(1, animated: true) }
-        let at = touch.location(in: picture), side = CGSize(width: bounds.width / 2.5, height: bounds.height / 2.5)
-        zoom(to: CGRect(x: at.x - side.width / 2, y: at.y - side.height / 2, width: side.width, height: side.height), animated: true)
     }
 }

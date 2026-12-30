@@ -24,7 +24,7 @@ final class AppModel {
     private(set) var phase = Phase.signedOut {
         didSet {
             guard phase != .unlocked else { return }
-            closeKeePass()
+            leaving()
             files.clear()
         }
     }
@@ -34,7 +34,9 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var files = ItemFiles(model: self)
     private(set) var account: Account?
     /// What the server holds, with the moves it has not confirmed yet already made.
-    private(set) var snapshot: Snapshot?
+    private(set) var snapshot: Snapshot? { didSet { version += 1 } }
+    /// Another for every snapshot.
+    @ObservationIgnored private(set) var version = 0
     enum Move { case folder(String?), vault(Snapshot.Named?), name(String), trash, restore, erase }
     private var moves: [(number: Int, item: String, move: Move)] = []
     private var moveCount = 0
@@ -44,6 +46,8 @@ final class AppModel {
     private(set) var hasPIN = false
     private(set) var syncedAt: Date?
     private(set) var biometricOn = false
+    /// The chip made no key for Touch ID: the person is asked whether to go on without it.
+    var chipRefused = false
     /// Opening the app asks for a face at once; locking it by hand does not.
     private(set) var asksOnOpen = true
     var offersBiometric = false
@@ -57,12 +61,19 @@ final class AppModel {
     var problem: String?
 
     private(set) var vault: Vault?
+    /// Told of every opened account, with the master password when it was just typed and nothing when the false vault opens. It is not kept here.
+    @ObservationIgnored var onOpen: ((Account?, String?) -> Void)?
+    /// Told whenever the open vault closes or gives way to another.
+    @ObservationIgnored var onLeave: (() -> Void)?
     private var leftAt: Date?
     /// Some account was signed out by time before the first screen.
     private var leftAtLaunch = false
     /// The last touch or typed letter.
-    private var usedAt = Date.now
+    /// Changes with every key, click and step of the wheel, and nothing shows it.
+    @ObservationIgnored private var usedAt = Date.now
     var joined: String?
+    /// The address the account that has just left is signed in with from now on.
+    var movedTo: String?
     /// The account to come back to from the false vault.
     private var homeSlot = Shared.slot
 
@@ -134,6 +145,11 @@ final class AppModel {
         } catch { problem = describe(error) }
     }
 
+    private func leaving() {
+        onLeave?()
+        closeKeePass()
+    }
+
     func closeKeePass() {
         keepass?.close()
         keepass = nil
@@ -179,6 +195,7 @@ final class AppModel {
             // Signed in once more: the fresh session takes the old one's place.
             for old in profiles where old.slot != slot && old.account.id == account.id && old.account.server == account.server {
                 await vaults.removeValue(forKey: old.slot)?.lock()
+                Shared.keepPlainRule(of: old.account, old.slot)
                 try Shared.forget(old.slot)
                 profiles.removeAll { $0.slot == old.slot }
             }
@@ -196,6 +213,7 @@ final class AppModel {
     }
 
     private func take(_ profile: Profile) throws {
+        onLeave?()
         let vault = try vaults[profile.slot] ?? Vault(storage: Shared.storage(profile.slot), account: profile.account)
         vaults[profile.slot] = vault
         self.vault = vault
@@ -239,7 +257,7 @@ final class AppModel {
         if try await Wipe.isCode(password) { return try await spring(password) }
         let vault = vault
         try await Wipe.counting { try await vault?.unlock(password: password) }
-        await opened()
+        await opened(typed: password)
     }
     func unlock(pin: String) async throws {
         if try await Wipe.isCode(pin) { return try await spring(pin) }
@@ -266,11 +284,13 @@ final class AppModel {
         return asksOnOpen && biometricOn
     }
 
-    private func opened() async {
+    private func opened(typed password: String? = nil) async {
         guard await vault?.isUnlocked == true else { return }
         Shared.noteUse(slot)
+        await takeSecretRule()
         await reload()
         phase = .unlocked
+        if inDecoy { onOpen?(nil, nil) } else { onOpen?(account, password) }
         hasPIN = await vault?.hasPIN ?? false
         if !biometricOn, Shared.biometry()?.ready == true, !Shared.defaults.bool(forKey: Shared.key("biometricOffered")) {
             Shared.defaults.set(true, forKey: Shared.key("biometricOffered"))
@@ -288,7 +308,7 @@ final class AppModel {
     }
 
     func lock() async {
-        closeKeePass()
+        leaving()
         for vault in vaults.values { await vault.lock() }
         await closeDecoy()
         snapshot = nil
@@ -314,10 +334,18 @@ final class AppModel {
         await lock()
     }
 
-    func signOut() async {
-        closeKeePass()
+    /// The server has already ended the session, so a copy here that does not go away keeps nobody in the account.
+    func emailChanged(to email: String) async {
+        await signOut(anyway: true)
+        movedTo = email
+    }
+
+    func signOut(anyway: Bool = false) async {
+        leaving()
         if inDecoy { decoy = nil }
-        do { try await vault?.signOut() } catch { problem = describe(error); return }
+        // Before the settings of the slot go.
+        if let account, !inDecoy { Shared.keepPlainRule(of: account, slot) }
+        do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
         await AutoFillIndex.clear()
         vaults[slot] = nil
         profiles.removeAll { $0.slot == slot }
@@ -327,7 +355,7 @@ final class AppModel {
             return await use(next)
         }
         dropDecoy()
-        Shared.eraseDefaults()
+        Shared.eraseDefaults(signedOut: true)
         await reset()
     }
 
@@ -417,7 +445,7 @@ final class AppModel {
 
     /// The first screen, as after installing.
     func reset(to next: Phase = .signedOut) async {
-        closeKeePass()
+        leaving()
         decoy = nil
         for vault in vaults.values { await vault.lock() }
         vaults = [:]
@@ -550,12 +578,13 @@ final class AppModel {
         await AutoFillIndex.update(items)
     }
 
-    func setBiometric(_ on: Bool) async {
+    func setBiometric(_ on: Bool, chipless: Bool = false) async {
         do {
             if on { try await Shared.confirmBiometry() }
-            try await vault?.setBiometric(on)
+            try await vault?.setBiometric(on, chipless: chipless)
+            Shared.defaults.set(chipless, forKey: Shared.key("biometricChipless"))
             keepBiometric(on)
-        } catch LAError.userCancel, LAError.systemCancel, LAError.appCancel {} catch { problem = describe(error) }
+        } catch VaultError.chipRefused { chipRefused = true } catch LAError.userCancel, LAError.systemCancel, LAError.appCancel {} catch { problem = describe(error) }
     }
 
     private func keepBiometric(_ on: Bool) {
@@ -602,17 +631,20 @@ final class AppModel {
         if let next = profiles.first { await use(next) } else { await reset() }
     }
 
-    private func closeOverdue(away: Double) async {
-        await lockOverdue(away: away)
+    private func closeOverdue(_ leaving: Leaving) async {
+        await lockOverdue(leaving)
         await signOutOverdue()
     }
 
-    private func lockOverdue(away: Double) async {
-        let strict = profiles.map { Shared.lockSeconds($0.slot) }.filter { $0 >= 0 }.min()
-        if inDecoy, let strict, away >= strict { return await lock() }
+    private func lockOverdue(_ leaving: Leaving) async {
+        #if os(macOS)
+        let mac = true
+        #else
+        let mac = false
+        #endif
+        if leaving.locksAll(mac: mac) || inDecoy && profiles.contains(where: { leaving.locks(limit: Shared.lockSeconds($0.slot), mac: mac) }) { return await lock() }
         for (slot, vault) in vaults {
-            let limit = Shared.lockSeconds(slot)
-            guard limit >= 0, away >= limit else { continue }
+            guard leaving.locks(limit: Shared.lockSeconds(slot), mac: mac) else { continue }
             await vault.lock()
             if vault === self.vault, phase == .unlocked {
                 snapshot = nil
@@ -631,7 +663,7 @@ final class AppModel {
             let idle = Date.now.timeIntervalSince(usedAt)
             guard leftAt == nil else { continue }
             await noteUse(at: usedAt)
-            if idle >= 300 { await closeOverdue(away: idle) }
+            if idle >= 300 { await closeOverdue(.away(idle)) }
         }
     }
 
@@ -647,16 +679,21 @@ final class AppModel {
     }
 
     /// The phone itself was locked: no key waits in memory for the time to run out.
-    func phoneLocked() async { await closeOverdue(away: .infinity) }
+    func phoneLocked() async { await closeOverdue(.screen) }
+
+    /// Another program is in front on a Mac. Only "at once" locks here; the rest is up to `watchIdle`.
+    func left() async {
+        await noteUse(at: .now)
+        await closeOverdue(.away(0))
+    }
 
     /// iOS says that the phone is locked some seconds after the screen goes dark; asleep, the app would not hear it.
     private func stayAwake() {
-        let app = UIApplication.shared
-        var id = UIBackgroundTaskIdentifier.invalid
-        id = app.beginBackgroundTask { app.endBackgroundTask(id) }
+        let awake = StayAwake()
+        awake.begin()
         Task {
             try? await Task.sleep(for: .seconds(20))
-            app.endBackgroundTask(id)
+            awake.end()
         }
     }
 
@@ -667,14 +704,14 @@ final class AppModel {
             asksOnOpen = true
             stayAwake()
             await noteUse(at: .now)
-            await closeOverdue(away: 0)
+            await closeOverdue(.away(0))
         case .active:
             used()
             // Cleared even while locked: a stale time would lock again right after Face ID closes.
             defer { leftAt = nil }
             guard let leftAt else { return }
             let away = Date.now.timeIntervalSince(leftAt)
-            await closeOverdue(away: away)
+            await closeOverdue(.away(away))
             if phase == .unlocked { Task { await sync(ifChanged: true) } }
         default: break
         }

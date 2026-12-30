@@ -208,7 +208,7 @@ pub fn publisher_key(raw: &str, publisher: &str) -> Option<String> {
     if index.version != 1 {
         return None;
     }
-    parse_publishers(&index.publishers).into_iter().find(|p| p.id == publisher).map(|p| p.key)
+    parse_publishers(&index.publishers).into_iter().find(|p| super::publishers::same_name(&p.id, publisher)).map(|p| p.key)
 }
 
 fn parse_revoked(raw: &[Value]) -> Vec<Revoked> {
@@ -328,7 +328,7 @@ pub fn parse(source: &str, raw: &str, target: &str) -> Vec<Offer> {
             sha256: picked.sha256.to_ascii_lowercase(),
             publisher_key: keys
                 .iter()
-                .find(|k| k.id == picked.publisher)
+                .find(|k| super::publishers::same_name(&k.id, &picked.publisher))
                 .map(|k| k.key.clone())
                 .unwrap_or_default(),
             publisher: picked.publisher,
@@ -390,7 +390,7 @@ pub fn lookup(source: &str, raw: &str, url: &str) -> Option<Found> {
                     sha256: v.sha256.to_ascii_lowercase(),
                     publisher_key: keys
                         .iter()
-                        .find(|k| k.id == v.publisher)
+                        .find(|k| super::publishers::same_name(&k.id, &v.publisher))
                         .map(|k| k.key.clone())
                         .unwrap_or_default(),
                     publisher: v.publisher,
@@ -565,7 +565,7 @@ fn fingerprint_of(offer: &Offer, publishers: &[super::publishers::Publisher]) ->
     if offer.publisher.is_empty() {
         return Vec::new();
     }
-    if let Some(known) = publishers.iter().find(|p| p.id == offer.publisher) {
+    if let Some(known) = publishers.iter().find(|p| super::publishers::same_name(&p.id, &offer.publisher)) {
         return known.words();
     }
     if offer.publisher_key.is_empty() {
@@ -585,7 +585,7 @@ fn fingerprint_of(offer: &Offer, publishers: &[super::publishers::Publisher]) ->
 pub fn revoked_reason(dir: &Path, sources: &[String], id: &str, version: &str) -> Option<String> {
     let cache = load_cache(dir);
     for source in sources {
-        let c = cache.sources.get(source)?;
+        let Some(c) = cache.sources.get(source) else { continue };
         let found = revocations(&c.index.to_string())
             .into_iter()
             .find(|r| r.id == id && r.version == version);
@@ -619,7 +619,7 @@ pub fn cards(
         .iter()
         .map(|o| {
             let have = installed.get(&o.id);
-            let trusted = publishers.iter().any(|p| p.id == o.publisher);
+            let trusted = publishers.iter().any(|p| super::publishers::same_name(&p.id, &o.publisher));
             let fingerprint = fingerprint_of(o, publishers);
             let mut card = serde_json::json!({
                 "id": o.id,

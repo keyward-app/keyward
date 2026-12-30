@@ -204,6 +204,9 @@ pub enum Request {
     GetSettings,
     /// Save the settings. The daemon applies them at once.
     SetSettings { settings: AppSettings },
+    /// Change one of the daemon's own rules and leave the other settings
+    /// alone.
+    SetRule { rule: Rule },
     /// The names of an item's custom fields: one picks from them where the
     /// unseal keys lie.
     NoteFields { entry_id: String },
@@ -340,21 +343,52 @@ pub enum Request {
     /// address. The answer is its card; until the permissions are consented to,
     /// the plugin is off.
     PluginInstall { path: String },
+    /// Take a package in without installing it: from an absolute path or an
+    /// address of the showcase, with every check an installation makes. The
+    /// answer is its card with `seen`, the mark of these very bytes from this
+    /// very place; the daemon keeps them for `PluginPut`. Nothing of it runs.
+    PluginLook { from: String },
+    /// Install what the last `PluginLook` took in, if it is still that.
+    PluginPut { seen: String },
     /// The showcase: what can be installed at all. `refresh` goes to the
     /// sources again rather than making do with the cache.
     PluginCatalog { refresh: bool },
     /// Where to take the showcase from. An empty list returns the current
     /// one.
-    PluginSources { set: Option<Vec<String>> },
+    PluginSources {
+        set: Option<Vec<String>>,
+        /// The list the person was changing. When it is given and the list is
+        /// another by now, nothing is written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        was: Option<Vec<String>>,
+    },
     /// Trust a publisher or strip them of trust. The decision covers all their
     /// packages at once: a person checked the five words of the fingerprint and
     /// said yes.
-    PluginTrust { publisher: String, trust: bool },
+    PluginTrust {
+        publisher: String,
+        trust: bool,
+        /// The five words the person compared. When they are given, only the
+        /// key they belong to is trusted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<Vec<String>>,
+    },
     /// Remove a plugin. A built-in one cannot be removed, only switched off.
     PluginRemove { id: String },
     /// Switch on or off. One that is off appears in no section, receives no
     /// events and answers no calls.
-    PluginEnable { id: String, on: bool },
+    PluginEnable {
+        id: String,
+        on: bool,
+        /// The permissions the person was shown. When it is given and the
+        /// plugin asks for others by now, nothing is switched on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agreed: Option<Vec<String>>,
+    },
+    /// The words a plugin's screens are drawn with, in one language, together
+    /// with the daemon's own `err.*` and `notice.*`. An empty id: the daemon's
+    /// alone. For a window that has no dictionaries of its own.
+    PluginWords { id: String, lang: String },
 
     /// The vault's passkeys a page may be offered at a sign-in. Names of
     /// accounts, no keys; an outsider process is refused even this.
@@ -561,11 +595,15 @@ impl std::fmt::Debug for Request {
                 write!(f, "PluginWithFields {{ {plugin}.{action}, {} fields }}", fields.len())
             }
             Self::PluginInstall { path } => write!(f, "PluginInstall {{ path: {path:?} }}"),
+            Self::PluginLook { from } => write!(f, "PluginLook {{ from: {from:?} }}"),
+            Self::PluginPut { seen } => write!(f, "PluginPut {{ {seen:?} }}"),
+            Self::SetRule { rule } => write!(f, "SetRule {{ {rule:?} }}"),
             Self::PluginCatalog { refresh } => write!(f, "PluginCatalog {{ refresh: {refresh} }}"),
-            Self::PluginSources { set } => write!(f, "PluginSources {{ set: {} }}", set.as_ref().map_or(0, Vec::len)),
-            Self::PluginTrust { publisher, trust } => write!(f, "PluginTrust {{ {publisher:?}, trust: {trust} }}"),
+            Self::PluginSources { set, .. } => write!(f, "PluginSources {{ set: {} }}", set.as_ref().map_or(0, Vec::len)),
+            Self::PluginTrust { publisher, trust, .. } => write!(f, "PluginTrust {{ {publisher:?}, trust: {trust} }}"),
             Self::PluginRemove { id } => write!(f, "PluginRemove {{ id: {id:?} }}"),
-            Self::PluginEnable { id, on } => write!(f, "PluginEnable {{ id: {id:?}, on: {on} }}"),
+            Self::PluginEnable { id, on, .. } => write!(f, "PluginEnable {{ id: {id:?}, on: {on} }}"),
+            Self::PluginWords { id, lang } => write!(f, "PluginWords {{ id: {id:?}, lang: {lang:?} }}"),
             // The origin alone: which site asked is what a log needs, and
             // accounts, challenges and item ids are nobody's business there.
             Self::PasskeyOffers { sign_in } => write!(f, "PasskeyOffers {{ {:?} }}", sign_in.origin),
@@ -663,6 +701,8 @@ pub enum Response {
     Export { filename: String, content: String },
     /// The plugins' cards.
     Plugins { plugins: Vec<serde_json::Value> },
+    /// A dictionary: a key to its sentence.
+    PluginWords { words: serde_json::Value },
     /// The plugins' showcase: what can be installed and what already is.
     PluginCatalog { entries: Vec<serde_json::Value> },
     /// The addresses of the showcase's sources.
@@ -755,6 +795,7 @@ impl std::fmt::Debug for Response {
             Self::Devices { devices } => write!(f, "Devices({} of them)", devices.len()),
             Self::Export { filename, content } => write!(f, "Export({filename:?}, {} bytes)", content.len()),
             Self::Plugins { plugins } => write!(f, "Plugins({} of them)", plugins.len()),
+            Self::PluginWords { .. } => write!(f, "PluginWords"),
             Self::PluginCatalog { entries } => write!(f, "PluginCatalog({} of them)", entries.len()),
             Self::PluginSources { sources } => write!(f, "PluginSources({} of them)", sources.len()),
             Self::Plugin { .. } => write!(f, "Plugin(<the plugin's answer>)"),
@@ -816,6 +857,18 @@ impl Response {
     }
 }
 
+/// A rule of the daemon's that a window may change on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "name", content = "value", rename_all = "snake_case")]
+pub enum Rule {
+    /// ssh goes on working after the automatic lock.
+    SshOutlivesLock(bool),
+    /// When the daemon locks by itself.
+    LockTimeout(crate::settings::LockTimeout),
+    /// Seconds before what a plugin copied leaves the clipboard; 0 is never.
+    ClipboardClear(u32),
+}
+
 impl Request {
     /// A request the window makes on its own, over and over — a poll, a
     /// refresh of what is on screen — rather than something a person did.
@@ -840,6 +893,7 @@ impl Request {
                 | Self::GetSettings
                 | Self::Accounts
                 | Self::Plugins
+                | Self::PluginWords { .. }
                 | Self::Extensions
                 | Self::RecentItems
                 | Self::GeneratorHistory

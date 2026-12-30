@@ -54,7 +54,9 @@ do_build() {
 # installs a local package only fresh, so an installed one is removed first;
 # its settings and whatever files of its own it keeps are put back, and it is
 # switched on again if it was on. A plugin whose program has not changed is
-# left alone.
+# left alone. A folder that was found there and never put in through the daemon
+# is anybody's: nothing of it is carried over, and the new one waits switched
+# off like any other new one.
 do_plugins() {
   say "The plugins"
   local dir="$HOME/.keyward/plugins"
@@ -70,13 +72,14 @@ do_plugins() {
     local exe
     exe="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["exec"])' "$pkg/plugin.json")"
     # PLUGINS_FORCE=1 puts it in again anyway.
-    if [ "${PLUGINS_FORCE:-0}" != "1" ] && [ -f "$dir/$id/$exe" ] && cmp -s "$pkg/$exe" "$dir/$id/$exe"; then
+    # Through the CLI: the daemon speaks only over its encrypted channel.
+    local was_on keep
+    was_on="$("$BIN_DIR/keyward" plugin state "$id")" || { note "$id: the daemon did not answer"; exit 1; }
+    # "found" lies there and was never put in through the daemon, which keeps it off: it is put in properly.
+    if [ "${PLUGINS_FORCE:-0}" != "1" ] && [ "$was_on" != "found" ] && [ -f "$dir/$id/$exe" ] && cmp -s "$pkg/$exe" "$dir/$id/$exe"; then
       note "$id: up to date"
       continue
     fi
-    local was_on keep
-    # Through the CLI: the daemon speaks only over its encrypted channel.
-    was_on="$("$BIN_DIR/keyward" plugin state "$id")" || { note "$id: the daemon did not answer"; exit 1; }
     keep="$(mktemp -d)"
     [ -f "$dir/$id.json" ] && cp -p "$dir/$id.json" "$keep/settings.json"
     [ -d "$dir/$id" ] && cp -Rp "$dir/$id" "$keep/own"
@@ -86,6 +89,11 @@ do_plugins() {
     local answer
     if ! answer="$("$BIN_DIR/keyward" plugin install "$PWD/$archive" 2>&1)"; then
       note "$id: $answer"; note "the old files are kept in $keep"; exit 1
+    fi
+    if [ "$was_on" = "found" ]; then
+      note "$id: it lay there and was not installed through keyward; installed anew, off — switch it on in Settings → Plugins"
+      note "$id: the former files are not used; they are kept in $keep"
+      continue
     fi
     [ -f "$keep/settings.json" ] && cp -p "$keep/settings.json" "$dir/$id.json"
     # The plugin's own files — state it keeps next to its program — come back;

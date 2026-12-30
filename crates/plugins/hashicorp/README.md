@@ -35,7 +35,7 @@ Root-token material and the issuance ledger live on a separate hidden **personal
 1. Open **HashiCorp Vault** from Keyward's plugin navigation and choose **Connect**.
 2. Enter the Vault URL. The plugin probes the endpoint before saving the connection.
 3. Choose an existing ordinary vault note/record or create one for connection metadata; select the existing custom-field names containing unseal shares if using Shamir. The plugin records the names, not extra copies of the values.
-4. Configure `role_id` and `secret_id` for AppRole, plus namespace if applicable. If AppRole is not configured and a managed root token is present, the broker can authenticate with that token from the hidden item. Prefer a limited AppRole for normal operation.
+4. Configure `role_id` and `secret_id` for AppRole, plus namespace if applicable. If AppRole is not configured and a managed root token is present, the broker can authenticate with that token from the hidden item. Prefer a limited AppRole for normal operation. When you edit a connection, an empty field keeps its value only while the address leads to the same server (scheme, host and port). For another server a saved `secret_id` has to be entered again together with its `role_id`; the old namespace and the choice of share fields are not carried over.
 5. If the server is sealed, enter only enough shares to reach its threshold. Root-token generation is a separate, high-risk ceremony; shares are collected into the daemon-side operation and the generated token is stored in a separate hidden service item, not rendered as ordinary screen text.
 6. Select the connection to make it active. The broker operates on that connection; selecting another switches the active Vault.
 

@@ -324,6 +324,9 @@ impl Board {
     /// The report over the keys as they are now: a key checked before keeps
     /// its results, a new one shows as pending, a gone one is dropped.
     pub fn report(&self, plans: &[Plan]) -> Report {
+        // Read first: a round that ends meanwhile must not be called over beside
+        // what was read before its end, as nobody would ask again.
+        let running = self.running.load(Ordering::Acquire);
         let results = self.results.lock().map(|r| r.clone()).unwrap_or_default();
         let checking = self.checking.lock().map(|c| c.clone()).unwrap_or_default();
         let mut keys: Vec<KeyHealth> = plans
@@ -373,7 +376,7 @@ impl Board {
         keys.sort_by_key(|k| k.entry_name.to_lowercase());
         Report {
             keys,
-            running: self.running.load(Ordering::Relaxed),
+            running,
             checked_at: self.last.lock().ok().and_then(|l| l.map(|(_, at)| at)),
         }
     }

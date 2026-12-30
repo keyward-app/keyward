@@ -55,7 +55,7 @@ struct TrapSettings: View {
                 TrapOptions()
                 Section { Button { settingUp = true } label: { Label("Change the erase code", image: "key") } }
             }
-            Section { WipeButton().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } footer: {
+            Section { WipeButton().bare() } footer: {
                 Text("Every account, key and setting leaves this phone at once. The vaults stay on their servers. To come back you need the master password and the second step, so keep them outside keyward too.")
             }
         }
@@ -94,6 +94,7 @@ private struct CopyToFalse: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Set<String> = []
     @State private var busy = false
+    @State private var asking: (() -> Void)?
 
     var body: some View {
         Panels {
@@ -104,7 +105,7 @@ private struct CopyToFalse: View {
                             Image(decorative: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(verbatim: item.name).foregroundStyle(.primary).lineLimit(1)
-                                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                                if !item.subtitle.isEmpty { Text(verbatim: item.subtitle).font(.kwSmall).foregroundStyle(.secondary).lineLimit(1) }
                             }
                             Spacer(minLength: 0)
                         }
@@ -117,18 +118,28 @@ private struct CopyToFalse: View {
             } footer: { Text("Copies are real passwords: whoever opens the false vault can use them. Later changes in one vault never reach the other.") }
         }
         .page().spokenTitle("Copy from my vault").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Copy") {
-                    busy = true
-                    Task {
-                        defer { busy = false }
-                        do { try await model.copyToDecoy(items.filter { chosen.contains($0.id) }); dismiss() } catch { model.problem = describe(error); dismiss() }
-                    }
+                    let picked = items.filter { chosen.contains($0.id) }
+                    // The false vault opens with the erase code, which whoever sits here may have set a minute ago.
+                    let asked = { model.secret(strict: true) { copy(picked) } }
+                    if model.coversSecrets, picked.contains(where: \.needsReprompt) { asking = asked } else { asked() }
                 }
                 .disabled(busy || chosen.isEmpty)
             }
+        }
+        .asksPassword($asking)
+    }
+
+    private func copy(_ picked: [Item]) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do { try await model.copyToDecoy(picked) } catch { model.problem = describe(error) }
+            dismiss()
         }
     }
 }
@@ -216,7 +227,7 @@ private struct TrapSetup: View {
                 } header: { Text("False vault") } footer: { Text("The address it shows. You will fill it right after this.") }
                 Section {
                     HStack {
-                        Text(verbatim: way.isEmpty ? " " : way.map { $0 == "." ? "●" : "▬" }.joined(separator: " ")).font(.title3).lineLimit(1).minimumScaleFactor(0.4)
+                        Text(verbatim: way.isEmpty ? " " : way.map { $0 == "." ? "●" : "▬" }.joined(separator: " ")).font(.kwSub).lineLimit(1).minimumScaleFactor(0.4)
                             .frame(maxWidth: .infinity, minHeight: 72).background(Theme.fill, in: .rect(cornerRadius: Theme.control)).contentShape(.rect)
                             .modifier(Beats { if way.count < 12 { way += $0 } })
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text("Taps and holds")).accessibilityValue(Text(verbatim: "\(way.count)"))
@@ -227,11 +238,11 @@ private struct TrapSetup: View {
                 TrapOptions()
                 Section { Toggle("I know my master password and can pass the second step without this phone", isOn: $understood) }
             }
-            if let failure { Section { FailureCard(failure: failure).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
+            if let failure { Section { FailureCard(failure: failure).bare() } }
         }
         .onAppear { if email.isEmpty { email = model.account?.email ?? "" } }
         .page().spokenTitle(trap ? "Erase code" : "Trap mode").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
+        .bar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button(trap ? "Save" : "Turn on", action: save).disabled(busy || code.isEmpty || again.isEmpty || (trap ? old.isEmpty : !understood || email.isEmpty || way.count < 4))

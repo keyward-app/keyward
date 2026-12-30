@@ -70,10 +70,10 @@ struct NameField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField("Name", text: $typed).font(.title2.weight(.semibold))
+            TextField("Name", text: $typed).font(.kwLead.weight(.semibold))
                 .focused($editing).submitLabel(.done).onSubmit(commit)
             if !typed.isEmpty {
-                Button { (typed, editing) = ("", true) } label: { Image("xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
+                Button { (typed, editing) = ("", true) } label: { Image("xmark.circle.fill").font(.kwSub).foregroundStyle(.secondary).frame(width: 30, height: 44).contentShape(.rect) }
                     .buttonStyle(.plain).accessibilityLabel(Text("Clear"))
             }
         }
