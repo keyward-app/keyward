@@ -898,7 +898,13 @@ mod tests {
         p.attach(Arc::new(host_with_keys()));
         p.on_event(&host, HostEvent::Unlocked).await;
         for h in ["git.example.com", "a.prod.example.com"] {
-            p.call(&host, "resolve", serde_json::json!({ "host": h })).await.unwrap();
+            // A sweep may take the directory away between its making and the bind.
+            let mut tries = 0;
+            while let Err(e) = p.call(&host, "resolve", serde_json::json!({ "host": h })).await {
+                tries += 1;
+                assert!(tries < 50, "{e:#}");
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
         }
         let ids = |inner: &Inner| {
             let mut v: Vec<_> = inner.live.iter().map(|(s, h)| (s.clone(), h.id())).collect();

@@ -235,8 +235,10 @@ impl Tab {
     async fn input(&mut self, p: &SshPlugin, core: &Core, req: Value) -> Value {
         let sealed = self.input.seal(req.to_string().as_bytes());
         let answer = p.call(core, "term", json!({ "link": self.link, "lane": "input", "sealed": sealed })).await.unwrap();
-        let text = answer.to_string();
-        assert!(!text.contains("alex") && !text.contains("Lab"), "an answer must travel sealed: {text}");
+        // Of the bytes and not of their base64, where three letters come up by chance.
+        let bytes = base64::engine::general_purpose::STANDARD.decode(answer["sealed"].as_str().unwrap()).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(answer.as_object().unwrap().len() == 1 && !text.contains("alex") && !text.contains("Lab"), "an answer must travel sealed: {answer}");
         serde_json::from_slice(&self.input.open(answer["sealed"].as_str().unwrap())).unwrap()
     }
 
@@ -272,7 +274,8 @@ async fn health(p: &SshPlugin, core: &Core) -> Value {
         assert!(checks.iter().all(|c| c["checking"] == false && c["checked_at"].is_u64()), "a round said over before it checked: {started}");
         return started;
     }
-    assert!(checks.iter().all(|c| c["checking"] == true), "{started}");
+    // A quick host may have its answer while the round is still winding up.
+    assert!(checks.iter().all(|c| c["checking"] == true || c["checked_at"].is_u64()), "{started}");
     for _ in 0..500 {
         let report = p.call(core, "health", Value::Null).await.unwrap();
         if report["running"] == false {
