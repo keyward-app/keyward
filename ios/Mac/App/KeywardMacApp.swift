@@ -8,6 +8,7 @@ struct KeywardMacApp: App {
     @State private var model: AppModel
     @State private var desk: Desk
     @State private var filler: Filler
+    private let watching = Watching()
     @NSApplicationDelegateAdaptor(AppEnd.self) private var end
     @Environment(\.openWindow) private var openWindow
     @AppStorage("menuBar", store: Shared.defaults) private var inMenuBar = !Demo.isOn

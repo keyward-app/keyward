@@ -30,7 +30,7 @@ extension Shared {
 
 /// The menu under the sign of the brand.
 struct MenuBarMenu: View {
-    let model: AppModel
+    @Bindable var model: AppModel
     let desk: Desk
     let filler: Filler
     @Environment(\.openWindow) private var openWindow

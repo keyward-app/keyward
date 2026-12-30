@@ -2,9 +2,12 @@
 import Foundation
 import PackageDescription
 
+// ios/Kit13 is this same package for the build for macOS 13: links to the manifest and the sources, libraries of its own.
+let isFor13 = Context.packageDirectory.hasSuffix("/Kit13")
+
 let package = Package(
     name: "KeywardKit",
-    platforms: [.iOS(.v18), .macOS(.v15)],
+    platforms: isFor13 ? [.macOS(.v13)] : [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "KeywardKit", targets: ["KeywardKit"]),
         // Separate from KeywardKit and linked by the app only: the AutoFill extension's memory limit is tight.

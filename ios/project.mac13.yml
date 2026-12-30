@@ -1,0 +1,27 @@
+# The Mac app for macOS 13 and Intel: xcodegen generate --spec project.mac13.yml, scheme KeywardMac13.
+# A project of its own because the package is another one (Kit13), with the same names. The sources are those of
+# KeywardMac and the names macOS 13 lacks come from Kit13/App. First: scripts/mac-13-rust.sh.
+name: KeywardMac13
+include: [project.yml]
+packages:
+  KeywardKit: { path: Kit13 }
+targets:
+  KeywardMac:
+    deploymentTarget: "13.0"
+    sources:
+      - { path: Kit13/App }
+      - { path: Kit13/Shims/Observable.swift }
+      - { path: Kit13/Shims/OwnObservation.swift }
+      - { path: Kit13/Shims/Mutex.swift }
+    settings:
+      base:
+        PRODUCT_NAME: keyward-mac-13
+        ARCHS: x86_64
+        ONLY_ACTIVE_ARCH: false
+        EXCLUDED_SOURCE_FILE_NAMES: Newer.swift Watching.swift RowMenu.swift
+        KEYWARD_SERVICE_PAYLOAD: ios/Mac/Service13.payload
+        KEYWARD_SERVICE_SCRIPT: scripts/mac-13-rust.sh
+"schemes:REPLACE":
+  KeywardMac13:
+    build: { targets: { KeywardMac: all } }
+    run: { config: Debug }

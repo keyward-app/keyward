@@ -166,7 +166,7 @@ struct KeePassSheet: View {
 }
 
 private struct KeePassUnlock: View {
-    let session: KeePassSession
+    @Bindable var session: KeePassSession
     @State private var password = ""
     @State private var keyFile: (name: String, data: Data)?
     @State private var choosing = false
