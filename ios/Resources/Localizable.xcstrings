@@ -921,6 +921,16 @@
         }
       }
     },
+    "This Mac gives keyward no chip to keep the key for Touch ID. keyward asks for the finger itself and keeps the key in the keychain, which is a weaker protection.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот Mac не даёт keyward чип, в котором хранился бы ключ для Touch ID. keyward сам спрашивает отпечаток и держит ключ в связке ключей: это более слабая защита."
+          }
+        }
+      }
+    },
     "This is not an email address": {
       "localizations": {
         "ru": {

@@ -22,6 +22,11 @@ public struct Keychain: Sendable {
         return keychain
     }
 
+    #if os(macOS)
+    /// Whether this Mac has a chip that keeps the key for Touch ID (`BiometricLock`).
+    public static var hasChip: Bool { BiometricLock.isAvailable }
+    #endif
+
     private final class Memory: Sendable {
         let items = OSAllocatedUnfairLock<[String: Data]>(initialState: [:])
     }

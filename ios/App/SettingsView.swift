@@ -133,6 +133,9 @@ struct UnlockingSettings: View {
                 }
             }
             #if os(macOS)
+            if Shared.biometry() != nil, !Keychain.hasChip {
+                Section {} footer: { Text("This Mac gives keyward no chip to keep the key for Touch ID. keyward asks for the finger itself and keeps the key in the keychain, which is a weaker protection.") }
+            }
             SecretRows()
             #endif
             Section {

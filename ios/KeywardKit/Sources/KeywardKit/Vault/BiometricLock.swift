@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import LocalAuthentication
+import os
 import Security
 
 /// The user key as the Mac keeps it for Touch ID.
@@ -10,9 +11,12 @@ import Security
 /// profile. The older keychain knows no fingers. So the finger is asked by the Secure Enclave: a key that never
 /// leaves the chip and works only for the fingers enrolled now has to take part in every opening. What lies in the
 /// keychain is useless without it, to another program and on another Mac.
+///
+/// An older Mac may have a sensor and no such chip for us. There the keychain alone keeps the key, to this app, and
+/// the app asks for the finger before it takes it: weaker, and the settings say so.
 struct BiometricLock: Codable, Sendable {
-    /// The chip's own sealed form of its key.
-    private let chip: Data
+    /// The chip's own sealed form of its key. Nil where there is no chip.
+    private let chip: Data?
     /// The public half of the key made for this one sealing.
     private let point: Data
     var sealed: Data
@@ -23,6 +27,7 @@ struct BiometricLock: Codable, Sendable {
 
     init(_ data: Data) throws {
         let context = LAContext()
+        guard Self.isAvailable else { try self.init(withoutChip: data, state: Self.fingers(context)); return }
         try self.init(data, accessible: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, flags: [.privateKeyUsage, .biometryCurrentSet], state: Self.fingers(context))
     }
 
@@ -39,13 +44,35 @@ struct BiometricLock: Codable, Sendable {
         self.state = state
     }
 
+    init(withoutChip data: Data, state: Data?) throws {
+        // Without them it could not be told that other fingers were enrolled.
+        guard let state else { throw VaultError.keychain(errSecUnimplemented) }
+        (chip, point, sealed, self.state) = (nil, Data(), data, state)
+    }
+
     /// Blocks until the finger is given or refused.
     func open(_ context: LAContext) throws -> Data {
+        guard let chip else {
+            try Self.askFinger(context, state)
+            return sealed
+        }
         do {
             let key = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: chip, authenticationContext: context)
             let secret = try key.sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(rawRepresentation: point))
             return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed), using: Self.key(secret, point))
         } catch { throw Self.problem(error) }
+    }
+
+    /// What the chip does by itself where there is one: only the fingers of before count.
+    private static func askFinger(_ context: LAContext, _ state: Data?) throws {
+        guard let state, state == fingers(context) else { throw VaultError.keychain(errSecAuthFailed) }
+        let answer = OSAllocatedUnfairLock<Result<Void, any Error>>(initialState: .failure(VaultError.keychain(errSecAuthFailed))), done = DispatchSemaphore(value: 0)
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: context.localizedReason) { given, error in
+            answer.withLock { $0 = given ? .success(()) : .failure(error ?? VaultError.keychain(errSecAuthFailed)) }
+            done.signal()
+        }
+        done.wait()
+        do { try answer.withLock { try $0.get() } } catch { throw problem(error) }
     }
 
     /// Other fingers were enrolled since: this lock never opens again.
