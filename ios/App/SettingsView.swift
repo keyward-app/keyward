@@ -133,6 +133,9 @@ struct UnlockingSettings: View {
                 }
             }
             #if os(macOS)
+            if Shared.biometry() != nil, !Keychain.hasChip || (model.biometricOn && Shared.defaults.bool(forKey: Shared.key("biometricChipless"))) {
+                Section {} footer: { Text.withoutChip }
+            }
             SecretRows()
             #endif
             Section {

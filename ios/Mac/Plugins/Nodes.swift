@@ -196,6 +196,7 @@ private struct TabsNode: View {
 private struct EditorNode: View {
     let editor: ScreenEditor
     @State private var model: EditorModel
+    private let watching = Watching()
     @Environment(\.scenePhase) private var phase
 
     init(editor: ScreenEditor, store: ScreenStore) { (self.editor, _model) = (editor, State(initialValue: EditorModel(editor, store: store))) }

@@ -1,12 +1,7 @@
 import SwiftUI
 
-extension ContainerValues { @Entry var isBare = false }
-
 extension View {
     func page() -> some View { modifier(Page()) }
-
-    /// A row without the panel under it.
-    func bare() -> some View { containerValue(\.isBare, true) }
 
     /// What a row can do besides opening: two fingers on the trackpad where the rows are a list of the system, else the menu of a right click.
     func rowActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {

@@ -7,14 +7,14 @@
 set -euo pipefail
 cd "$SRCROOT/.."
 contents="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH"
-from=ios/Mac/Service.payload
+from="${KEYWARD_SERVICE_PAYLOAD:-ios/Mac/Service.payload}"
 rm -rf "$contents/Helpers" "$contents/Resources/service.json"
 [ -d "$from" ] || exit 0
 if [ "${CODE_SIGNING_ALLOWED:-YES}" = NO ]; then
   echo "warning: the app is not signed, so it carries no service"
   exit 0
 fi
-again="run scripts/mac-service-payload.sh again, or remove $from"
+again="run ${KEYWARD_SERVICE_SCRIPT:-scripts/mac-service-payload.sh} again, or remove $from"
 source scripts/mac-service-stamp.sh
 commit="$(service_commit)"
 if ! grep -qF "\"commit\":\"$commit\"" "$from/service.json"; then

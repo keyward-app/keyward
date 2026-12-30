@@ -29,7 +29,7 @@ struct MainView: View {
         .sheet(item: $desk.mapped) { RelationsSheet(id: $0.id) }
         .sheet(item: $desk.merging) { seed in NavigationStack { MergeView(group: seed.group) }.frame(width: 620, height: 640).brand() }
         .sheet(isPresented: $model.offersBiometric) {
-            if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry).frame(width: 400, height: 400).brand() }
+            if let biometry = Shared.biometry() { BiometricOffer(biometry: biometry).frame(width: 400, height: Keychain.hasChip ? 400 : 500).brand() }
         }
         .fullScreenCover(isPresented: Binding { model.showsRecoveryGate && !model.offersBiometric } set: { model.showsRecoveryGate = $0 }) { RecoveryGateView() }
     }

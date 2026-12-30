@@ -136,6 +136,7 @@ struct HeroButton: View {
     var warm = false
     let copy: (_ done: @escaping () -> Void) -> Void
     @State private var copied = Copied()
+    private let watching = Watching()
 
     var body: some View {
         Button { copy { copied.note() } } label: {

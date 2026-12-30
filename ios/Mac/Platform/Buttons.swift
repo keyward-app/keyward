@@ -31,7 +31,10 @@ extension View {
     }
 
     /// What every window and sheet begins with. The system would draw a ring around what has the focus.
-    func brand() -> some View {
+    func brand() -> some View { dressed().repainted() }
+
+    /// Without `repainted`, for what keeps its place when another palette is chosen.
+    func dressed() -> some View {
         font(.kwBody).foregroundStyle(Theme.text).buttonStyle(Quiet()).textFieldStyle(.plain).focusEffectDisabled().paletteTint()
     }
 }
@@ -55,7 +58,7 @@ private struct GlassButton: PrimitiveButtonStyle {
                 else if #available(macOS 26, *), !Demo.isHidden {
                     if style.prominent { words.buttonStyle(.glassProminent) } else { Button(configuration).buttonStyle(.glass) }
                 } else {
-                    if style.prominent { words.buttonStyle(.borderedProminent) } else { Button(configuration).buttonStyle(.bordered) }
+                    if style.prominent { words.buttonStyle(BorderedProminentButtonStyle()) } else { Button(configuration).buttonStyle(BorderedButtonStyle()) }
                 }
             }
             .buttonBorderShape(style.circle ? .circle : .capsule)

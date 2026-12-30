@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -22,7 +23,7 @@ private let real = ProcessInfo.processInfo.environment["KW_REAL_KEYCHAIN"] != ni
 
     /// No other test may make one: a vault of the tests lives in a keychain in memory.
     @Test func noOtherTestReachesTheRealOne() throws {
-        let tests = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let tests = URL(filePath: #filePath).resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
         let files = try #require(FileManager.default.enumerator(at: tests, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "KeychainTests.swift" }
         #expect(files.count > 10)
@@ -71,6 +72,20 @@ private let real = ProcessInfo.processInfo.environment["KW_REAL_KEYCHAIN"] != ni
         var two = try lock(Data("two".utf8), .privateKeyUsage)
         two.sealed = one.sealed
         #expect(throws: (any Error).self) { try two.open(LAContext()) }
+    }
+
+    @Test func withoutAChipTheKeyIsNotGivenWithoutTheFinger() throws {
+        #expect(throws: VaultError.self) { try BiometricLock(withoutChip: Data("key".utf8), state: nil) }
+        let made = try JSONEncoder().encode(BiometricLock(withoutChip: Data("key".utf8), state: Data("other fingers".utf8)))
+        let lock = try JSONDecoder().decode(BiometricLock.self, from: made), silent = LAContext()
+        silent.interactionNotAllowed = true
+        #expect(throws: VaultError.self) { try lock.open(silent) }
+    }
+
+    @Test(.enabled(if: BiometricLock.isAvailable)) func aChipThatMakesNoKeyIsToldAndNotGoneRound() {
+        #expect(throws: VaultError.chipRefused) {
+            try BiometricLock(Data("key".utf8), accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, flags: .privateKeyUsage, state: Data("fingers".utf8)) { _ in throw CryptoKitError.underlyingCoreCryptoError(error: -1) }
+        }
     }
 
     @Test func aCancelledQuestionIsToldFromARefusal() {

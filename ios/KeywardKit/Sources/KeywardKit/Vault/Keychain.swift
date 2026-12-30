@@ -22,6 +22,11 @@ public struct Keychain: Sendable {
         return keychain
     }
 
+    #if os(macOS)
+    /// Whether this Mac has a chip that keeps the key for Touch ID (`BiometricLock`).
+    public static var hasChip: Bool { BiometricLock.isAvailable }
+    #endif
+
     private final class Memory: Sendable {
         let items = OSAllocatedUnfairLock<[String: Data]>(initialState: [:])
     }
@@ -37,12 +42,13 @@ public struct Keychain: Sendable {
 
     /// `biometric`: the system opens it only after Face ID or Touch ID, and forgets
     /// it when the enrolled faces or fingers change.
-    public func set(_ data: Data, for name: String, biometric: Bool = false) throws {
+    /// `chipless`: on a Mac without its chip, see `BiometricLock`.
+    public func set(_ data: Data, for name: String, biometric: Bool = false, chipless: Bool = false) throws {
         if let memory { return memory.items.withLock { $0[name] = data } }
         try remove(name)
         var q = query(name)
         #if os(macOS)
-        q[kSecValueData] = biometric ? try JSONEncoder().encode(BiometricLock(data)) : data
+        q[kSecValueData] = biometric ? try JSONEncoder().encode(BiometricLock(data, chipless: chipless)) : data
         #else
         q[kSecValueData] = data
         if biometric {
@@ -100,10 +106,13 @@ struct PINLock: Codable, Sendable {
     /// so a copy of this lock cannot be guessed at elsewhere. Nil where there is no such chip.
     var chip: Data?
 
-    init(pin: String, key: SymmetricKeyPair) throws {
+    init(pin: String, key: SymmetricKeyPair, make: () throws -> SecureEnclave.P256.KeyAgreement.PrivateKey = { try .init() }) throws {
         salt = try Random.bytes(16).base64URL
         left = Self.tries
-        chip = SecureEnclave.isAvailable ? try SecureEnclave.P256.KeyAgreement.PrivateKey().dataRepresentation : nil
+        if SecureEnclave.isAvailable {
+            guard let made = try? make() else { throw VaultError.chipRefused }
+            chip = made.dataRepresentation
+        }
         sealed = ""
         sealed = try EncString.encrypt(key.rawData(), with: lock(pin)).description
     }
