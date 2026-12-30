@@ -16,6 +16,20 @@ public struct KeptRules {
         if note != nil || (stored != nil && !(stored is [String: Any])) { settled = Set(note as? [String] ?? []) }
     }
 
+    /// `witness`: the same list from another place. A list that is not what it says was changed by somebody else, and is lost.
+    /// Without one the list is believed: a trial version left none.
+    public init(stored: Any?, witness: Data?) {
+        self.init(stored: stored)
+        if let witness, witness != self.witness { self.init(stored: Data()) }
+    }
+
+    public var witness: Data? {
+        stored.map { list in
+            let lines = list.keys.sorted().map { "\($0) \((list[$0] as? Data)?.base64EncodedString() ?? (list[$0] as? [String] ?? []).joined(separator: ","))" }
+            return Data(SHA256.hash(data: Data(lines.joined(separator: "\n").utf8)))
+        }
+    }
+
     /// `nil` when there is nothing to keep.
     public var stored: [String: Any]? {
         guard let settled else { return rules.isEmpty ? nil : rules }

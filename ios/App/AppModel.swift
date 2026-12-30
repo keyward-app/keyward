@@ -282,6 +282,7 @@ final class AppModel {
     private func opened(typed password: String? = nil) async {
         guard await vault?.isUnlocked == true else { return }
         Shared.noteUse(slot)
+        await takeSecretRule()
         await reload()
         phase = .unlocked
         if inDecoy { onOpen?(nil, nil) } else { onOpen?(account, password) }
@@ -337,8 +338,9 @@ final class AppModel {
     func signOut(anyway: Bool = false) async {
         leaving()
         if inDecoy { decoy = nil }
-        do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
+        // Before the files go: the rule lies among them.
         if let account, !inDecoy { Shared.keepRule(of: account, slot) }
+        do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
         await AutoFillIndex.clear()
         vaults[slot] = nil
         profiles.removeAll { $0.slot == slot }

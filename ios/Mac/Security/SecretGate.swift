@@ -5,96 +5,95 @@ import SwiftUI
 
 extension AppModel {
     /// Codes and notes, plain to see otherwise, are covered until they are asked for.
-    var coversSecrets: Bool { SecretGate.shared.rule(slot).isOn }
+    var coversSecrets: Bool { SecretGate.shared.rule(self).isOn }
     /// The way of every secret to a person. `strict`: the pause does not count.
     func secret(strict: Bool = false, _ work: @escaping () -> Void) { SecretGate.shared.pass(self, strict: strict, work) }
     /// For what the master password has just been typed for: one secret is not asked about twice.
     func withoutAsking(_ work: () -> Void) { SecretGate.shared.spare(work) }
-}
 
-extension Shared {
-    static func secretRule(_ slot: String) -> SecretRule { SecretRule(stored: defaults.object(forKey: key("secretRule", slot))) }
+    /// Before the vault is shown: takes over what it was protected with elsewhere, once, and only where nothing was ever set in it.
+    func takeSecretRule() async {
+        guard let vault, let account else { return }
+        let isDecoy = inDecoy, plain = Shared.key("secretRule", slot), carried = Shared.defaults.object(forKey: plain)
+        do {
+            if await vault.secretRule == nil {
+                var kept = Shared.keptRules
+                if !isDecoy, let rule = kept.take(for: account) {
+                    try await vault.setSecretRule(sealed: rule)
+                    Shared.keptRules = kept
+                } else if let rule = SecretRule.carried(carried, over: nil) { try await vault.setSecretRule(rule.stored) }
+            }
+            if carried != nil { Shared.defaults.removeObject(forKey: plain) }
+        } catch { problem = describe(error) }
+    }
 }
 
 /// Asks for a finger, or for the master password where there is none, before a secret is shown, copied or typed. One for the app.
 @MainActor @Observable final class SecretGate {
     static let shared = SecretGate()
-    enum Answer { case yes, no, needsPassword }
 
-    @ObservationIgnored private var pause = SecretPause()
-    @ObservationIgnored private var isAsking = false
-    @ObservationIgnored private var isSpared = false
+    /// What is asked and what an answer is worth; here is only how it is asked.
+    @ObservationIgnored private let check = SecretCheck()
     /// The system asks in a window of its own, and keyward is not in front meanwhile: that is not leaving it.
     @ObservationIgnored private(set) var asksFinger = false
     @ObservationIgnored private var finger: LAContext?
     @ObservationIgnored private let password = OpenQuestion()
-    /// The rules themselves are in the defaults, which tell nobody of a change.
+    /// What a person has moved on the screen goes back when it was not confirmed, though the rule is as it was.
     private var changes = 0
 
-    func rule(_ slot: String) -> SecretRule {
+    /// It comes with the contents of the vault. Without them nothing is known, and that is not "off".
+    func rule(_ model: AppModel) -> SecretRule {
         _ = changes
-        return Shared.secretRule(slot)
+        return model.snapshot.map { SecretRule(stored: $0.secretRule) } ?? .strictest
     }
 
-    func asks(_ model: AppModel, strict: Bool = false) -> Bool { !isSpared && pause.asks(rule(model.slot), strict: strict) }
+    func asks(_ model: AppModel, strict: Bool = false) -> Bool { check.asks(rule(model), strict: strict) }
 
     func pass(_ model: AppModel, strict: Bool, _ work: @escaping () -> Void) {
-        guard asks(model, strict: strict) else { return work() }
         // A refusal is drawn too: a list of choices may already show the one that was not made.
-        Task { if await confirm(model, opensPause: !strict) { work() } else { changes += 1 } }
+        check.pass(rule(model), strict: strict, ways(model), refused: { self.changes += 1 }, work)
     }
 
-    func spare(_ work: () -> Void) {
-        isSpared = true
-        defer { isSpared = false }
-        work()
-    }
+    func spare(_ work: () -> Void) { check.spare(work) }
 
-    /// What makes it weaker is confirmed first, whatever the pause.
     func change(_ model: AppModel, _ edit: (inout SecretRule) -> Void) async {
-        let slot = model.slot, old = rule(slot)
+        let vault = model.vault, old = rule(model)
         var new = old
         edit(&new)
         // Drawn again also when it stays as it was: the switch has moved already.
         defer { changes += 1 }
-        if new.weakens(old) { guard await confirm(model, opensPause: false, weakens: true) else { return } }
-        Shared.defaults.set(new.stored, forKey: Shared.key("secretRule", slot))
+        guard let vault, await check.allows(new, insteadOf: old, ways(model)) else { return }
+        do { try await model.write(in: vault) { try await $0.setSecretRule(new.stored) } } catch { model.problem = describe(error) }
         // A longer one does not bring back a pause that was over.
-        pause.end()
+        check.end()
     }
 
-    /// The vault was locked or another one is taken: nothing confirmed before counts, and a question on the screen goes.
+    /// The vault was locked or another one is taken: a question on the screen goes too.
     func end() {
-        pause.end()
+        check.end()
         finger?.invalidate()
         password.cancel()
     }
 
     // MARK: The question
 
-    private func confirm(_ model: AppModel, opensPause: Bool, weakens: Bool = false) async -> Bool {
-        guard !isAsking else { return false }
-        let question = pause.question, host = Self.front
-        switch await askFinger(model, opensPause: opensPause, weakens: weakens) {
-        case .yes: return true
-        case .no: return false
-        case .needsPassword:
-            guard question == pause.question, let vault = model.vault, let host else { return false }
-            isAsking = true
-            defer { isAsking = false }
-            guard await askPassword(over: host, weakens: weakens, check: { try await vault.check(password: $0) }) else { return false }
-            return pause.confirmed(question, opensPause: opensPause)
+    private func ways(_ model: AppModel) -> SecretCheck.Ways {
+        let host = Self.front
+        return .init { await self.readFinger(model, weakens: $0) } password: { weakens in
+            guard let vault = model.vault, let host else { return false }
+            return await self.askPassword(over: host, weakens: weakens) { try await vault.check(password: $0) }
         }
     }
 
-    func askFinger(_ model: AppModel, opensPause: Bool = true, weakens: Bool = false) async -> Answer {
-        guard !isAsking else { return .no }
+    func askFinger(_ model: AppModel) async -> SecretCheck.Answer { await check.askFinger(ways(model)) }
+
+    private func readFinger(_ model: AppModel, weakens: Bool) async -> SecretCheck.Answer {
         guard !Demo.isOn, Shared.biometry()?.ready == true else { return .needsPassword }
-        let question = pause.question, wasActive = NSApp.isActive, context = LAContext()
+        let wasActive = NSApp.isActive, context = LAContext()
         context.localizedFallbackTitle = String(spoken: "Master password")
-        (isAsking, asksFinger, finger) = (true, true, context)
+        (asksFinger, finger) = (true, context)
         defer {
-            (isAsking, asksFinger, finger) = (false, false, nil)
+            (asksFinger, finger) = (false, nil)
             // Whoever went to another program meanwhile has left keyward after all.
             if wasActive {
                 Task {
@@ -105,16 +104,13 @@ extension Shared {
         }
         let why = weakens ? String(spoken: "weaken the protection of your secrets") : String(spoken: "show, copy or fill in a secret")
         do {
-            guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: why) else { return .no }
-        } catch LAError.userCancel, LAError.appCancel, LAError.systemCancel { return .no } catch { return question == pause.question ? .needsPassword : .no }
-        return pause.confirmed(question, opensPause: opensPause) ? .yes : .no
+            return try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: why) ? .yes : .no
+        } catch LAError.userCancel, LAError.appCancel, LAError.systemCancel { return .no } catch { return .needsPassword }
     }
 
     /// The panel of filling has a field of its own for the master password.
     func checkInPanel(opensPause: Bool, _ check: () async throws -> Void) async throws {
-        let question = pause.question
-        try await check()
-        guard pause.confirmed(question, opensPause: opensPause) else { throw VaultError.locked }
+        guard try await self.check.checkInPanel(opensPause: opensPause, check) else { throw VaultError.locked }
     }
 
     /// The window a person looks at, with whatever lies over it.
@@ -186,7 +182,7 @@ struct SecretRows: View {
     private var gate: SecretGate { .shared }
 
     var body: some View {
-        let rule = gate.rule(model.slot)
+        let rule = gate.rule(model)
         Section {
             Toggle(isOn: Binding { rule.isOn } set: { on in Task { await gate.change(model) { $0.isOn = on } } }) {
                 Label("Confirm every show and copy", image: Shared.biometry()?.icon ?? "lock.shield")

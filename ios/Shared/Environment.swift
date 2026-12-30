@@ -93,18 +93,33 @@ enum Shared {
     }
 
     /// Of the Mac alone: whoever leaves and signs in once more does not come back less protected.
+    /// Still sealed with the key of the account; `AppModel.takeSecretRule` puts it back.
     static func keepRule(of account: Account, _ slot: String) {
-        var kept = KeptRules(stored: defaults.object(forKey: "keptRules"))
-        kept.keep(defaults.object(forKey: key("secretRule", slot)), of: account)
-        defaults.set(kept.stored, forKey: "keptRules")
+        #if os(macOS)
+        var kept = keptRules
+        kept.keep(storage(slot).sealedSecretRule(), of: account)
+        keptRules = kept
+        #endif
     }
 
-    static func welcomeBack(_ account: Account, _ slot: String) {
-        var kept = KeptRules(stored: defaults.object(forKey: "keptRules"))
-        if let rule = kept.take(for: account) {
-            defaults.set(rule, forKey: key("secretRule", slot))
-            defaults.set(kept.stored, forKey: "keptRules")
+    #if os(macOS)
+    /// The settings alone can be erased by anybody with one command, so the keychain knows what was in the list.
+    static var keptRules: KeptRules {
+        get {
+            let witness: Data?
+            do { witness = try Platform.keychain("guard").get("rules") } catch { witness = Data() }
+            return KeptRules(stored: defaults.object(forKey: "keptRules"), witness: witness)
         }
+        set {
+            defaults.set(newValue.stored, forKey: "keptRules")
+            let keys = Platform.keychain("guard")
+            // One that stays behind makes the list lost, never empty.
+            if let witness = newValue.witness { try? keys.set(witness, for: "rules") } else { try? keys.remove("rules") }
+        }
+    }
+    #endif
+
+    static func welcomeBack(_ account: Account, _ slot: String) {
         guard let known = returning.first(where: { $0.id == account.id && $0.server == account.server }) else { return }
         defaults.set(known.lockSeconds, forKey: key("lockSeconds", slot))
         defaults.set(true, forKey: key("signsOut", slot))

@@ -87,4 +87,29 @@ import Testing
         kept.keep(rule, of: account("user-1"))
         #expect(!"\(kept.stored ?? [:])".contains("user-1") && !"\(kept.stored ?? [:])".contains("bitwarden"))
     }
+
+    @Test func aListErasedOrChangedFromOutsideIsLost() {
+        var kept = KeptRules(stored: nil)
+        #expect(kept.witness == nil)
+        kept.keep(rule, of: account("u"))
+        kept.keep(rule, of: account("v"))
+        var other = kept
+        _ = other.take(for: account("v"))
+        for stored in [nil, other.stored, [:]] {
+            var read = KeptRules(stored: stored, witness: kept.witness)
+            #expect(read.take(for: account("v")) == Data())
+        }
+        var same = KeptRules(stored: kept.stored, witness: kept.witness)
+        #expect(same.take(for: account("v")) == rule)
+        #expect(same.take(for: account("w")) == nil)
+        var old = KeptRules(stored: kept.stored, witness: nil), none = KeptRules(stored: nil, witness: nil)
+        #expect(old.take(for: account("v")) == rule && none.take(for: account("v")) == nil)
+    }
+
+    @Test func aLostListHasAWitnessToo() {
+        var lost = KeptRules(stored: 7)
+        #expect(lost.take(for: account("u")) == Data())
+        var read = KeptRules(stored: lost.stored, witness: lost.witness)
+        #expect(read.take(for: account("u")) == nil && read.take(for: account("v")) == Data())
+    }
 }

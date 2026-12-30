@@ -183,7 +183,7 @@ import SwiftUI
         }
     }
 
-    private func finger() async -> SecretGate.Answer {
+    private func finger() async -> SecretCheck.Answer {
         asksFinger = true
         defer {
             asksFinger = false
