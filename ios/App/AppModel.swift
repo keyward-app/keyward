@@ -190,7 +190,7 @@ final class AppModel {
             // Signed in once more: the fresh session takes the old one's place.
             for old in profiles where old.slot != slot && old.account.id == account.id && old.account.server == account.server {
                 await vaults.removeValue(forKey: old.slot)?.lock()
-                Shared.keepRule(of: old.account, old.slot)
+                Shared.keepPlainRule(of: old.account, old.slot)
                 try Shared.forget(old.slot)
                 profiles.removeAll { $0.slot == old.slot }
             }
@@ -282,6 +282,7 @@ final class AppModel {
     private func opened(typed password: String? = nil) async {
         guard await vault?.isUnlocked == true else { return }
         Shared.noteUse(slot)
+        await takeSecretRule()
         await reload()
         phase = .unlocked
         if inDecoy { onOpen?(nil, nil) } else { onOpen?(account, password) }
@@ -337,8 +338,9 @@ final class AppModel {
     func signOut(anyway: Bool = false) async {
         leaving()
         if inDecoy { decoy = nil }
+        // Before the settings of the slot go.
+        if let account, !inDecoy { Shared.keepPlainRule(of: account, slot) }
         do { try await vault?.signOut() } catch { problem = describe(error); if !anyway { return } }
-        if let account, !inDecoy { Shared.keepRule(of: account, slot) }
         await AutoFillIndex.clear()
         vaults[slot] = nil
         profiles.removeAll { $0.slot == slot }

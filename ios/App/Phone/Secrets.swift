@@ -4,5 +4,6 @@ import SwiftUI
 extension AppModel {
     var coversSecrets: Bool { false }
     func secret(strict _: Bool = false, _ work: @escaping () -> Void) { work() }
+    func takeSecretRule() async {}
     func withoutAsking(_ work: () -> Void) { work() }
 }

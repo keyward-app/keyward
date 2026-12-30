@@ -97,6 +97,16 @@ private final class HandClock: Sendable {
         for stored in broken { #expect(SecretRule(stored: stored) == always, "\(stored)") }
     }
 
+    /// The plain settings are open to everybody: from there it is only ever switched on, and only where nothing was set.
+    @Test func aPlainRuleOnlySwitchesOn() {
+        for rule in [five, always] { #expect(SecretRule.carried(rule.stored, over: nil) == rule) }
+        #expect(SecretRule.carried(nil, over: nil) == nil && SecretRule.carried(off.stored, over: nil) == nil)
+        #expect(SecretRule.carried("broken", over: nil) == always)
+        for known in [five.stored, always.stored, off.stored, Data()] {
+            for plain in [five, always, off] { #expect(SecretRule.carried(plain.stored, over: known) == nil) }
+        }
+    }
+
     @Test func whatIsTypedOfAnItemIsASecretButForTheUsername() {
         #expect(!FillMode.username.isSecret)
         for mode in [FillMode.both, .password, .totp, .card, .custom("Code word")] { #expect(mode.isSecret) }

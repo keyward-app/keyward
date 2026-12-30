@@ -76,7 +76,7 @@ extension Demo {
             } catch { model.problem = describe(error); return }
             model.offersBiometric = false
             model.space = .all
-            if asked.object(forKey: "demoSecrets") != nil { Shared.defaults.set(SecretRule(isOn: true, pause: asked.integer(forKey: "demoSecrets")).stored, forKey: Shared.key("secretRule", model.slot)) }
+            if asked.object(forKey: "demoSecrets") != nil { try? await model.write { try await $0.setSecretRule(SecretRule(isOn: true, pause: asked.integer(forKey: "demoSecrets")).stored) } }
             if what == "locked" { await model.lockByHand() } else {
                 let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites,
                                                          "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]

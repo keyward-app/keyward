@@ -39,6 +39,9 @@ public struct Snapshot: Sendable {
     /// Items that did not open: said, never silently dropped.
     public let unreadable: Int
 
+    /// What this vault says of confirming every show and copy; read by the Mac alone. `nil`: never set. Empty: it cannot be trusted.
+    public internal(set) var secretRule: Data?
+
     private let foldersAreShared: Bool
 
     init(items: [Item], folders: [Named], collections: [Named], organizations: [Named], unreadable: Int, foldersAreShared: Bool) {
@@ -71,10 +74,13 @@ public struct Snapshot: Sendable {
 public struct VaultStorage: Sendable {
     let directory: URL
     let keychain: Keychain
+    /// Where there is none, a vault has only what its own copy says.
+    let rules: RuleBook?
 
-    public init(directory: URL, keychain: Keychain) {
+    public init(directory: URL, keychain: Keychain, rules: RuleBook? = nil) {
         self.directory = directory
         self.keychain = keychain
+        self.rules = rules
     }
 
     private func write(_ data: Data, to name: String) throws {
@@ -148,6 +154,12 @@ public actor Vault {
     public private(set) var isBehind = false
     /// The server's date of the last whole sync.
     private var shownRevision = JSON.null
+    /// Lies inside the sealed copy, without which nothing opens: whoever can change the files, but has no key, cannot take it out.
+    /// What it says is up to the Mac app. `nil`: never set. Empty: it cannot be trusted.
+    public var secretRule: Data? { isRuleInDoubt ? Data() : ownRule }
+    private var ownRule: Data?
+    /// The copy and the book do not say the same, or the book cannot be read. Never written down: it may pass.
+    public private(set) var isRuleInDoubt = false
 
     public init(storage: VaultStorage, account: Account) throws {
         self.init(storage: storage, account: account, backend: account.server.backend(deviceID: try storage.deviceID()))
@@ -204,10 +216,61 @@ public actor Vault {
         // A server has no say in this.
         if !local, sync["local"] != .null { sync["local"] = .null }
         self.local = local
+        let cacheKey = backend.cacheKey(key)
         let opened = try backend.open(sync, key: key, account: account)
-        try storage.saveSync(sync, key: backend.cacheKey(key))
+        // Signed in where the account was before: what its copy says still counts.
+        if self.key == nil { settleRule((try? storage.sync(key: cacheKey)).flatMap(Self.rule(in:)), of: sync, key: cacheKey) }
+        // Nor in this.
+        if ownRule != nil || sync["secretRule"] != .null { sync["secretRule"] = ownRule.map { .string(String(decoding: $0, as: UTF8.self)) } ?? .null }
+        try storage.saveSync(sync, key: cacheKey)
+        let isNewKey = self.key.map { $0.rawData() != key.rawData() } ?? false
         self.key = key
         contents = opened
+        if isNewKey, !isRuleInDoubt { noteRule(of: sync, key: cacheKey) }
+    }
+
+    // MARK: Confirming every show and copy
+
+    /// A key for this alone: nothing else sealed in the vault, such as the text of a note, can be put in its place.
+    private static func ruleKey(_ key: SymmetricKeyPair) -> SymmetricKeyPair {
+        SymmetricKeyPair(enc: KeywardCrypto.hkdf(key.mac, "keyward:rule:enc"), mac: KeywardCrypto.hkdf(key.mac, "keyward:rule:mac"))
+    }
+
+    private static func rule(in sync: JSON) -> Data? { sync["secretRule"].isNull ? nil : Data((sync["secretRule"].text ?? "").utf8) }
+
+    /// By the sealed copy: `account.json` can be changed by anybody.
+    private func ruleOwner(_ sync: JSON) -> String { sync["profile"]["id"].text ?? sync["profile"]["user_id"].text ?? account.id }
+
+    private func noteRule(of sync: JSON, key: SymmetricKeyPair) {
+        guard let ownRule, let sealed = try? EncString.encrypt(ownRule, with: Self.ruleKey(key)).description else { return }
+        storage.rules?.keep(Data(sealed.utf8), of: ruleOwner(sync))
+    }
+
+    /// Of an older copy put back, or of a changed book, the two do not agree, and then neither is believed.
+    private func settleRule(_ inside: Data?, of sync: JSON, key: SymmetricKeyPair) {
+        ownRule = inside
+        isRuleInDoubt = false
+        guard let rules = storage.rules else { return }
+        switch rules.find(ruleOwner(sync)) {
+        case .never: noteRule(of: sync, key: key)
+        case .unknown: isRuleInDoubt = true
+        case .sealed(let sealed):
+            let kept = try? EncString(String(decoding: sealed, as: UTF8.self)).decrypt(with: Self.ruleKey(key))
+            if let kept, inside == nil { ownRule = kept } else { isRuleInDoubt = kept == nil || kept != inside }
+        }
+    }
+
+    /// Asks every time until the next opening, or until it is set.
+    public func doubtRule() { isRuleInDoubt = contents != nil }
+
+    /// Where it cannot be written, it stays as it was.
+    public func setSecretRule(_ rule: Data) throws {
+        let key = try unlocked(key), cacheKey = backend.cacheKey(key), before = ownRule
+        guard let stored = try storage.sync(key: cacheKey) else { throw VaultError.damaged }
+        ownRule = rule
+        do { try adopt(stored, key: key, local: local) } catch { ownRule = before; throw error }
+        isRuleInDoubt = false
+        noteRule(of: stored, key: cacheKey)
     }
 
     // MARK: A vault without a server
@@ -292,6 +355,8 @@ public actor Vault {
     public func lock() {
         key = nil
         contents = nil
+        ownRule = nil
+        isRuleInDoubt = false
     }
 
     public func signOut() throws {
@@ -334,10 +399,12 @@ public actor Vault {
     }
 
     private func unlock(key: SymmetricKeyPair) throws {
-        guard let sync = try storage.sync(key: backend.cacheKey(key)) else { throw VaultError.damaged }
+        let cacheKey = backend.cacheKey(key)
+        guard let sync = try storage.sync(key: cacheKey) else { throw VaultError.damaged }
         contents = try backend.open(sync, key: key, account: account)
         local = sync["local"].flag
         self.key = key
+        settleRule(Self.rule(in: sync), of: sync, key: cacheKey)
     }
 
     public func setBiometric(_ on: Bool) throws {
@@ -367,7 +434,11 @@ public actor Vault {
 
     // MARK: Reading
 
-    public func snapshot() throws -> Snapshot { try unlocked(contents).snapshot }
+    public func snapshot() throws -> Snapshot {
+        var snapshot = try unlocked(contents).snapshot
+        snapshot.secretRule = secretRule
+        return snapshot
+    }
     func opened() throws -> any VaultContents { try unlocked(contents) }
 
     public func item(_ id: String) throws -> Item {

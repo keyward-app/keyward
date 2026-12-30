@@ -10,6 +10,8 @@ public struct SecretRule: Codable, Equatable, Sendable {
 
     public init(isOn: Bool, pause: Int) { (self.isOn, self.pause) = (isOn, pause) }
 
+    /// Where it is not known what was set.
+    public static let strictest = SecretRule(isOn: true, pause: 0)
     static let usual = SecretRule(isOn: false, pause: 300)
     private static let longest = 3600
 
@@ -17,7 +19,14 @@ public struct SecretRule: Codable, Equatable, Sendable {
     public init(stored: Any?) {
         guard let stored else { self = .usual; return }
         let read = (stored as? Data).flatMap { try? JSONDecoder().decode(SecretRule.self, from: $0) }
-        self = read.flatMap { (0...Self.longest).contains($0.pause) ? $0 : nil } ?? SecretRule(isOn: true, pause: 0)
+        self = read.flatMap { (0...Self.longest).contains($0.pause) ? $0 : nil } ?? .strictest
+    }
+
+    /// What a trial version left in the plain settings, which anybody can write: it switches on where nothing was ever set, and never does more.
+    public static func carried(_ plain: Any?, over known: Data?) -> SecretRule? {
+        guard known == nil, let plain else { return nil }
+        let rule = SecretRule(stored: plain)
+        return rule.isOn ? rule : nil
     }
 
     public var stored: Data { Data(#"{"isOn":\#(isOn),"pause":\#(pause)}"#.utf8) }
