@@ -328,8 +328,9 @@ public struct RSAPrivateKey: @unchecked Sendable {
     /// `rsaEncryption` with no parameters.
     private static let algorithm = Data([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00])
 
-    private static func der(_ tag: UInt8, _ body: Data) -> Data {
-        var length = Data(withUnsafeBytes(of: UInt32(body.count).bigEndian) { $0.drop { $0 == 0 } })
+    /// The length is copied inside: outside, its bytes are gone, and an optimised build then wrote others in their place.
+    static func der(_ tag: UInt8, _ body: Data) -> Data {
+        var length = Data(withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0.drop { $0 == 0 }) })
         if body.count > 0x7f { length.insert(0x80 | UInt8(length.count), at: 0) } else { length = Data([UInt8(body.count)]) }
         return Data([tag]) + length + body
     }
