@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What the window shows. One for the app, so that the menu bar can turn to it too.
 @MainActor @Observable final class Desk {
-    enum Section: Hashable { case all, favorites, codes, passkeys, files, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
+    enum Section: Hashable { case all, favorites, codes, passkeys, files, safety, security(SecurityReason), place(Place), folders, plugins, plugin(String), trash, settings }
 
     var section = Section.all { didSet { if section != oldValue { item = nil; beside = nil; query = "" } } }
     /// Of the open item.
@@ -62,6 +62,14 @@ import SwiftUI
         case .security(let reason):
             let list = safety.board(model)?.list(reason) ?? []
             return query.isEmpty ? list : list.filter { $0.matches(query) }
+        // All that needs a look, by its reasons.
+        case .safety:
+            #if DEBUG
+            let list = safety.board(model)?.groups.flatMap(\.items) ?? []
+            return query.isEmpty ? list : list.filter { $0.matches(query) }
+            #else
+            return nil
+            #endif
         default: return nil
         }
         return (query.isEmpty ? all : all.filter { $0.matches(query) }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -85,6 +93,13 @@ extension Desk.Section {
 
     var plugin: String? { if case .plugin(let id) = self { id } else { nil } }
 
+    var isSafety: Bool {
+        switch self {
+        case .safety, .security: true
+        default: false
+        }
+    }
+
     var title: Text {
         switch self {
         case .all: Text("All items")
@@ -92,6 +107,7 @@ extension Desk.Section {
         case .codes: Text("Codes")
         case .passkeys: Text("Passkeys")
         case .files: Text("Files")
+        case .safety: Text("Security")
         case .security(let reason): reason.title.text
         case .place(let place): place.title
         case .folders: Text("Folders")
@@ -112,6 +128,7 @@ extension Desk.Section {
         case .codes: "clock"
         case .passkeys: "person.badge.key"
         case .files: "paperclip"
+        case .safety: "shield"
         case .security(let reason): reason.icon
         case .trash: "trash"
         case .settings: "gearshape"

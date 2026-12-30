@@ -4,7 +4,7 @@ import KeywardKit
 import SwiftUI
 
 /// `-demo locked|vault|signin`: a vault of invented items that leaves nothing behind. Debug builds only: in the others it is always off.
-/// Also `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoSecrets <seconds of the pause>` (every show is confirmed), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
+/// Also `-demoSidebar a|b|c` (a prototype: which sidebar), `-demoItem <start of its name>`, `-demoSection <name>`, `-demoQuery <text>`, `-demoPage <name>` (what a link of the middle column opens), `-demoSecrets <seconds of the pause>` (every show is confirmed), `-demoPlugin`, `-demoDaemon <state>`, `-demoService none|old|update|stopped` (else it runs), `-demoShell verify`, `-demoMap <start of its name>` (with `-demoMapAccess YES` the one of the people), `-demoFind YES`, `-demoKeys down,cmd+f` (presses them and prints the state), `-demoNew YES`, `-demoMerge <start of a name>` (with `-demoMergeGo YES` it is carried out), `-demoGenerate YES`, `-demoFill pick|search|stranger|guarded|password|locked|noaccess|notice` (the panel over an invented page), `-demoHotKey YES` (takes the shortcut of filling, which is otherwise left to the real keyward), `-demoSize 800x600`, `-demoLook light|dark`, `-demoPalette <name>`, `-demoShot <file.png>`, which draws the window and quits, and `-demoHidden YES`, with which nothing of it ever comes on the screen (`DemoHidden`).
 /// The password is `demo`.
 enum Demo {
     #if DEBUG
@@ -79,7 +79,7 @@ extension Demo {
             if asked.object(forKey: "demoSecrets") != nil { Shared.defaults.set(SecretRule(isOn: true, pause: asked.integer(forKey: "demoSecrets")).stored, forKey: Shared.key("secretRule", model.slot)) }
             if what == "locked" { await model.lockByHand() } else {
                 let sections: [String: Desk.Section] = ["codes": .codes, "passkeys": .passkeys, "files": .files, "folders": .folders, "trash": .trash, "settings": .settings, "favorites": .favorites,
-                                                         "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]
+                                                         "safety": .safety, "reused": .security(.reused), "duplicates": .security(.duplicates), "expired": .security(.expired), "expiring": .security(.expiring), "old": .security(.old), "weak": .security(.weak)]
                 if let section = asked.string(forKey: "demoSection").flatMap({ sections[$0] }) { desk.section = section }
                 desk.query = asked.string(forKey: "demoQuery") ?? ""
                 if let name = asked.string(forKey: "demoItem") { desk.item = model.items.first { $0.name.hasPrefix(name) }?.id }
@@ -205,7 +205,7 @@ extension Demo {
             NSGraphicsContext.current = context
             // Only what is in sight, on a plain ground instead of the glass.
             let seen = view.convert(view.bounds, to: nil).intersection(view.window?.contentLayoutRect ?? .infinite)
-            view.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.setFill() }
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { (SidebarVariant.chosen == nil ? NSColor.windowBackgroundColor : NSColor(Theme.gutter)).setFill() }
             seen.fill()
             NSBezierPath(rect: seen).addClip()
             part.draw(in: content.convert(content.bounds, to: nil), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

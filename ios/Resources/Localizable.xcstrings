@@ -11241,6 +11241,16 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все"
+          }
+        }
+      }
+    },
     "Folded": {
       "localizations": {
         "ru": {

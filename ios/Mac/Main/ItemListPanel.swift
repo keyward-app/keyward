@@ -13,8 +13,16 @@ struct ItemListPanel: View {
         @Bindable var desk = desk
         let items = desk.items(model) ?? []
         Group { if items.isEmpty { empty.frame(maxWidth: .infinity, maxHeight: .infinity) } else { rows(items) } }
-            .page().barTitle(desk.section.title).searchable(text: $desk.query, prompt: "Name, login or site")
+            .page().barTitle(title).searchable(text: $desk.query, prompt: "Name, login or site")
             .bar { NewItemMenu(place: desk.section.place ?? .all, new: $desk.new) }
+    }
+
+    /// Under a filter the heading stays.
+    private var title: Text {
+        #if DEBUG
+        if SidebarVariant.filters, desk.section.isSafety { return Desk.Section.safety.title }
+        #endif
+        return desk.section.title
     }
 
     @ViewBuilder private var empty: some View {
@@ -26,16 +34,37 @@ struct ItemListPanel: View {
     private func rows(_ items: [Item]) -> some View {
         ScrollViewReader { scroll in
             List {
+                #if DEBUG
+                if SidebarVariant.filters, desk.section.isSafety { SafetyFilter().padding(.horizontal, 8).padding(.bottom, 6).listRowSeparator(.hidden).listRowBackground(Color.clear) }
+                #endif
                 if case .security(let reason) = desk.section { reason.note.text.font(.kwSmall).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.bottom, 4).listRowSeparator(.hidden).listRowBackground(Color.clear) }
-                ForEach(items) { item in
-                    ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
-                        withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
+                #if DEBUG
+                if desk.section == .safety {
+                    let found = Set(items.map(\.id))
+                    ForEach(desk.safety.board(model)?.groups ?? [], id: \.reason) { part in
+                        let own = part.items.filter { found.contains($0.id) }
+                        if !own.isEmpty {
+                            part.reason.short.text.font(.kwSmall.weight(.semibold)).foregroundStyle(Theme.dim).accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, 8).padding(.top, 8).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                            sheet(own)
+                        }
                     }
-                }
+                } else { sheet(items) }
+                #else
+                sheet(items)
+                #endif
             }
             .swipedList().contentMargins(.vertical, 6, for: .scrollContent)
             .onChange(of: desk.item) { _, id in if let id { scroll.scrollTo(id) } }
             .refreshable { await model.sync() }
+        }
+    }
+
+    private func sheet(_ items: [Item]) -> some View {
+        ForEach(items) { item in
+            ListRow(item: item, chosen: desk.item == item.id, first: item.id == items.first?.id, last: item.id == items.last?.id) {
+                withAnimation(still ? nil : .snappy(duration: 0.18)) { desk.item = item.id }
+            }
         }
     }
 }
